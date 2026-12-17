@@ -17,6 +17,8 @@ import datetime as dt
 import json
 import os
 import re
+import signal
+import socket
 import sys
 import time
 import urllib.error
@@ -69,9 +71,20 @@ def fetch(url, key, cond=None):
         for attempt in range(4):
             try:
                 calls += 1
+                t0 = time.monotonic()
                 req = urllib.request.Request(full, headers={"Accept": "application/json"})
                 with urllib.request.urlopen(req, timeout=40) as r:
-                    body = json.loads(r.read().decode("utf-8"))
+                    buf = bytearray()
+                    while True:                       # 조금씩 오는 응답이 끝없이 이어지지 않게 전체 시간도 잰다
+                        chunk = r.read(65536)
+                        if not chunk:
+                            break
+                        buf += chunk
+                        if time.monotonic() - t0 > 120:
+                            raise TimeoutError("응답이 120초를 넘김")
+                body = json.loads(buf.decode("utf-8"))
+                if time.monotonic() - t0 > 15:
+                    log(f"  (느린 응답) {op} {page}쪽 {time.monotonic() - t0:.0f}초")
                 break
             except urllib.error.HTTPError as e:
                 if e.code in (401, 403):
@@ -312,7 +325,15 @@ def builder_table(apts):
     return rows
 
 
+def _too_long(signum, frame):
+    raise SystemExit("::error::수집이 정해진 시간을 크게 넘겨 멈춥니다. API 응답이 멈춘 것으로 보입니다.")
+
+
 def main():
+    socket.setdefaulttimeout(40)
+    if hasattr(signal, "SIGALRM"):                    # 어디서든 멈춰 있으면 작업 전체 제한 시간 전에 스스로 끝낸다
+        signal.signal(signal.SIGALRM, _too_long)
+        signal.alarm(int((max(BUDGET_MIN, 0) + 10) * 60))
     key = get_key()
     if not key:
         log("::warning::DATA_GO_KR_KEY 가 없어 수집을 건너뜁니다. 저장소 Settings → Secrets and variables → Actions 에 등록하세요.")
