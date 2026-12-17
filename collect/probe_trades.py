@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""국토부 아파트 매매 실거래가(상세) API가 어떻게 답하는지 확인한다.
+"""국토부 아파트 매매 실거래가(상세) API를 어떤 속도로 불러야 끊기지 않는지 확인한다.
 
 실행: Actions → 매일 수집 → Run workflow 에서 probe 를 켠다.  키와 주소는 출력하지 않는다.
-찍는 것: 걸린 시간, 건수, 항목 이름, 시군구 코드별 건수(공개 자료). 표본 거래 1건의 값도 찍는다(신고된 공개 자료).
+찍는 것: 걸린 시간, 건수, 실패 횟수, 시군구 코드와 동 이름(공개 자료).
+
+첫 시험(2026-12-17)에서 알게 된 것
+  - 응답은 XML(기본)·JSON(_type=json) 둘 다 되고, 한 번에 0.5초쯤 걸린다.
+  - 4개를 동시에 부르면 10초쯤 멈췄다가 연결이 끊기는 일이 잦다(RemoteDisconnected).
+  - 코드가 바뀐 곳은 새 코드로 과거 달까지 나온다(강원 51, 전북 52, 군위 27720, 부천 41192·41194·41196,
+    화성 41591·41593·41595·41597, 인천 제물포구 28125·서해구 28275·검단구 28290). 옛 코드는 0건.
 """
 import json
 import os
@@ -24,130 +30,98 @@ if not key:
     sys.exit(0)
 
 
-def call(lawd, ym, rows=1, page=1, extra=None):
-    """(걸린 초, 상태, 정보 dict, items) — 실패해도 예외를 내지 않는다."""
+def call(lawd, ym, rows=1000, page=1):
+    """(걸린 초, 상태, totalCount 또는 None, items)"""
     params = {"serviceKey": key, "LAWD_CD": lawd, "DEAL_YMD": ym, "pageNo": page, "numOfRows": rows}
-    params.update(extra or {})
     t0 = time.monotonic()
     try:
-        req = urllib.request.Request(URL + "?" + urllib.parse.urlencode(params))
-        with urllib.request.urlopen(req, timeout=40) as r:
+        with urllib.request.urlopen(urllib.request.Request(URL + "?" + urllib.parse.urlencode(params)), timeout=40) as r:
             raw = r.read()
-            ctype = r.headers.get("Content-Type", "")
-            status = r.status
     except urllib.error.HTTPError as e:
-        body = e.read(300).decode("utf-8", "replace").replace(key, "***")
-        return time.monotonic() - t0, f"HTTP {e.code}", {"body": body}, []
+        return time.monotonic() - t0, f"HTTP {e.code}", None, []
     except Exception as e:  # noqa: BLE001
-        return time.monotonic() - t0, f"실패 {type(e).__name__}", {}, []
+        return time.monotonic() - t0, type(e).__name__, None, []
     el = time.monotonic() - t0
-    info = {"bytes": len(raw), "ctype": ctype}
-    text = raw.decode("utf-8", "replace")
-    if not text.lstrip().startswith("<"):
-        info["head"] = text[:200].replace(key, "***")
-        return el, f"HTTP {status} (XML 아님)", info, []
     try:
-        root = ET.fromstring(text)
+        root = ET.fromstring(raw.decode("utf-8", "replace"))
     except ET.ParseError:
-        info["head"] = text[:200].replace(key, "***")
-        return el, f"HTTP {status} (XML 해석 실패)", info, []
-    info["root"] = root.tag
-    for tag in ("resultCode", "resultMsg", "totalCount", "numOfRows", "pageNo", "errMsg", "returnAuthMsg", "returnReasonCode"):
-        v = root.findtext(".//" + tag)
-        if v is not None:
-            info[tag] = v.strip()
+        return el, "XML 해석 실패", None, []
+    code = (root.findtext(".//resultCode") or "").strip()
+    if code not in ("000", "00"):
+        msg = (root.findtext(".//resultMsg") or root.findtext(".//returnAuthMsg") or "").strip()
+        return el, f"결과코드 {code} {msg}", None, []
+    tc = root.findtext(".//totalCount")
     items = [{c.tag: (c.text or "").strip() for c in it} for it in root.iter("item")]
-    return el, f"HTTP {status}", info, items
+    return el, "OK", int(tc) if tc and tc.strip().isdigit() else None, items
 
 
-def show(name, res, fields=False):
-    el, st, info, items = res
-    print(f"[{name}] {el:.1f}초 · {st} · {info} · item {len(items)}건", flush=True)
-    if fields and items:
-        print("    항목: " + ", ".join(items[0].keys()), flush=True)
+def batch(name, codes, ym, workers, pause=0.0, rows=1000):
+    """codes 를 한 번씩 부르고, 실패한 것은 3초 뒤 한 번 다시 부른다."""
+    t0 = time.monotonic()
+
+    def one(c):
+        if pause:
+            time.sleep(pause)
+        return c, call(c, ym, rows)
+
+    if workers == 1:
+        res = [one(c) for c in codes]
+    else:
+        with ThreadPoolExecutor(workers) as ex:
+            res = list(ex.map(one, codes))
+    el = time.monotonic() - t0
+    fail = [(c, r) for c, r in res if r[1] != "OK"]
+    oks = sorted(r[0] for _, r in res if r[1] == "OK")
+    kinds = {}
+    for _, r in fail:
+        kinds[r[1]] = kinds.get(r[1], 0) + 1
+    pos = [i for i, (c, r) in enumerate(res) if r[1] != "OK"]
+    ftime = [round(r[0], 1) for _, r in fail]
+    med = f"{oks[len(oks) // 2]:.2f}" if oks else "-"
+    mx = f"{oks[-1]:.2f}" if oks else "-"
+    print(f"[{name}] {len(codes)}회 · 전체 {el:.0f}초 · 실패 {len(fail)}회 {kinds} · 성공 응답 중앙 {med}초 최대 {mx}초 · 실패 위치 {pos} · 실패까지 걸린 초 {ftime}", flush=True)
+    if fail:
+        time.sleep(3)
+        again = [(c, call(c, ym, rows)) for c, _ in fail]
+        print(f"    3초 뒤 다시: 성공 {sum(1 for _, r in again if r[1] == 'OK')} / {len(again)}", flush=True)
+    return res
 
 
-def total(res):
-    try:
-        return int(res[2].get("totalCount", "0"))
-    except ValueError:
-        return -1
-
-
-print("== 1. 기본 ==")
-r = call("11680", "202611", 1)
-show("강남구 2026-11, 1건", r, fields=True)
-if r[3]:
-    print("    표본 1건: " + json.dumps(r[3][0], ensure_ascii=False), flush=True)
-if not r[3] and total(r) <= 0:
-    r0 = call("11680", "202410", 1)
-    show("강남구 2024-10, 1건", r0, fields=True)
-show("JSON 요청(_type=json)", call("11680", "202611", 1, extra={"_type": "json"}))
-
-print("== 2. 쪽 나눔 ==")
-big = call("41135", "202006", 1000)
-show("분당구 2020-06, 1000건 1쪽", big)
-show("분당구 2020-06, 1000건 2쪽", call("41135", "202006", 1000, page=2))
-show("분당구 2020-06, 5000건", call("41135", "202006", 5000))
-show("끝을 넘긴 쪽", call("41135", "202006", 1000, page=9))
-if big[3]:
-    from collections import Counter
-    for f in ("cdealType", "dealingGbn", "slerGbn", "buyerGbn", "landLeaseholdGbn"):
-        print(f"    {f} 값: {dict(Counter(x.get(f, '(없음)') for x in big[3]).most_common(6))}", flush=True)
-    print(f"    aptSeq 빈 값 {sum(1 for x in big[3] if not x.get('aptSeq'))}건 · rgstDate 있는 값 {sum(1 for x in big[3] if x.get('rgstDate'))}건 · aptDong 있는 값 {sum(1 for x in big[3] if x.get('aptDong'))}건", flush=True)
-    keys = Counter((x.get("aptSeq"), x.get("dealYear"), x.get("dealMonth"), x.get("dealDay"), x.get("excluUseAr"), x.get("floor"), x.get("dealAmount")) for x in big[3])
-    print(f"    (단지·계약일·면적·층·금액)이 같은 거래 묶음: {sum(1 for v in keys.values() if v > 1)}개", flush=True)
-
-print("== 3. 코드가 바뀐 곳: 옛 코드와 새 코드 ==")
-for label, pairs in (
-    ("춘천 2022-01", ("42110", "51110")), ("춘천 2026-10", ("42110", "51110")),
-    ("전주 완산 2023-01", ("45111", "52111")), ("전주 완산 2026-10", ("45111", "52111")),
-    ("군위 2022-01", ("47720", "27720")), ("군위 2026-10", ("47720", "27720")),
-    ("부천 2023-01", ("41190", "41192", "41194", "41196", "41195", "41197", "41199")),
-    ("부천 2026-10", ("41190", "41192", "41194", "41196")),
-    ("세종 2026-10", ("36110", "36000")),
-):
-    ym = label.split()[-1].replace("-", "")
-    print(f"  {label}: " + " · ".join(f"{c}={total(call(c, ym, 1))}" for c in pairs), flush=True)
-
-print("== 4. 화성·인천: 새 구 코드 찾기 ==")
-
-
-def scan(codes, ym):
-    """건수가 있는 코드와 설명을 돌려준다."""
-    with ThreadPoolExecutor(4) as ex:
-        res = list(ex.map(lambda c: (c, call(c, ym, 3)), codes))
-    hit, desc = [], []
-    for c, r in res:
-        t = total(r)
-        if t > 0:
-            names = sorted({f"{x.get('sggCd')} {x.get('umdNm')}" for x in r[3]})
-            hit.append(c)
-            desc.append(f"{c}={t}건({', '.join(names)})")
-        elif not r[1].startswith("HTTP 200"):
-            desc.append(f"{c}:{r[1]}")
-    return hit, desc
-
-
-for label, rng, old, months in (
-    ("화성 4159x", range(41590, 41600), ["41590"], ("202601", "202501")),
-    ("인천 281xx~282xx", range(28100, 28300), ["28110", "28140", "28260"], ("202605", "202501")),
-):
-    hit, desc = scan([str(c) for c in rng], "202610")
-    print(f"  {label} 2026-10: " + (" · ".join(desc) or "없음"), flush=True)
-    for ym in months:                       # 바뀌기 전 달은 어느 코드로 나오는가
-        _, d2 = scan(sorted(set(hit) | set(old)), ym)
-        print(f"  {label} {ym[:4]}-{ym[4:]} (찾은 코드와 옛 코드만): " + (" · ".join(d2) or "없음"), flush=True)
-
-print("== 5. 전체 시군구 코드 2026-10 ==")
 regions = json.loads((Path(__file__).resolve().parent / "regions.json").read_text(encoding="utf-8"))
-t0 = time.monotonic()
-with ThreadPoolExecutor(4) as ex:
-    res = list(ex.map(lambda o: (o, call(o["lawd"], "202610", 1)), regions))
-tot = [(o, total(r), r) for o, r in res]
-print(f"  {len(regions)}개 코드 · {time.monotonic() - t0:.0f}초 · 거래 합계 {sum(max(t, 0) for _, t, _ in tot):,}건", flush=True)
-print("  0건: " + (", ".join(f"{o['lawd']} {o['sido']} {o['name']}" for o, t, _ in tot if t == 0) or "없음"), flush=True)
-bad = [(o, r) for o, t, r in tot if t < 0 or not r[1].startswith("HTTP 200") or r[2].get("resultCode") not in ("000", "00")]
-print("  응답 이상: " + (", ".join(f"{o['lawd']}({r[1]} {r[2].get('resultCode')} {r[2].get('resultMsg') or r[2].get('returnAuthMsg')})" for o, r in bad[:20]) or "없음"), flush=True)
-els = sorted(r[0] for _, _, r in tot)
-print(f"  응답 시간: 중앙 {els[len(els) // 2]:.2f}초 · 최대 {els[-1]:.2f}초", flush=True)
+codes = [o["lawd"] for o in regions if o["lawd"] not in ("28110", "28140", "28260", "41590")]
+
+print("== 1. 부르는 속도 ==")
+batch("하나씩, 쉬지 않고", codes[0:40], "202610", 1)
+batch("하나씩, 0.3초씩 쉬고", codes[40:80], "202610", 1, pause=0.3)
+batch("둘씩 동시에", codes[80:120], "202610", 2)
+batch("하나씩, 쉬지 않고(한 번 더)", codes[120:170], "202610", 1)
+batch("하나씩, 100건씩", codes[170:200], "202610", 1, rows=100)
+
+print("== 2. 큰 지역의 쪽 나눔 (분당구 2020-06, 1,575건) ==")
+for rows in (1000, 500, 300):
+    out = []
+    for page in range(1, 1575 // rows + 2):
+        el, st, tc, items = call("41135", "202006", rows, page)
+        out.append(f"{page}쪽 {el:.1f}초 {st} {len(items)}건")
+        if st != "OK":
+            time.sleep(3)
+            el, st, tc, items = call("41135", "202006", rows, page)
+            out.append(f"  ↳다시 {el:.1f}초 {st} {len(items)}건")
+    print(f"  {rows}건씩: " + " · ".join(out), flush=True)
+
+print("== 3. 인천: 첫 시험에서 끊겼던 코드 다시 (영종구 찾기) ==")
+cands = [str(c) for c in list(range(28100, 28125)) + list(range(28126, 28177)) + list(range(28201, 28237)) + list(range(28238, 28275)) + list(range(28276, 28290)) + list(range(28291, 28300))]
+hits, fails = [], []
+for c in cands:
+    el, st, tc, items = call(c, "202610", 3)
+    if st != "OK":
+        time.sleep(2)
+        el, st, tc, items = call(c, "202610", 3)
+    if st != "OK":
+        fails.append(c)
+    elif tc:
+        hits.append(f"{c}={tc}건({', '.join(sorted({x.get('umdNm', '') for x in items}))})")
+print(f"  {len(cands)}개 확인 · 거래 있는 코드: " + (" · ".join(hits) or "없음") + f" · 끝내 실패 {fails}", flush=True)
+for c in ("28245", "28710", "28720", "28110", "28140", "28260"):
+    el, st, tc, items = call(c, "202610", 3)
+    print(f"  {c}: {st} {tc}건 {sorted({x.get('umdNm', '') for x in items})}", flush=True)
