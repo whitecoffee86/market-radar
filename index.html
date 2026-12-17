@@ -111,6 +111,7 @@ h1,h2,h3,p,ul{margin:0}
 .st{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .st h3,.sec>h3{font-size:13.5px;font-weight:600}
 .chip{font-size:11px;font-weight:600;border-radius:6px;padding:2px 7px;white-space:nowrap;background:var(--wbg);color:var(--wfg)}
+.chip.real{background:var(--soft);color:var(--ink2)}
 .chip.ok{background:var(--okbg);color:var(--okfg)}
 .dist{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:10px;margin-bottom:8px}
 .dist .dl{font-size:12.5px;color:var(--ink2)}
@@ -427,31 +428,67 @@ function buildRegs(){
 }
 const regsOf=c=>REGMAP[c]||[];
 
-/* ───────── 예시 단지·실거래 (실제 연결 시 국토부 실거래 수집 결과로 교체) ───────── */
-const CX={},PINPOS={},TM=[];
-for(let i=0;i<36;i++){const d=new Date(2024,i,1);TM.push("’"+String(d.getFullYear()).slice(2)+"."+String(d.getMonth()+1).padStart(2,"0"));}
+/* ───────── 단지·실거래: 국토부 수집 결과 (data/apt · data/trades) ───────── */
 const eok=v=>{const e=Math.floor(v/10000),r=v%10000;return ((e?e+"억":"")+(r?(e?" ":"")+r.toLocaleString("ko-KR"):""))||"0";};
-const eokS=v=>(v/10000).toFixed(v>=100000?0:1)+"억";
-const PY=3.3058;
-function complexes(sgg){
-  if(CX[sgg])return CX[sgg];
-  const s=sgg.slice(0,2),lvl=(s==="11"?4300:CAP.includes(s)?2100:1150)*(.6+rnd(sgg+"pl")*.9),n=9+Math.floor(rnd(sgg+"cn")*7),out=[];
-  for(let i=1;i<=n;i++){
-    const id="c"+String(i).padStart(2,"0"),k=sgg+id,year=1992+Math.floor(rnd(k+"y")*33),ppy=lvl*(.72+rnd(k+"p")*.6)*(1+(year-2005)*.012),tr=annual(sgg,"sale")/1200+gauss(k+"tr")*.0015;
-    const types=[59,84].concat(rnd(k+"t")>.6?[114]:[]),trades=[];
-    types.forEach(a=>{TM.forEach((mo,mi)=>{const cnt=Math.floor(rnd(k+a+"c"+mi)*3.2*(a===84?1:.7));for(let j=0;j<cnt;j++){const q=k+a+mi+"j"+j,fl=1+Math.floor(rnd(q+"f")*24);
-      trades.push({mi,d:1+Math.floor(rnd(q+"d")*(mi===35?16:28)),a,fl,p:Math.round(ppy*a/PY*Math.pow(1+tr,mi-18)*(1+gauss(q)*.025)*(1+fl*.0025)/100)*100,x:rnd(q+"x")<.02});}});});
-    trades.sort((p,q)=>q.mi-p.mi||q.d-p.d);
-    out.push({id,code:sgg+"-"+id,name:"예시단지 "+String(i).padStart(2,"0"),year,units:Math.round((250+rnd(k+"u")*2200)/10)*10,types,trades});
-  }
-  return CX[sgg]=out;
+const PY=3.3058, CX_SHOW=40;
+const TR={meta:null,recent:null,apt:{},yr:{}};
+const getJ=u=>fetch(u,{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json();});
+const ymS=n=>{const t=String(n);return "’"+t.slice(2,4)+"."+t.slice(4,6);};
+const ymdS=n=>ymS(n)+"."+String(n).slice(6,8);
+const mdS=n=>String(n).slice(4,6)+"."+String(n).slice(6,8);
+const daysAgo=n=>{const t=String(n);return (Date.now()-new Date(+t.slice(0,4),+t.slice(4,6)-1,+t.slice(6,8)))/864e5;};
+const cxCode=(geo,id)=>geo+"-a"+encodeURIComponent(id);
+const trFull=()=>!!TR.meta&&TR.meta.from===TR.meta.since;      // 과거 달까지 다 채웠는가
+const hiWord=()=>trFull()?"신고가":"수집분 최고";
+const trChip=()=>TR.meta?'<span class="chip real">국토부 실거래 · '+TR.meta.asof.slice(5,10).replace("-",".")+" 갱신</span>":"";
+function trLoad(){
+  getJ("data/trades_meta.json").then(m=>{TR.meta=m;return getJ("data/trades_recent.json");}).then(r=>{TR.recent=r;})
+    .catch(()=>{if(!TR.meta)TR.meta=false;if(!TR.recent)TR.recent=false;})
+    .then(()=>{if(state.sido)renderDrawer();else renderBrief();});
 }
-function cxStat(c,a){const L=c.trades.filter(t=>t.a===a&&!t.x);if(!L.length)return null;const last=L[0],max=L.reduce((m,t)=>t.p>m.p?t:m,L[0]);return {L,last,max,high:last.p>=max.p};}
-const cxMain=c=>cxStat(c,84)||cxStat(c,c.types[0]);
-const dstr=t=>TM[t.mi]+"."+String(t.d).padStart(2,"0");
+function aptLoad(geo){
+  if(TR.apt[geo]!==undefined)return TR.apt[geo];
+  TR.apt[geo]=null;
+  getJ("data/apt/"+geo+".json").then(d=>{d.by={};d.apts.forEach(a=>{d.by[a.id]=a;});TR.apt[geo]=d;},()=>{TR.apt[geo]=false;})
+    .then(()=>{if(state.sgg===geo){renderDrawer();setTitle();}});
+  return null;
+}
+function yrLoad(geo){
+  const A=TR.apt[geo];if(!A)return;
+  A.years.forEach(y=>{const k=geo+"/"+y;if(TR.yr[k]!==undefined)return;TR.yr[k]=null;
+    getJ("data/trades/"+k+".json").then(d=>{d.ix={};d.apts.forEach((a,i)=>{d.ix[a[0]]=i;});TR.yr[k]=d;},()=>{TR.yr[k]=false;})
+      .then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();});});
+}
+function aptTrades(geo,id){
+  const A=TR.apt[geo],rows=[];let wait=0;
+  A.years.forEach(y=>{const d=TR.yr[geo+"/"+y];if(d==null){wait++;return;}if(!d)return;const ai=d.ix[id];if(ai===undefined)return;
+    d.rows.forEach(r=>{if(r[0]===ai)rows.push({ymd:y*10000+r[1],ar:r[2],a:Math.floor(r[2]),fl:r[3],p:r[4],x:!!(r[5]&1),dr:!!(r[5]&2)});});});
+  rows.sort((p,q)=>q.ymd-p.ymd||q.p-p.p);
+  return {rows,wait};
+}
+const aptMain=a=>a.t.reduce((m,t)=>t[2]>m[2]?t:m,a.t[0]);      // 가장 최근에 거래된 면적대
+const isHigh=t=>!!t[8]&&daysAgo(t[2])<=60;
+function trNote(){
+  const M=TR.meta;if(!M)return "";
+  return (M.from?ymS(M.from)+" 이후 계약분":"")+(trFull()?"":" · 과거 달을 채우는 중("+M.monthsDone+"/"+M.monthsAll+"개월)이라 최고가는 받은 기간 안에서만 봅니다")+" · 신고 기한이 계약 후 30일이라 최근 달은 더 늘어납니다.";
+}
+function cxRows(geo,q){
+  const A=TR.apt[geo];let L=A.apts;
+  if(q){const k=q.replace(/\s/g,"");L=L.filter(a=>a.n.replace(/\s/g,"").includes(k)||a.u.replace(/\s/g,"").includes(k));}
+  const n=L.length;L=L.slice(0,CX_SHOW);
+  return (L.map(a=>{const t=aptMain(a);return '<button class="cx" data-go="'+esc(cxCode(geo,a.id))+'"><span><b>'+esc(a.n)+"</b>"+(isHigh(t)?'<span class="hi">'+hiWord()+"</span>":"")+'</span><span class="pr">'+eok(t[3])+"</span><small>"+(a.y?a.y+"년 준공 · ":"")+esc(a.u)+'</small><span class="dt">'+t[0]+"㎡ · "+ymdS(t[2])+"</span></button>";}).join("")||'<p class="mute" style="padding:8px 6px">찾는 단지가 없습니다.</p>')+
+    (n>L.length?'<p class="note" style="margin:6px">'+n.toLocaleString("ko-KR")+"곳 중 최근 거래순 "+L.length+"곳입니다. 이름이나 동으로 찾으면 나머지도 나옵니다.</p>":"");
+}
+function cxSection(geo){
+  const A=aptLoad(geo),head='<section class="sec"><div class="st"><h3>🏢 단지 실거래</h3>'+trChip()+"</div>";
+  if(A===null)return head+'<p class="mute">불러오는 중…</p></section>';
+  if(!A||!A.apts.length)return head+'<p class="mute">'+(A?"받은 기간에 이 지역의 아파트 매매 신고가 없습니다.":"아직 실거래를 받지 못했습니다.")+"</p></section>";
+  const q=state.cxq&&state.cxq.geo===geo?state.cxq.q:"";
+  return head+'<input class="cxq" id="cxq" type="text" value="'+esc(q)+'" placeholder="단지 이름이나 동으로 찾기 · '+A.apts.length.toLocaleString("ko-KR")+'곳" aria-label="단지 이름이나 동으로 찾기" autocomplete="off"><div class="rows" id="cxlist">'+cxRows(geo,q)+'</div><p class="note" style="margin-top:6px">'+trNote()+"</p></section>";
+}
 
 /* ───────── 상태 ───────── */
-const state={layer:"sale",period:"m1",t:11,gran:"sido",sido:null,sgg:null,cx:null,cxType:84,pick:null,regFilter:null,memos:{},stars:[],theme:null,playing:false};
+const state={layer:"sale",period:"m1",t:11,gran:"sido",sido:null,sgg:null,cx:null,cxType:84,cxq:null,pick:null,regFilter:null,memos:{},stars:[],theme:null,playing:false};
 const metric=()=>state.layer==="reg"?"sale":state.layer;
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem("mh_v2")||"{}");if(j.memos)state.memos=j.memos;if(Array.isArray(j.stars))state.stars=j.stars;if(j.theme)state.theme=j.theme;}catch(e){}}
 function saveLocal(){try{localStorage.setItem("mh_v2",JSON.stringify({memos:state.memos,stars:state.stars,theme:state.theme}));}catch(e){}}
@@ -536,28 +573,7 @@ function drawLabels(){
   drawPins();
 }
 function placeTip(e){const r=wrap.getBoundingClientRect();tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-8))+"px";tip.style.top=Math.min(e.clientY-r.top+14,r.height-tip.offsetHeight-8)+"px";}
-function pinPos(sgg){
-  if(PINPOS[sgg])return PINPOS[sgg];
-  const r=BY[sgg],path=gArea.querySelector('[data-c="'+sgg+'"]'),out={},q=Math.sqrt(r.a);
-  complexes(sgg).forEach(c=>{let pt=null;
-    for(let k=0;k<60&&!pt;k++){const x=r.b[0]+rnd(c.code+"x"+k)*(r.b[2]-r.b[0]),y=r.b[1]+rnd(c.code+"y"+k)*(r.b[3]-r.b[1]);
-      try{if(path&&path.isPointInFill(new DOMPoint(x,y)))pt=[x,y];}catch(e){break;}}
-    out[c.id]=pt||[r.l[0]+(rnd(c.code+"fx")-.5)*q*.5,r.l[1]+(rnd(c.code+"fy")-.5)*q*.5];});
-  return PINPOS[sgg]=out;
-}
-function drawPins(){
-  gPin.textContent="";if(!state.sgg)return;
-  const u=unit(),pos=pinPos(state.sgg);
-  complexes(state.sgg).forEach(c=>{const st=cxMain(c);if(!st)return;const p=pos[c.id];
-    const g=el("g",{class:"pin"+(state.cx===c.id?" on":""),transform:"translate("+p[0].toFixed(2)+","+p[1].toFixed(2)+") scale("+u.toFixed(4)+")",tabindex:"0",role:"button","aria-label":c.name+" 최근 "+eok(st.last.p)},gPin);
-    el("rect",{x:-26,y:-27,width:52,height:21,rx:10.5},g);el("path",{d:"M-4.5,-6.6L0,0L4.5,-6.6Z",class:"stem"},g);
-    el("text",{x:0,y:-12.5},g).textContent=eokS(st.last.p);
-    g.addEventListener("click",()=>{if(!dragged)go(c.code);});g.addEventListener("keydown",keyGo(c.code));
-    g.addEventListener("pointermove",e=>{tip.innerHTML="<b>"+esc(c.name)+"</b><br>"+st.last.a+"㎡ "+eok(st.last.p)+(st.high?" · 신고가":"")+"<br><span>"+dstr(st.last)+" · "+st.last.fl+"층</span>";placeTip(e);});
-    g.addEventListener("pointerleave",()=>{tip.hidden=true;});
-  });
-  const on=gPin.querySelector(".on");on&&gPin.appendChild(on);
-}
+function drawPins(){gPin.textContent="";}   // 단지 좌표(브이월드)를 붙이면 여기서 그린다
 const periodLabel=()=>PERIODS.find(x=>x[0]===state.period)[1];
 function showTip(e,c){
   const rs=regsOf(c),r=wrap.getBoundingClientRect();
@@ -631,8 +647,19 @@ function renderBrief(){
     '<div class="sec"><div class="st"><h3>📅 다가오는 일정</h3><span class="chip">자리 표시</span></div>'+placeList(PLACE_CAL)+"</div>"+foot();
 }
 function newTradesHtml(){
-  const picks=[];for(let i=0;picks.length<4&&i<60;i++){const r=SGG[Math.floor(rnd("nt"+i)*SGG.length)],c=complexes(r.c)[0],st=cxMain(c);if(st&&!picks.some(p=>p.r===r))picks.push({r,c,st});}
-  return '<div class="sec"><div class="st"><h3>🆕 새로 신고된 거래</h3><span class="chip">예시 단지</span></div><div class="rows">'+picks.map(o=>'<button class="cx" data-go="'+o.c.code+'"><span><b>'+esc(o.c.name)+"</b>"+(o.st.high?'<span class="hi">신고가</span>':"")+'</span><span class="pr">'+eok(o.st.last.p)+"</span><small>"+esc(nameOf(o.r.c))+'</small><span class="dt">'+o.st.last.a+"㎡ · "+o.st.last.fl+"층</span></button>").join("")+'</div><p class="note" style="margin-top:6px">매일 아침 전날까지 신고된 거래가 여기에 모입니다.</p></div>';
+  const R=TR.recent,head=t=>'<div class="sec"><div class="st"><h3>'+t+"</h3>"+trChip()+"</div>";
+  if(R===null)return head("🆕 새로 신고된 거래")+'<p class="mute">불러오는 중…</p></div>';
+  if(!R)return head("🆕 새로 신고된 거래")+'<p class="mute">아직 실거래를 받지 못했습니다.</p></div>';
+  const row=(geo,id,name,hi,p,sub)=>'<button class="cx" data-go="'+esc(cxCode(geo,id))+'"><span><b>'+esc(name)+"</b>"+(hi?'<span class="hi">'+hiWord()+"</span>":"")+'</span><span class="pr">'+eok(p)+"</span><small>"+esc(nameOf(geo))+'</small><span class="dt">'+sub+"</span></button>";
+  const uniq=(L,k)=>{const seen={};return L.filter(x=>seen[x[k]]?false:(seen[x[k]]=true));};
+  const days=Object.keys(R.newCount||{}).filter(d=>R.newCount[d]>0).sort(),day=days[days.length-1];
+  if(day){const L=uniq(R.new.filter(x=>x[0]===day),3).slice(0,5);
+    return head("🆕 새로 신고된 거래")+'<div class="rows">'+L.map(x=>row(x[2],x[3],x[4],x[10],x[9],x[6]+"㎡ · "+x[8]+"층 · "+mdS(x[1])+" 계약")).join("")+
+      '</div><p class="note" style="margin-top:6px">'+day.slice(5).replace("-",".")+" 수집에서 새로 잡힌 "+R.newCount[day].toLocaleString("ko-KR")+"건 중 최고가·고가순입니다.</p></div>";}
+  const H=uniq(R.high,2).slice(0,5);
+  if(!H.length)return head("🆕 새로 신고된 거래")+'<p class="mute">내일 아침 수집부터 전날 새로 신고된 거래가 여기에 모입니다.</p></div>';
+  return head(trFull()?"🔥 최근 신고가 거래":"🔥 최근 최고가 거래")+'<div class="rows">'+H.map(x=>row(x[1],x[2],x[3],true,x[8],x[5]+"㎡ · "+x[7]+"층 · "+mdS(x[0])+" 계약")).join("")+
+    '</div><p class="note" style="margin-top:6px">'+(TR.meta&&TR.meta.from?ymS(TR.meta.from)+" 이후 ":"")+"같은 단지·면적대의 직전 최고가를 넘은 거래입니다. 새로 신고된 거래는 다음 수집부터 따로 모입니다.</p></div>";
 }
 function renderBriefReg(){
   const any=SGG.filter(r=>regsOf(r.c).length).length,gg=kidsOf("31").filter(r=>["adj","spec","land"].every(id=>regsOf(r.c).some(x=>x.id===id))).length;
@@ -670,8 +697,7 @@ function renderDrawer(){
   const second=leaf?"<li>"+esc(BY[sido].n)+" "+kids.length+"곳 중 "+(kids.findIndex(k=>k.c===c)+1)+"번째<small>"+esc(BY[sido].n)+" 전체는 "+G[gradeOf(val(sido,m,p,t),m,p)]+" · "+fmtV(val(sido,m,p,t),m,p)+"</small></li>"
     :"<li>시군구 "+kids.length+"곳 중 "+kids.filter(k=>k.g>=3).length+"곳이 "+G[3]+" 이상<small>가장 강한 곳 "+kids.slice(0,2).map(k=>esc(BY[k.c].n)).join(", ")+" · 가장 약한 곳 "+esc(BY[kids[kids.length-1].c].n)+"</small></li>";
   const dd=p==="w1"&&(m==="sale"||m==="rent")?2:1;
-  const cxHtml=!leaf?"":(()=>{const L=complexes(c).map(x=>({x,st:cxMain(x)})).filter(o=>o.st).sort((a,b)=>b.st.last.mi-a.st.last.mi||b.st.last.d-a.st.last.d);
-    return '<section class="sec"><div class="st"><h3>🏢 단지 실거래</h3><span class="chip">예시 단지</span></div><input class="cxq" id="cxq" type="text" placeholder="단지 이름으로 찾기" aria-label="단지 이름으로 찾기" autocomplete="off"><div class="rows" id="cxlist">'+L.map(o=>'<button class="cx" data-go="'+o.x.code+'" data-n="'+esc(o.x.name)+'"><span><b>'+esc(o.x.name)+"</b>"+(o.st.high?'<span class="hi">신고가</span>':"")+'</span><span class="pr">'+eok(o.st.last.p)+"</span><small>"+o.x.year+"년 준공 · "+o.x.units.toLocaleString("ko-KR")+'세대</small><span class="dt">'+o.st.last.a+"㎡ · "+dstr(o.st.last)+"</span></button>").join("")+'</div><p class="note" style="margin-top:6px">최근 거래순 · 지도의 말풍선을 눌러도 열립니다.</p></section>';})();
+  const cxHtml=!leaf?"":cxSection(c);
   let html='<div class="dhead"><div class="dtop"><nav class="crumbs" aria-label="현재 위치">'+crumbs+'</nav><button class="x" data-go="" aria-label="지역 닫기">✕</button></div>'+
     '<div class="rhead"><h1 class="rname">'+esc(BY[c].n)+'</h1><span class="rbadge '+GCLS[g]+'" style="background:'+GCOL[g]+'">'+GEMO[g]+" "+G[g]+'</span><button class="star" id="star" aria-pressed="'+starred+'">'+(starred?"⭐ 관심 지역":"☆ 관심 등록")+'</button></div>'+
     '<p class="mute" style="margin-top:4px">'+esc(M.label)+" "+periodLabel()+" "+fmtV(v,m,p)+" · "+MONTHS[t]+" · "+(pg===g?"직전 달과 같은 등급":"직전 달 "+G[pg]+" → "+G[g])+"</p></div>"+
@@ -701,55 +727,68 @@ function renderDrawer(){
 }
 let CXT="";
 function renderComplex(){
-  const sgg=state.sgg,sido=state.sido,c=complexes(sgg).find(x=>x.id===state.cx);
-  if(!c){state.cx=null;renderDrawer();return;}
-  const key=c.code,keep=drawer.dataset.c===key?drawer.scrollTop:0;drawer.dataset.c=key;
-  if(!c.types.includes(state.cxType))state.cxType=c.types.includes(84)?84:c.types[0];
-  const a=state.cxType,st=cxStat(c,a),all=c.trades.filter(t=>t.a===a);
-  let body;
-  if(!st)body='<p class="mute" style="margin-top:14px">이 면적은 거래가 없습니다.</p>';
+  const sgg=state.sgg,sido=state.sido,A=aptLoad(sgg);
+  const crumbs=name=>'<div class="dtop"><nav class="crumbs" aria-label="현재 위치"><button data-go="">전국</button><span class="arrow">›</span><button data-go="'+sido+'">'+esc(BY[sido].n)+'</button><span class="arrow">›</span><button data-go="'+sgg+'">'+esc(BY[sgg].n)+'</button><span class="arrow">›</span><span class="here">'+esc(name)+'</span></nav><button class="x" data-go="'+sgg+'" aria-label="단지 닫기">✕</button></div>';
+  if(A===null){drawer.innerHTML='<div class="dhead">'+crumbs("단지")+'</div><div class="dbody"><p class="mute" style="margin-top:14px">불러오는 중…</p></div>';return;}
+  const c=A&&A.by[state.cx];
+  if(!c){drawer.innerHTML='<div class="dhead">'+crumbs("단지")+'</div><div class="dbody"><p class="mute" style="margin-top:14px">이 단지의 거래를 찾지 못했습니다. 받은 기간에 매매 신고가 없는 단지일 수 있습니다.</p></div>';return;}
+  yrLoad(sgg);
+  const key=sgg+"|"+c.id,keep=drawer.dataset.c===key?drawer.scrollTop:0;drawer.dataset.c=key;
+  const types=c.t.map(t=>t[0]).sort((x,y)=>x-y);
+  if(!types.includes(state.cxType))state.cxType=types.includes(84)?84:c.t[0][0];
+  const a=state.cxType,T=c.t.find(t=>t[0]===a),tr=aptTrades(sgg,c.id),all=tr.rows.filter(t=>t.a===a),L=all.filter(t=>!t.x);
+  const high=T[3]>=T[5]&&T[1]>=2,gap=(T[3]/T[5]-1)*100;
+  const l3=L.filter(t=>daysAgo(t.ymd)<=92),ppy=l3.length?l3.reduce((s,t)=>s+t.p/(t.ar/PY),0)/l3.length:T[3]/(a/PY);
+  const since=TR.meta&&TR.meta.from?ymS(TR.meta.from)+" 이후":"받은 기간";
+  let detail;
+  if(tr.wait)detail='<section class="sec"><p class="mute">거래 내역을 불러오는 중…</p></section>';
   else{
-    const l3=st.L.filter(t=>t.mi>=33),ppy=(l3.length?l3.reduce((s,t)=>s+t.p,0)/l3.length:st.last.p)/(a/PY),n12=st.L.filter(t=>t.mi>=24).length,gap=(st.last.p/st.max.p-1)*100;
-    const rows=all.slice(0,12);
-    CXT=["계약일\t전용(㎡)\t층\t거래금액(만원)\t비고"].concat(all.map(t=>dstr(t)+"\t"+t.a+"\t"+t.fl+"\t"+t.p+"\t"+(t.x?"해제":t===st.max?"최고가":""))).join("\n");
-    body='<div class="kpis" style="margin-top:14px">'+
-      '<div class="kpi"><span class="k">최근 실거래가</span><span class="n">'+eok(st.last.p)+'</span><span class="g">'+dstr(st.last)+" · "+st.last.fl+"층</span></div>"+
-      '<div class="kpi"><span class="k">최고가 대비</span><span class="n">'+(st.high?"최고가":gap.toFixed(1)+"%")+'</span><span class="g">최고 '+eok(st.max.p)+"</span></div>"+
-      '<div class="kpi"><span class="k">평당가</span><span class="n">'+Math.round(ppy).toLocaleString("ko-KR")+'</span><span class="g">만원 · 최근 3개월</span></div>'+
-      '<div class="kpi"><span class="k">거래 건수</span><span class="n">'+n12+'건</span><span class="g">최근 12개월</span></div></div>'+
-      '<section class="sec"><div class="st"><h3>실거래가 추이 <span class="note" style="font-weight:400">전용 '+a+'㎡ · 최근 3년</span></h3></div><div class="lg"><span><i style="background:var(--sctx);border-radius:50%"></i>개별 거래</span><span><i class="ln" style="background:var(--s1)"></i>월 중위값</span></div><div class="chart" id="cxchart"></div></section>'+
+    const top=L.find(t=>t.p===T[5]);
+    CXT=["계약일\t전용(㎡)\t층\t거래금액(만원)\t비고"].concat(all.map(t=>{const d=String(t.ymd);return d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8)+"\t"+t.ar+"\t"+t.fl+"\t"+t.p+"\t"+(t.x?"해제":t===top?"최고가":t.dr?"직거래":"");})).join("\n");
+    detail='<section class="sec"><div class="st"><h3>실거래가 추이 <span class="note" style="font-weight:400">전용 '+a+"㎡대 · "+since+'</span></h3></div><div class="lg"><span><i style="background:var(--sctx);border-radius:50%"></i>개별 거래</span><span><i class="ln" style="background:var(--s1)"></i>월 중위값</span></div><div class="chart" id="cxchart"></div></section>'+
       '<section class="sec"><div class="st"><h3>최근 거래</h3><button class="copy" data-copy="cx">📋 표 복사</button></div><table class="tr"><thead><tr><th>계약일</th><th>전용</th><th>층</th><th>거래금액</th><th>비고</th></tr></thead><tbody>'+
-      rows.map(t=>'<tr'+(t.x?' class="cancel"':"")+"><td>"+dstr(t)+"</td><td>"+t.a+"㎡</td><td>"+t.fl+"층</td><td>"+eok(t.p)+"</td><td>"+(t.x?"해제":t===st.max?'<span class="hi" style="margin:0">최고가</span>':"")+"</td></tr>").join("")+
-      '</tbody></table><p class="note" style="margin-top:8px">신고 기한이 계약 후 30일이라 최근 달 거래는 더 늘 수 있습니다. 표 복사는 3년치 전체를 담습니다.</p></section>';
+      all.slice(0,12).map(t=>"<tr"+(t.x?' class="cancel"':"")+"><td>"+ymdS(t.ymd)+"</td><td>"+t.ar+"㎡</td><td>"+t.fl+"층</td><td>"+eok(t.p)+"</td><td>"+(t.x?"해제":t===top?'<span class="hi" style="margin:0">최고가</span>':t.dr?"직거래":"")+"</td></tr>").join("")+
+      '</tbody></table><p class="note" style="margin-top:8px">'+trNote()+" 표 복사는 이 면적대의 받은 거래 전체("+all.length.toLocaleString("ko-KR")+"건)를 담습니다.</p></section>";
   }
-  drawer.innerHTML='<div class="dhead"><div class="dtop"><nav class="crumbs" aria-label="현재 위치"><button data-go="">전국</button><span class="arrow">›</span><button data-go="'+sido+'">'+esc(BY[sido].n)+'</button><span class="arrow">›</span><button data-go="'+sgg+'">'+esc(BY[sgg].n)+'</button><span class="arrow">›</span><span class="here">'+esc(c.name)+'</span></nav><button class="x" data-go="'+sgg+'" aria-label="단지 닫기">✕</button></div>'+
-    '<div class="rhead"><h1 class="rname">'+esc(c.name)+"</h1>"+(st&&st.high?'<span class="hi" style="font-size:12px;padding:3px 8px">신고가</span>':"")+'<span class="chip">예시 단지</span></div><p class="mute" style="margin-top:4px">'+c.year+"년 준공 · "+c.units.toLocaleString("ko-KR")+"세대 · "+esc(nameOf(sgg))+"</p></div>"+
-    '<div class="dbody"><div class="types" role="group" aria-label="전용면적" style="margin-top:14px">'+c.types.map(t=>'<button data-type="'+t+'" aria-pressed="'+(t===a)+'">전용 '+t+"㎡</button>").join("")+"</div>"+body+"</div>";
+  drawer.innerHTML='<div class="dhead">'+crumbs(c.n)+
+    '<div class="rhead"><h1 class="rname">'+esc(c.n)+"</h1>"+(isHigh(T)?'<span class="hi" style="font-size:12px;padding:3px 8px">'+hiWord()+"</span>":"")+trChip()+'</div><p class="mute" style="margin-top:4px">'+(c.y?c.y+"년 준공 · ":"")+esc(nameOf(sgg)+" "+c.u+" "+c.j)+(c.r?" · "+esc(c.r):"")+"</p></div>"+
+    '<div class="dbody"><div class="types" role="group" aria-label="전용면적" style="margin-top:14px">'+types.map(t=>'<button data-type="'+t+'" aria-pressed="'+(t===a)+'">전용 '+t+"㎡</button>").join("")+"</div>"+
+    '<div class="kpis" style="margin-top:14px">'+
+      '<div class="kpi"><span class="k">최근 실거래가</span><span class="n">'+eok(T[3])+'</span><span class="g">'+ymdS(T[2])+" · "+T[4]+"층</span></div>"+
+      '<div class="kpi"><span class="k">최고가 대비</span><span class="n">'+(high?"최고가":gap.toFixed(1)+"%")+'</span><span class="g">'+since+" 최고 "+eok(T[5])+"</span></div>"+
+      '<div class="kpi"><span class="k">3.3㎡당</span><span class="n">'+Math.round(ppy).toLocaleString("ko-KR")+'</span><span class="g">만원 · 전용 기준'+(l3.length?" · 최근 3개월":"")+"</span></div>"+
+      '<div class="kpi"><span class="k">거래 건수</span><span class="n">'+T[7]+'건</span><span class="g">최근 12개월 · 전체 '+T[1]+"건</span></div></div>"+
+    detail+"</div>";
   drawer.scrollTop=keep;
-  const host=document.getElementById("cxchart");if(host&&st)tradeChart(host,st.L);
+  const host=document.getElementById("cxchart");if(host&&L.length)tradeChart(host,L);
 }
 function tradeChart(host,L){
-  const W=Math.max(260,host.clientWidth),H=200,Lm=46,R=12,T=10,B=22,n=TM.length;
+  const M=TR.meta||{},now=new Date(),end=now.getFullYear()*12+now.getMonth();
+  const f=String(Math.min(+(M.from||"999999"),Math.floor(L[L.length-1].ymd/100))),beg=+f.slice(0,4)*12+ +f.slice(4,6)-1,n=Math.max(6,end-beg+1);
+  const MI=t=>Math.floor(t.ymd/10000)*12+Math.floor(t.ymd/100)%100-1-beg,D=t=>t.ymd%100,lab=mi=>{const k=beg+mi;return "’"+String(Math.floor(k/12)).slice(2)+"."+String(k%12+1).padStart(2,"0");};
+  const W=Math.max(260,host.clientWidth),H=200,Lm=46,R=12,T=10,B=22;
   let lo=Math.min(...L.map(t=>t.p)),hi=Math.max(...L.map(t=>t.p));
   const raw=(hi-lo)/4||1000,pw=Math.pow(10,Math.floor(Math.log10(raw))),k=raw/pw,step=(k<=1?1:k<=2?2:k<=5?5:10)*pw;
   lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(hi===lo)hi=lo+step;
-  const X=(mi,d)=>Lm+(mi+d/30)*(W-Lm-R)/n,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  const X=(mi,d)=>Lm+(mi+d/31)*(W-Lm-R)/n,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   let s='<svg viewBox="0 0 '+W+" "+H+'" height="'+H+'" role="img" aria-label="실거래가 추이">';
   for(let v=lo;v<=hi+step/2;v+=step){const y=Y(v);s+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--grid)"/><text x="'+(Lm-6)+'" y="'+(y+4)+'" text-anchor="end">'+(v/10000).toFixed(step<10000?1:0)+"억</text>";}
-  for(let mi=0;mi<n;mi+=6)s+='<text x="'+X(mi,15)+'" y="'+(H-6)+'" text-anchor="middle">'+TM[mi]+"</text>";
-  L.forEach(t=>{s+='<circle cx="'+X(t.mi,t.d).toFixed(1)+'" cy="'+Y(t.p).toFixed(1)+'" r="3" fill="var(--sctx)" opacity=".6"/>';});
+  const gapM=n>60?24:n>30?12:6;
+  for(let mi=(12-beg%12)%12;mi<n;mi+=gapM)s+='<text x="'+X(mi,0)+'" y="'+(H-6)+'" text-anchor="middle">'+lab(mi)+"</text>";
+  L.forEach(t=>{s+='<circle cx="'+X(MI(t),D(t)).toFixed(1)+'" cy="'+Y(t.p).toFixed(1)+'" r="3" fill="var(--sctx)" opacity=".6"/>';});
+  const by={};L.forEach(t=>{(by[MI(t)]=by[MI(t)]||[]).push(t.p);});
   let d="",pen=false;
-  TM.forEach((_,mi)=>{const v=L.filter(t=>t.mi===mi).map(t=>t.p).sort((x,y)=>x-y);if(!v.length){return;}const med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;d+=(pen?"L":"M")+X(mi,15).toFixed(1)+","+Y(med).toFixed(1);pen=true;});
+  Object.keys(by).map(Number).sort((x,y)=>x-y).forEach(mi=>{const v=by[mi].sort((x,y)=>x-y),med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;d+=(pen?"L":"M")+X(mi,15).toFixed(1)+","+Y(med).toFixed(1);pen=true;});
   s+='<path d="'+d+'" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
-  const last=L[0];s+='<circle cx="'+X(last.mi,last.d).toFixed(1)+'" cy="'+Y(last.p).toFixed(1)+'" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/>';
+  const last=L[0];s+='<circle cx="'+X(MI(last),D(last)).toFixed(1)+'" cy="'+Y(last.p).toFixed(1)+'" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/>';
   s+='<rect x="'+Lm+'" y="'+T+'" width="'+(W-Lm-R)+'" height="'+(H-T-B)+'" fill="transparent"/></svg><div class="tip" hidden></div>';
   host.innerHTML=s;
   const tp=host.querySelector(".tip"),hit=host.querySelector("rect");
   hit.addEventListener("pointermove",e=>{const r=host.getBoundingClientRect(),k2=W/r.width,mx=(e.clientX-r.left)*k2,my=(e.clientY-r.top)*k2;let best=null,bd=1e9;
-    L.forEach(t=>{const q=Math.hypot(X(t.mi,t.d)-mx,Y(t.p)-my);if(q<bd){bd=q;best=t;}});
+    L.forEach(t=>{const q=Math.hypot(X(MI(t),D(t))-mx,Y(t.p)-my);if(q<bd){bd=q;best=t;}});
     if(!best||bd>26){tp.hidden=true;return;}
-    tp.innerHTML="<b>"+eok(best.p)+"</b><br>"+dstr(best)+" · "+best.fl+"층";tp.hidden=false;
-    tp.style.left=Math.min(r.width-tp.offsetWidth-4,Math.max(4,X(best.mi,best.d)/k2+10))+"px";tp.style.top=Math.max(0,Y(best.p)/k2-44)+"px";});
+    tp.innerHTML="<b>"+eok(best.p)+"</b><br>"+ymdS(best.ymd)+" · "+best.fl+"층"+(best.dr?" · 직거래":"");tp.hidden=false;
+    tp.style.left=Math.min(r.width-tp.offsetWidth-4,Math.max(4,X(MI(best),D(best))/k2+10))+"px";tp.style.top=Math.max(0,Y(best.p)/k2-44)+"px";});
   hit.addEventListener("pointerleave",()=>{tp.hidden=true;});
 }
 function chartSec(id,title,sub,legend){return '<section class="sec"><div class="st"><h3>'+title+' <span class="note" style="font-weight:400">'+sub+'</span></h3><button class="copy" data-copy="'+id+'">📋 표 복사</button></div><div class="lg">'+legend+'</div><div class="chart" id="'+id+'"></div></section>';}
@@ -867,14 +906,15 @@ function render(fly){
   drawMap();
   const target=fit(curFrame());
   if(fly){base=target;flyTo(base,REDUCED?0:520);}
-  const cxo=state.cx&&complexes(state.sgg).find(x=>x.id===state.cx);document.title=(cxo?cxo.name+" · ":cur()?nameOf(cur())+" · ":"")+"부동산 시장 통합 화면";
+  setTitle();
 }
+function setTitle(){const A=state.cx&&TR.apt[state.sgg],cxo=A&&A.by[state.cx];document.title=(cxo?cxo.n+" · ":cur()?nameOf(cur())+" · ":"")+"부동산 시장 통합 화면";}
 function tick(){renderChrome();if(state.sido)renderDrawer();else renderBrief();recolor();}
 function go(c){tip.hidden=true;const h=c?"r-"+c:"";if(location.hash.replace("#","")===h){route();return;}location.hash=h;}
 let lastKey="x";
 function route(){
-  const mm=location.hash.match(/^#r-(\d{2,5})(?:-(c\d{2}))?$/)||[],c=mm[1];
-  if(c&&BY[c]){state.sido=c.slice(0,2);state.sgg=c.length>2?c:null;state.cx=(c.length>2&&mm[2])||null;}else{state.sido=null;state.sgg=null;state.cx=null;}
+  const mm=location.hash.match(/^#r-(\d{2,5})(?:-a(.+))?$/)||[],c=mm[1];let cxid=null;try{cxid=mm[2]?decodeURIComponent(mm[2]):null;}catch(e){cxid=null;}
+  if(c&&BY[c]){state.sido=c.slice(0,2);state.sgg=c.length>2?c:null;state.cx=(c.length>2&&cxid)||null;}else{state.sido=null;state.sgg=null;state.cx=null;}
   const key=state.sgg||state.sido||"";const fly=lastKey!==key;lastKey=key;
   render(fly);
   state.view=/^#cy/.test(location.hash)?"cy":"map";$("#cy").hidden=state.view!=="cy";app.classList.toggle("cy",state.view==="cy");
@@ -907,7 +947,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("input",e=>{
   const T=e.target;
   if(T.id==="t"){state.t=+T.value;if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=MONTHS[state.t];return;}
-  if(T.id==="cxq"){const q=T.value.trim();document.querySelectorAll("#cxlist .cx").forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q);});return;}
+  if(T.id==="cxq"){const q=T.value.trim();state.cxq={geo:state.sgg,q};if(TR.apt[state.sgg])$("#cxlist").innerHTML=cxRows(state.sgg,q);return;}
   if(T.id==="memo"){state.memos[cur()]=T.value;if(!T.value)delete state.memos[cur()];saveLocal();return;}
   if(T.id==="q"){const q=T.value.trim().replace(/\s/g,""),ul=$("#qlist");if(!q){ul.hidden=true;return;}
     const hits=SIDO.concat(SGG).filter(r=>nameOf(r.c).replace(/\s/g,"").includes(q)).slice(0,8);
@@ -935,7 +975,7 @@ function start(saved){
   if(/Mac|iPhone|iPad/.test(navigator.platform||""))$("#kbd").textContent="⌘K";
   fetch("geo.json").then(r=>{if(!r.ok)throw 0;return r.json();}).then(recs=>{
     recs.forEach(r=>{BY[r.c]=r;(r.t==="sido"?SIDO:SGG).push(r);});
-    buildRegs();layout();base=fit(NATION);vb=base.slice();applyVB();route();cyLoad();
+    buildRegs();layout();base=fit(NATION);vb=base.slice();applyVB();route();cyLoad();trLoad();
   }).catch(()=>{wrap.insertAdjacentHTML("beforeend",'<div class="err">지도 데이터를 불러오지 못했습니다. 새로고침해 주세요.</div>');});
 }
 loadLocal();

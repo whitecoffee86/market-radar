@@ -24,12 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main              # 방금 저장된 데이터까지 포함해 배포
+          ref: main
       - name: 화면 파일 모으기
+        # 화면(index.html, geo.json)은 main 에서, 수집한 데이터는 data 브랜치에서 가져온다.
         run: |
-          mkdir -p _site
+          mkdir -p _site/data
           cp index.html geo.json _site/
-          cp -r data _site/data
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --quiet --depth 1 origin data
+            git archive FETCH_HEAD | tar -x -C _site/data
+          fi
+          echo "배포: $(find _site -type f | wc -l)개 파일, $(du -sh _site | cut -f1)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
