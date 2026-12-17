@@ -72,22 +72,23 @@ class H(BaseHTTPRequestHandler):
         if q.get("serviceKey") != "TEST+KEY/==":
             self.send_response(401); self.end_headers(); return
         no = q.get("cond[HOUSE_MANAGE_NO::EQ]")
+        ids = [no] if no else list(MDL)          # 조건 없이 물으면 표 전체
         if op == "getAPTLttotPblancDetail":
             assert q["cond[RCRIT_PBLANC_DE::GTE]"] == "2024-01-01", q
             rows = DETAILS
         elif op == "getAPTLttotPblancMdl":
-            rows = [{"HOUSE_MANAGE_NO": no, "MODEL_NO": str(i), "HOUSE_TY": t, "SUPLY_AR": "112.5", "SUPLY_HSHLDCO": g,
-                     "SPSPLY_HSHLDCO": s, "LTTOT_TOP_AMOUNT": p} for i, (t, g, s, p) in enumerate(MDL[no])]
+            rows = [{"HOUSE_MANAGE_NO": n, "MODEL_NO": str(i), "HOUSE_TY": t, "SUPLY_AR": "112.5", "SUPLY_HSHLDCO": g,
+                     "SPSPLY_HSHLDCO": s, "LTTOT_TOP_AMOUNT": p} for n in ids for i, (t, g, s, p) in enumerate(MDL[n])]
         elif op == "getAPTLttotPblancCmpet":
-            rows = [{"HOUSE_MANAGE_NO": no, "HOUSE_TY": t, "SUBSCRPT_RANK_CODE": r, "RESIDE_SECD": rs,
+            rows = [{"HOUSE_MANAGE_NO": n, "HOUSE_TY": t, "SUBSCRPT_RANK_CODE": r, "RESIDE_SECD": rs,
                      "RESIDE_SENM": "해당지역" if rs == "01" else "기타지역", "SUPLY_HSHLDCO": u_,
-                     "REQ_CNT": rq, "CMPET_RATE": cr} for (t, r, rs, u_, rq, cr) in CMPET[no]]
+                     "REQ_CNT": rq, "CMPET_RATE": cr} for n in ids for (t, r, rs, u_, rq, cr) in CMPET.get(n, [])]
         elif op == "getAptLttotPblancScore":
-            rows = [{"HOUSE_TY": "084.9500A", "RESIDE_SECD": "01", "LWET_SCORE": "62", "TOP_SCORE": "74",
-                     "AVRG_SCORE": "66.5"}] if no == "A1" else []
+            rows = [{"HOUSE_MANAGE_NO": "A1", "HOUSE_TY": "084.9500A", "RESIDE_SECD": "01", "LWET_SCORE": "62",
+                     "TOP_SCORE": "74", "AVRG_SCORE": "66.5"}] if "A1" in ids else []
         elif op == "getAPTSpsplyReqstStus":
-            rows = [{"HOUSE_TY": "084.9500A", "SPSPLY_HSHLDCO": 20, "CRSPAREA_MNYCH_CNT": 30,
-                     "ETC_AREA_NWWDS_NMTW_CNT": 50, "SUBSCRPT_RESULT_NM": "청약접수 종료"}] if no == "A1" else []
+            rows = [{"HOUSE_MANAGE_NO": "A1", "HOUSE_TY": "084.9500A", "SPSPLY_HSHLDCO": 20, "CRSPAREA_MNYCH_CNT": 30,
+                     "ETC_AREA_NWWDS_NMTW_CNT": 50, "SUBSCRPT_RESULT_NM": "청약접수 종료"}] if "A1" in ids else []
         elif op == "getRemndrLttotPblancDetail":
             rows = [{"HOUSE_MANAGE_NO": "R9", "HOUSE_NM": "시험 아이파크자이(무순위 2차)", "HOUSE_SECD_NM": "무순위",
                      "SUBSCRPT_AREA_CODE_NM": "경기", "TOT_SUPLY_HSHLDCO": 40, "RCRIT_PBLANC_DE": d(-20)}]
@@ -165,7 +166,26 @@ def main():
         out2 = json.loads((Path(tmp) / "cheongyak.json").read_text(encoding="utf-8"))
         assert {x["id"]: x["sum"] for x in out2["apt"]} == {x["id"]: x["sum"] for x in out["apt"]}
         print(r.stdout)
-    print(f"시험 통과 · 첫 수집 호출 {first}회, 다음 날 {len(H.hits)}회")
+        second = len(H.hits)
+        # 5) 시간이 모자라면 받은 데까지만 저장하고, 다음 실행에서 이어 받는다
+        with tempfile.TemporaryDirectory() as tmp2:
+            r = run({"DATA_GO_KR_KEY": "TEST+KEY/==", "CY_API_BASE": base, "CY_BUDGET_MIN": "-1"}, tmp2)
+            assert r.returncode == 0, r.stdout + r.stderr
+            part = json.loads((Path(tmp2) / "cheongyak.json").read_text(encoding="utf-8"))
+            assert part["todo"] == 5 and {x["status"] for x in part["apt"]} == {"todo"}, part["todo"]
+            r = run({"DATA_GO_KR_KEY": "TEST+KEY/==", "CY_API_BASE": base}, tmp2)
+            full = json.loads((Path(tmp2) / "cheongyak.json").read_text(encoding="utf-8"))
+            assert full["todo"] == 0 and {x["id"]: x["sum"] for x in full["apt"]} == {x["id"]: x["sum"] for x in out["apt"]}
+        # 6) 받을 단지가 많으면 표 전체를 받는다. 결과는 단지별로 받을 때와 같아야 한다
+        with tempfile.TemporaryDirectory() as tmp3:
+            H.hits.clear()
+            r = run({"DATA_GO_KR_KEY": "TEST+KEY/==", "CY_API_BASE": base, "CY_BULK_OVER": "0", "CY_PER_PAGE": "3"}, tmp3)
+            assert r.returncode == 0 and "표 전체" in r.stdout, r.stdout + r.stderr
+            whole = json.loads((Path(tmp3) / "cheongyak.json").read_text(encoding="utf-8"))
+            assert {x["id"]: x["sum"] for x in whole["apt"]} == {x["id"]: x["sum"] for x in out["apt"]}
+            assert {x["id"]: x["status"] for x in whole["apt"]} == {x["id"]: x["status"] for x in out["apt"]}
+            assert H.hits.count("getAPTLttotPblancCmpet") == 1 and H.hits.count("getAPTLttotPblancMdl") == 1, H.hits
+    print(f"시험 통과 · 첫 수집 호출 {first}회, 다음 날 {second}회")
 
 
 if __name__ == "__main__":

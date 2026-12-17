@@ -8,6 +8,7 @@
 환경 변수
   DATA_GO_KR_KEY  공공데이터포털 인증키(Encoding·Decoding 어느 쪽이든 됨). 없으면 아무것도 하지 않고 끝난다.
   SINCE           모집공고일 시작(YYYY-MM-DD). 비우면 SINCE_DEFAULT.
+  CY_BUDGET_MIN   한 번 실행에서 자료를 받는 데 쓸 시간(분). 넘으면 받은 데까지 저장하고 다음 실행에서 이어 받는다.
   CY_API_BASE, CY_PER_PAGE   시험용(collect/test_cheongyak.py). 평소에는 쓰지 않는다.
 
 키와 키가 들어간 주소는 어디에도 출력하지 않는다.
@@ -31,6 +32,8 @@ REFRESH_DAYS = 45          # 접수가 끝난 지 이 기간 안이면 경쟁률
 EMPTY_AFTER_DAYS = 3       # 접수가 끝나고 이 기간이 지나도 경쟁률이 없으면 '비어 있음'으로 표시
 PER_PAGE = int(os.environ.get("CY_PER_PAGE", "1000"))
 PAUSE = 0.05
+BUDGET_MIN = float(os.environ.get("CY_BUDGET_MIN", "45"))
+BULK_OVER = int(os.environ.get("CY_BULK_OVER", "150"))   # 받을 단지가 이보다 많으면 단지별로 묻지 않고 표 전체를 받는다
 
 BASE = os.environ.get("CY_API_BASE", "https://api.odcloud.kr/api").rstrip("/")
 DETAIL = BASE + "/ApplyhomeInfoDetailSvc/v1/"
@@ -330,19 +333,50 @@ def main():
     details = fetch(DETAIL + "getAPTLttotPblancDetail", key, {"cond[RCRIT_PBLANC_DE::GTE]": since})
     log(f"  공고 {len(details)}건")
 
-    apts, refreshed = [], 0
-    for d in details:
-        rec = base_record(d)
-        if not rec["id"]:
-            continue
+    # 최근 공고부터 받는다. 시간이 모자라면 오래된 공고는 다음 실행에서 이어 받는다.
+    details.sort(key=lambda d: str(d.get("RCRIT_PBLANC_DE") or ""), reverse=True)
+    recs = [r for r in (base_record(d) for d in details) if r["id"]]
+    need_types = [r["id"] for r in recs if not (old.get(r["id"]) or {}).get("types")]
+    want_res = {r["id"] for r in recs if needs_results(r, old.get(r["id"]), today)}
+
+    def whole(url):
+        """표 전체를 받아 주택관리번호별로 묶는다(단지가 많을 때 호출 수를 크게 줄인다)."""
+        by = {}
+        for row in fetch(url, key):
+            by.setdefault(str(row.get("HOUSE_MANAGE_NO") or ""), []).append(row)
+        return by
+
+    bulk_t = bulk_r = None
+    if len(need_types) > BULK_OVER:
+        log(f"  주택형을 받을 단지가 {len(need_types)}곳이라 표 전체를 받습니다.")
+        bulk_t = whole(DETAIL + "getAPTLttotPblancMdl")
+    if len(want_res) > BULK_OVER:
+        log(f"  경쟁률을 받을 단지가 {len(want_res)}곳이라 표 전체를 받습니다.")
+        bulk_r = (whole(CMPET + "getAPTLttotPblancCmpet"), whole(CMPET + "getAptLttotPblancScore"),
+                  whole(CMPET + "getAPTSpsplyReqstStus"))
+        log(f"  표 전체 받기 끝 · 호출 {calls}회")
+
+    apts, refreshed, todo, started = [], 0, 0, time.monotonic()
+    for i, rec in enumerate(recs):
         prev = old.get(rec["id"])
         cond = {"cond[HOUSE_MANAGE_NO::EQ]": rec["id"]}
+        over = time.monotonic() - started > BUDGET_MIN * 60
         if prev and prev.get("types"):
             rec["types"] = prev["types"]
+        elif bulk_t is not None:
+            rec["types"] = tidy_types(bulk_t.get(rec["id"], []))
+        elif over:
+            rec["types"] = []
         else:
             rec["types"] = tidy_types(fetch(DETAIL + "getAPTLttotPblancMdl", key, cond))
             time.sleep(PAUSE)
-        if needs_results(rec, prev, today):
+        want = rec["id"] in want_res
+        if want and bulk_r is not None:
+            rec["cmpet"] = tidy_cmpet(bulk_r[0].get(rec["id"], []))
+            rec["score"] = tidy_score(bulk_r[1].get(rec["id"], []))
+            rec["special"] = tidy_special(bulk_r[2].get(rec["id"], []))
+            refreshed += 1
+        elif want and not over:
             rec["cmpet"] = tidy_cmpet(fetch(CMPET + "getAPTLttotPblancCmpet", key, cond))
             rec["score"] = tidy_score(fetch(CMPET + "getAptLttotPblancScore", key, cond))
             rec["special"] = tidy_special(fetch(CMPET + "getAPTSpsplyReqstStus", key, cond))
@@ -351,8 +385,14 @@ def main():
         else:
             for k in ("cmpet", "score", "special"):
                 rec[k] = (prev or {}).get(k, [])
-        apts.append(summarize(rec, today))
-    log(f"  경쟁률을 새로 받은 단지 {refreshed}곳")
+        summarize(rec, today)
+        if over and bulk_r is None and (not rec["types"] or (want and not rec["cmpet"])):
+            rec["status"] = "todo"          # 아직 받지 못함. 다음 실행에서 이어 받는다
+            todo += 1
+        apts.append(rec)
+        if (i + 1) % 200 == 0 and bulk_r is None:
+            log(f"  {i + 1}/{len(recs)} · {int(time.monotonic() - started)}초 · 호출 {calls}회")
+    log(f"  경쟁률을 새로 받은 단지 {refreshed}곳" + (f" · 시간이 모자라 다음 실행으로 넘긴 단지 {todo}곳" if todo else ""))
 
     notices = [tidy_notice(d, "무순위") for d in
                fetch(DETAIL + "getRemndrLttotPblancDetail", key, {"cond[RCRIT_PBLANC_DE::GTE]": since})]
@@ -367,7 +407,8 @@ def main():
     now = dt.datetime.now(KST).isoformat(timespec="seconds")
     out = {
         "since": since, "source": "한국부동산원 청약홈 (공공데이터포털)",
-        "note": "접수 건수는 청약홈 최종 수치와 다를 수 있음. status=empty 는 접수가 끝났는데 경쟁률이 비어 있는 단지.",
+        "note": "접수 건수는 청약홈 최종 수치와 다를 수 있음. status=empty 는 접수가 끝났는데 경쟁률이 비어 있는 단지, todo 는 아직 받지 못한 단지.",
+        "todo": todo,
         "top10": TOP10_NAMES, "builders": table, "apt": apts, "renotice": notices,
     }
     # 내용이 그대로면 파일을 다시 쓰지 않는다(저장소가 날마다 불어나지 않게). 확인한 시각은 meta.json 에 남긴다.
@@ -391,8 +432,8 @@ def main():
     meta["cheongyak"] = {"checked": now, "updated": updated, "sites": len(apts), "since": since}
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    st = {s: sum(1 for a in apts if a["status"] == s) for s in ("ok", "pending", "empty")}
-    log(f"{'저장' if changed else '바뀐 내용 없음'}: {OUT.relative_to(ROOT)} · 단지 {len(apts)}곳 (경쟁률 있음 {st['ok']}, 접수 전·진행 {st['pending']}, 비어 있음 {st['empty']}) · API 호출 {calls}회")
+    st = {s: sum(1 for a in apts if a["status"] == s) for s in ("ok", "pending", "empty", "todo")}
+    log(f"{'저장' if changed else '바뀐 내용 없음'}: {OUT.relative_to(ROOT)} · 단지 {len(apts)}곳 (경쟁률 있음 {st['ok']}, 접수 전·진행 {st['pending']}, 비어 있음 {st['empty']}, 아직 못 받음 {st['todo']}) · API 호출 {calls}회")
     log("10대 건설사 (경쟁률이 있는 단지 기준)")
     for r in table:
         log(f"  {r['name']:<14} 단지 {r['sites']:>3} · 일반공급 {r['gen']:>6,} · 1순위 접수 {r['r1']:>8,} · 1순위 경쟁률 {r['r1Rate']} · 미달 단지 {r['short']} · 컨소 {r['consortium']} · 재공고 {r['renotice']}")
