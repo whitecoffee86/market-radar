@@ -35,13 +35,16 @@ EMPTY_AFTER_DAYS = 3       # 접수가 끝나고 이 기간이 지나도 경쟁�
 PER_PAGE = int(os.environ.get("CY_PER_PAGE", "1000"))
 PAUSE = 0.05
 BUDGET_MIN = float(os.environ.get("CY_BUDGET_MIN", "45"))
-BULK_OVER = int(os.environ.get("CY_BULK_OVER", "150"))   # 받을 단지가 이보다 많으면 단지별로 묻지 않고 표 전체를 받는다
+BULK_OVER = int(os.environ.get("CY_BULK_OVER", "40"))   # 받을 단지가 이보다 많으면 단지별로 묻지 않고 표 전체를 받는다
 
 BASE = os.environ.get("CY_API_BASE", "https://api.odcloud.kr/api").rstrip("/")
 DETAIL = BASE + "/ApplyhomeInfoDetailSvc/v1/"
 CMPET = BASE + "/ApplyhomeInfoCmpetRtSvc/v1/"
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "cheongyak.json"
+OUT = ROOT / "data" / "cheongyak.json"           # 화면이 읽는 가벼운 파일
+FULL_NAME = "cheongyak_full.json"                 # 주택형·순위별 경쟁률까지 담은 전체(다음 수집의 바탕)
+# 처음 분양이 아닌 공고(조합원 취소분, 보류지, 회차 물량, 잔여세대). 건설사 집계에서는 뺀다.
+MINOR = re.compile(r"보류지|조합원\s*취소|조합원\s*자격\s*상실|계약\s*취소|취소분|잔여|\d+\s*회차|임의공급")
 KST = dt.timezone(dt.timedelta(hours=9))
 
 calls = 0
@@ -156,6 +159,7 @@ def base_record(d):
         "id": str(d.get("HOUSE_MANAGE_NO") or ""),
         "pbl": str(d.get("PBLANC_NO") or ""),
         "name": (d.get("HOUSE_NM") or "").strip(),
+        "minor": bool(MINOR.search(d.get("HOUSE_NM") or "")),
         "sido": d.get("SUBSCRPT_AREA_CODE_NM"),
         "addr": d.get("HSSPLY_ADRES"),
         "zip": d.get("HSSPLY_ZIP"),
@@ -242,12 +246,14 @@ def summarize(rec, today):
     t84 = [t for t in types if t["ar"] and 84 <= t["ar"] < 85 and t["price"]]
     w = sum(max(t["gen"] + t["sp"], 1) for t in t84)
     sp = rec.get("special") or []
-    scores = [s["low"] for s in (rec.get("score") or []) if s["low"] is not None]
+    scores = [s["low"] for s in (rec.get("score") or []) if s["low"]]      # 0점은 가점 경쟁이 없었던 주택형이라 뺀다
     end = rec["rcept"][1]
     if cmpet:
         status = "ok"
     elif end and end < (today - dt.timedelta(days=EMPTY_AFTER_DAYS)).isoformat():
-        status = "empty"          # 접수는 끝났는데 경쟁률이 비어 있음 → 화면에 표시해 청약홈에서 확인
+        # 민영: 접수는 끝났는데 경쟁률이 비어 있음 → 화면에 표시해 청약홈에서 확인
+        # 국민(공공분양·신혼희망타운): 청약홈에서 접수하지 않은 단지는 이 API에 경쟁률이 없다
+        status = "na" if rec.get("kind") == "국민" else "empty"
     else:
         status = "pending"
     rec["sum"] = {
@@ -278,7 +284,8 @@ def needs_results(rec, old, today):
 
 def tidy_notice(d, kind):
     return {
-        "id": str(d.get("HOUSE_MANAGE_NO") or ""), "kind": kind, "name": (d.get("HOUSE_NM") or "").strip(),
+        "id": str(d.get("HOUSE_MANAGE_NO") or ""), "kind": d.get("HOUSE_SECD_NM") or kind,
+        "name": (d.get("HOUSE_NM") or "").strip(),
         "secd": d.get("HOUSE_SECD_NM"), "sido": d.get("SUBSCRPT_AREA_CODE_NM"), "addr": d.get("HSSPLY_ADRES"),
         "units": to_int(d.get("TOT_SUPLY_HSHLDCO")), "notice": to_date(d.get("RCRIT_PBLANC_DE")),
         "win": to_date(d.get("PRZWNER_PRESNATN_DE")), "developer": (d.get("BSNS_MBY_NM") or "").strip(),
@@ -302,7 +309,7 @@ def attach_renotices(apts, notices):
         if not cands:
             n["apt"] = None
             continue
-        a = max(cands, key=lambda x: x["notice"] or "")
+        a = max(cands, key=lambda x: (not x["minor"], x["notice"] or ""))     # 취소분 공고보다 처음 분양 공고에 잇는다
         n["apt"] = a["id"]
         a["re"].append({"kind": n["kind"], "notice": n["notice"], "units": n["units"], "id": n["id"]})
         linked += 1
@@ -312,7 +319,8 @@ def attach_renotices(apts, notices):
 def builder_table(apts):
     rows = []
     for name in TOP10_NAMES:
-        mine = [a for a in apts if name in a["top10"] and a["status"] == "ok"]
+        mine = [a for a in apts if name in a["top10"] and a["status"] == "ok"
+                and a["kind"] == "민영" and not a["minor"]]
         gen = sum(a["sum"]["gen"] for a in mine)
         r1 = sum(a["sum"]["r1"] for a in mine)
         rows.append({
@@ -320,7 +328,7 @@ def builder_table(apts):
             "r1Rate": round(r1 / gen, 2) if gen else None,
             "short": sum(1 for a in mine if a["sum"]["short"]),
             "consortium": sum(1 for a in mine if a["consortium"]),
-            "renotice": sum(1 for a in mine if a.get("re")),
+            "renotice": sum(1 for a in mine if any(x["kind"] != "불법행위 재공급" for x in a.get("re", []))),
         })
     return rows
 
@@ -343,12 +351,15 @@ def main():
     if not to_date(since):
         raise SystemExit("::error::SINCE 는 YYYY-MM-DD 형식이어야 합니다.")
 
+    full_path = OUT.parent / FULL_NAME
     old = {}
-    if OUT.exists():
-        try:
-            old = {a["id"]: a for a in json.loads(OUT.read_text(encoding="utf-8")).get("apt", [])}
-        except (ValueError, KeyError):
-            old = {}
+    for src in (full_path, OUT):                      # 전체 파일이 없으면(예전 형식) 화면용 파일에서 읽는다
+        if src.exists():
+            try:
+                old = {a["id"]: a for a in json.loads(src.read_text(encoding="utf-8")).get("apt", [])}
+                break
+            except (ValueError, KeyError):
+                old = {}
 
     log(f"모집공고일 {since} 이후 APT 분양 공고를 받습니다.")
     details = fetch(DETAIL + "getAPTLttotPblancDetail", key, {"cond[RCRIT_PBLANC_DE::GTE]": since})
@@ -426,25 +437,37 @@ def main():
     apts.sort(key=lambda a: (a["notice"] or "", a["id"]), reverse=True)
     table = builder_table(apts)
     now = dt.datetime.now(KST).isoformat(timespec="seconds")
-    out = {
+    head = {
         "since": since, "source": "한국부동산원 청약홈 (공공데이터포털)",
-        "note": "접수 건수는 청약홈 최종 수치와 다를 수 있음. status=empty 는 접수가 끝났는데 경쟁률이 비어 있는 단지, todo 는 아직 받지 못한 단지.",
-        "todo": todo,
-        "top10": TOP10_NAMES, "builders": table, "apt": apts, "renotice": notices,
+        "note": "접수 건수는 청약홈 최종 수치와 다를 수 있음. status: ok 경쟁률 있음 / pending 접수 전·진행 / "
+                "empty 민영인데 경쟁률이 비어 있음 / na 청약홈에서 접수하지 않은 공공분양 / todo 아직 받지 못함.",
+        "todo": todo, "top10": TOP10_NAMES, "builders": table,
     }
-    # 내용이 그대로면 파일을 다시 쓰지 않는다(저장소가 날마다 불어나지 않게). 확인한 시각은 meta.json 에 남긴다.
+    drop = ("cmpet", "score", "special", "addr", "zip", "developer", "win", "contract", "pbl")
+    light = [{k: v for k, v in a.items() if k not in drop} for a in apts]
+
+    def dump(doc, key_list):
+        """단지 하나를 한 줄에 쓴다. 날마다 바뀐 줄만 달라져 저장소가 덜 불어난다."""
+        lines = [json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in doc[key_list]]
+        rest = {k: v for k, v in doc.items() if k != key_list}
+        return (json.dumps(rest, ensure_ascii=False, separators=(",", ":"))[:-1]
+                + ',"' + key_list + '":[\n' + ",\n".join(lines) + "\n]}\n")
+
+    # 내용이 그대로면 파일을 다시 쓰지 않는다. 확인한 시각은 meta.json 에 남긴다.
     updated, changed = now, True
-    if OUT.exists():
+    if full_path.exists():
         try:
-            before = json.loads(OUT.read_text(encoding="utf-8"))
-            if {k: v for k, v in before.items() if k != "updated"} == json.loads(json.dumps(out)):
+            before = json.loads(full_path.read_text(encoding="utf-8"))
+            same = json.loads(json.dumps({**head, "apt": apts, "renotice": notices}))
+            if {k: v for k, v in before.items() if k != "updated"} == same and OUT.exists():
                 updated, changed = before.get("updated", now), False
         except ValueError:
             pass
     OUT.parent.mkdir(parents=True, exist_ok=True)
     if changed:
-        OUT.write_text(json.dumps({"updated": now, **out}, ensure_ascii=False, separators=(",", ":")),
-                       encoding="utf-8")
+        full = {"updated": now, **head, "renotice": notices, "apt": apts}
+        full_path.write_text(dump(full, "apt"), encoding="utf-8")
+        OUT.write_text(dump({"updated": now, **head, "apt": light}, "apt"), encoding="utf-8")
     meta_path = OUT.parent / "meta.json"
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -453,9 +476,9 @@ def main():
     meta["cheongyak"] = {"checked": now, "updated": updated, "sites": len(apts), "since": since}
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    st = {s: sum(1 for a in apts if a["status"] == s) for s in ("ok", "pending", "empty", "todo")}
-    log(f"{'저장' if changed else '바뀐 내용 없음'}: {OUT.relative_to(ROOT)} · 단지 {len(apts)}곳 (경쟁률 있음 {st['ok']}, 접수 전·진행 {st['pending']}, 비어 있음 {st['empty']}, 아직 못 받음 {st['todo']}) · API 호출 {calls}회")
-    log("10대 건설사 (경쟁률이 있는 단지 기준)")
+    st = {s: sum(1 for a in apts if a["status"] == s) for s in ("ok", "pending", "empty", "na", "todo")}
+    log(f"{'저장' if changed else '바뀐 내용 없음'}: {OUT.relative_to(ROOT)} · 단지 {len(apts)}곳 (경쟁률 있음 {st['ok']}, 접수 전·진행 {st['pending']}, 민영인데 비어 있음 {st['empty']}, 청약홈 접수 아님 {st['na']}, 아직 못 받음 {st['todo']}) · API 호출 {calls}회")
+    log("10대 건설사 (민영 · 처음 분양 · 경쟁률이 있는 단지 기준)")
     for r in table:
         log(f"  {r['name']:<14} 단지 {r['sites']:>3} · 일반공급 {r['gen']:>6,} · 1순위 접수 {r['r1']:>8,} · 1순위 경쟁률 {r['r1Rate']} · 미달 단지 {r['short']} · 컨소 {r['consortium']} · 재공고 {r['renotice']}")
     if details:
