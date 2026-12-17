@@ -37,7 +37,8 @@ jobs:
         if: ${{ inputs.probe }}
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python collect/probe.py
+        run: |
+          python collect/probe_trades.py
       - name: 청약홈 분양정보·경쟁률
         if: ${{ !inputs.probe }}
         env:
