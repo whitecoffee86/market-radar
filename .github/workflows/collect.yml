@@ -17,6 +17,9 @@ on:
       calls:
         description: "실거래 API를 이번에 최대 몇 번 부를지. 비우면 3000"
         required: false
+      geo_calls:
+        description: "브이월드 지오코더를 이번에 최대 몇 번 부를지. 비우면 8000"
+        required: false
       probe:
         description: "수집하지 않고 실거래 API가 어떻게 답하는지만 확인"
         type: boolean
@@ -79,6 +82,12 @@ jobs:
           TR_MODE: ${{ env.MODE }}
           TR_CALLS: ${{ inputs.calls }}
         run: python collect/trades.py
+      - name: 단지 좌표 (브이월드)
+        if: ${{ !inputs.probe }}
+        env:
+          VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
+          GEO_CALLS: ${{ inputs.geo_calls }}
+        run: python collect/geocode.py
       - name: 바뀐 데이터 저장
         id: save
         if: ${{ !inputs.probe }}
