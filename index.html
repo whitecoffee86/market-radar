@@ -353,7 +353,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
         <button class="icon" id="theme" aria-label="밝게·어둡게 바꾸기" title="밝게·어둡게">◐</button>
       </div>
       <div class="search">
-        <input id="q" type="text" placeholder="지역 이름 검색" autocomplete="off" aria-label="지역 이름 검색">
+        <input id="q" type="text" placeholder="지역·단지 이름 검색" autocomplete="off" aria-label="지역·단지 이름 검색">
         <kbd id="kbd">Ctrl K</kbd>
         <ul id="qlist" hidden></ul>
       </div>
@@ -949,9 +949,7 @@ document.addEventListener("input",e=>{
   if(T.id==="t"){state.t=+T.value;if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=MONTHS[state.t];return;}
   if(T.id==="cxq"){const q=T.value.trim();state.cxq={geo:state.sgg,q};if(TR.apt[state.sgg])$("#cxlist").innerHTML=cxRows(state.sgg,q);return;}
   if(T.id==="memo"){state.memos[cur()]=T.value;if(!T.value)delete state.memos[cur()];saveLocal();return;}
-  if(T.id==="q"){const q=T.value.trim().replace(/\s/g,""),ul=$("#qlist");if(!q){ul.hidden=true;return;}
-    const hits=SIDO.concat(SGG).filter(r=>nameOf(r.c).replace(/\s/g,"").includes(q)).slice(0,8);
-    ul.innerHTML=hits.length?hits.map((r,i)=>'<li><button data-go="'+r.c+'"'+(i?"":' class="on"')+">"+esc(nameOf(r.c))+"<small>"+(r.c.length>2?"시군구":"시도")+"</small></button></li>").join(""):'<li class="note" style="padding:6px 8px">찾는 지역이 없습니다</li>';ul.hidden=false;}
+  if(T.id==="q"){qRender();}
 });
 $("#q").addEventListener("keydown",e=>{
   const bs=[...document.querySelectorAll("#qlist button")],i=bs.findIndex(b=>b.classList.contains("on"));
@@ -966,6 +964,23 @@ addEventListener("keydown",e=>{
   if(e.key==="Escape"&&state.sido&&a!=="q"&&a!=="memo"&&a!=="cxq")go(state.cx?state.sgg:state.sgg?state.sido:"");
 });
 let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{layout();base=fit(curFrame());vb=base.slice();applyVB();drawLabels();if(state.cx)renderDrawer();else if(state.sido)drawCharts();},120);});
+
+function qRender(){
+  const raw=$("#q").value.trim(),q=raw.replace(/\s/g,""),ul=$("#qlist");if(!q){ul.hidden=true;return;}
+  const note=t=>'<li class="note" style="padding:6px 8px">'+t+"</li>";
+  const hits=SIDO.concat(SGG).filter(r=>nameOf(r.c).replace(/\s/g,"").includes(q)).slice(0,5);
+  let cx=[],tail="";
+  if(q.length>=2){                                   // 단지는 두 글자부터, 전국 목록은 처음 찾을 때 한 번만 받는다
+    if(TR.index===undefined){TR.index=null;getJ("data/apt_index.json").then(d=>{d.apts.forEach(a=>{a.k=(nameOf(a[2])+a[3]+a[1]).replace(/\s/g,"");});TR.index=d.apts;},()=>{TR.index=false;}).then(qRender);}
+    if(TR.index){const ks=raw.split(/\s+/);cx=TR.index.filter(a=>ks.every(k=>a.k.includes(k))).sort((x,y)=>y[5]-x[5]).slice(0,8);}
+    else if(TR.index===null)tail=note("단지를 찾는 중…");
+  }
+  const rows=hits.map(r=>'<li><button data-go="'+r.c+'">'+esc(nameOf(r.c))+"<small>"+(r.c.length>2?"시군구":"시도")+"</small></button></li>")
+    .concat(cx.map(a=>'<li><button data-go="'+esc(cxCode(a[2],a[0]))+'">🏢 '+esc(a[1])+"<small>"+esc(nameOf(a[2])+" "+a[3])+"</small></button></li>"));
+  ul.innerHTML=(rows.join("")+tail)||note("찾는 지역이나 단지가 없습니다");
+  const first=ul.querySelector("button");if(first)first.classList.add("on");
+  ul.hidden=false;
+}
 
 /* ───────── 시작 ───────── */
 const hot=window.claude&&window.claude.hot;
