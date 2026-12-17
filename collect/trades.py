@@ -8,14 +8,16 @@
   - 매번: 최근 3개월을 다시 받는다(신고 기한이 계약 후 30일이고, 해제는 더 늦게 뜬다).
   - 남는 호출로: 아직 안 받은 달을 최근 → 과거 순서로 채우고, 다 채운 뒤에는 오래 안 본 달을 다시 본다.
   - 서버가 열 번에 한 번꼴로 10초쯤 멈췄다가 연결을 끊는다(2026-12-17 시험. 부르는 속도와는 무관했다).
-    그래서 13초 안에 답이 없으면 끊고 다시 부르며, 세 개씩 동시에 부른다.
+    그래서 13초 안에 답이 없으면 끊고 다시 부르며, 네 개씩 동시에 부른다.
+  - 행정구역이 바뀌면 옛 코드는 어느 달이든 0건이 되고 새 코드로 과거 달까지 나온다. regions.json 을 고치면
+    이미 받은 달에는 새로 들어온 코드만 채워 넣는다. 받은 달 전체에서 0건인 코드는 실행 기록에 경고로 남긴다.
 
 환경 변수
   DATA_GO_KR_KEY  공공데이터포털 인증키(Encoding·Decoding 어느 쪽이든 됨). 없으면 아무것도 하지 않고 끝난다.
   TR_SINCE        받기 시작할 계약월(YYYY-MM). 기본 2020-01.
   TR_CALLS        한 번 실행에서 부를 수 있는 최대 횟수. 기본 3000 (개발계정 하루 한도 안에서 하루 세 번 돌릴 수 있게).
   TR_BUDGET_MIN   한 번 실행에서 받는 데 쓸 시간(분). 기본 40.
-  TR_WORKERS      동시에 부르는 수. 기본 3.
+  TR_WORKERS      동시에 부르는 수. 기본 4.
   TR_MODE         full(기본) 또는 backfill(안 받은 달만 채우고, 없으면 바로 끝남).
   TR_API_URL, TR_DATA_DIR, TR_ROWS, TR_TODAY, TR_WAITS   시험용(collect/test_trades.py).
 
@@ -45,7 +47,7 @@ URL = os.environ.get("TR_API_URL") or "https://apis.data.go.kr/1613000/RTMSDataS
 SINCE = (os.environ.get("TR_SINCE") or "2020-01").replace("-", "")[:6]
 CALLS_MAX = int(os.environ.get("TR_CALLS") or 3000)
 BUDGET_MIN = float(os.environ.get("TR_BUDGET_MIN") or 40)
-WORKERS = int(os.environ.get("TR_WORKERS") or 3)
+WORKERS = int(os.environ.get("TR_WORKERS") or 4)
 TIMEOUT = 13               # 정상 응답은 길어야 7초, 멈춘 응답은 10초 뒤 끊긴다
 MODE = os.environ.get("TR_MODE") or "full"
 ROWS = int(os.environ.get("TR_ROWS") or 1000)
@@ -372,6 +374,17 @@ def main():
     regions = json.loads((HERE / "regions.json").read_text(encoding="utf-8"))
     sp = DATA / "trades_state.json"
     state = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {"v": 1, "months": {}, "log": []}
+    targets = {r["lawd"]: {r["geo"]} | set((r.get("umd") or {}).values()) for r in regions}
+    cur_codes = sorted(targets)
+    prev_codes = state.get("codes")
+    if prev_codes is None and state["months"]:
+        prev_codes = [c for c in cur_codes if not c.startswith("12")]   # 2026-12-17 첫 수집 때는 전남광주(12xxx) 코드가 표에 없었다
+    added = sorted(set(cur_codes) - set(prev_codes or cur_codes))
+    if added:                                                    # 코드 표에 새로 들어온 시군구는 이미 받은 달에도 채워 넣는다
+        for d in state["months"].values():
+            d["miss"] = sorted(set(d.get("miss") or []) | set(added))
+        log(f"시군구 코드 {len(added)}개가 새로 들어왔습니다. 받아 둔 {len(state['months'])}개월에 이 코드만 채워 넣습니다.")
+    state["codes"] = cur_codes
     todo, months = plan(state, today)
     if MODE == "backfill" and not any(m not in state["months"] or state["months"][m].get("miss") for m in months):
         log("채울 달이 없습니다. 끝.")
@@ -379,9 +392,24 @@ def main():
     log(f"실거래 수집 시작 · {SINCE[:4]}-{SINCE[4:]}부터 {len(months)}개월 중 {sum(1 for m in months if m in state['months'] and not state['months'][m].get('miss'))}개월 보유 · 이번 순서 앞쪽: {todo[:8]}")
     store, t0 = Store(), time.monotonic()
     fresh_keys, did, n_fresh_total = set(), [], 0
-    per_month = int(len(regions) * 1.2)                          # 다시 부르는 몫까지
+    recent = set(months[-RECENT:]) if MODE == "full" else set()
+    seen_rows, full_months = collections.Counter(), 0
     for ym in todo:
-        if calls + per_month > CALLS_MAX:
+        had = state["months"].get(ym)
+        had_miss = set((had or {}).get("miss") or []) & set(cur_codes)
+        part = bool(had and had_miss and ym not in recent)       # 받아 둔 달에서 빠진 시군구만 다시 받는다
+        if part:                                                 # 빠진 코드와 같은 지도 구역에 담기는 코드까지
+            codes = set(had_miss)
+            while True:
+                geos = set().union(*(targets[c] for c in codes))
+                wider = {c for c in cur_codes if targets[c] & geos}
+                if wider == codes:
+                    break
+                codes = wider
+        else:
+            codes = set(cur_codes)
+        regs = [r for r in regions if r["lawd"] in codes]
+        if calls + int(len(regs) * 1.2) > CALLS_MAX:             # 다시 부르는 몫까지 남아 있어야 시작한다
             log(f"호출 한도({CALLS_MAX})에 가까워 여기서 멈춥니다.")
             break
         if (time.monotonic() - t0) / 60 > BUDGET_MIN:
@@ -389,11 +417,9 @@ def main():
             break
         if store.cache and next(iter(store.cache))[1] != int(ym[:4]):
             store.flush()
-        had = state["months"].get(ym)
-        had_miss = set((had or {}).get("miss") or [])
         got, miss, tm, r0 = {}, [], time.monotonic(), retries
         with ThreadPoolExecutor(WORKERS) as ex:
-            futs = [(r["lawd"], ex.submit(fetch_lawd, key, r["lawd"], ym)) for r in regions]
+            futs = [(r["lawd"], ex.submit(fetch_lawd, key, r["lawd"], ym)) for r in regs]
             for lawd, fu in futs:
                 try:
                     items = fu.result()
@@ -408,10 +434,9 @@ def main():
             break
         # 지도 구역별로 묶는다. 한 구역에 속한 코드가 하나라도 빠지면 그 구역의 이번 달은 건드리지 않는다.
         geo_rows, geo_meta, geo_bad = collections.defaultdict(list), collections.defaultdict(dict), set()
-        for r in regions:
-            targets = {r["geo"]} | set((r.get("umd") or {}).values())
+        for r in regs:
             if r["lawd"] in miss:
-                geo_bad |= targets
+                geo_bad |= targets[r["lawd"]]
                 continue
             for it in got[r["lawd"]]:
                 p = parse(it, ym)
@@ -422,8 +447,8 @@ def main():
                 geo_rows[g].append(row)
                 geo_meta[g][seq] = meta
         n_rows = n_fresh = 0
-        all_geos = {g for r in regions for g in [r["geo"]] + list((r.get("umd") or {}).values())}
-        bad_before = {g for r in regions if r["lawd"] in had_miss for g in [r["geo"]] + list((r.get("umd") or {}).values())}
+        all_geos = set().union(*(targets[r["lawd"]] for r in regs))
+        bad_before = set().union(set(), *(targets[c] for c in had_miss))
         for g in sorted(all_geos - geo_bad):
             fresh = store.set_month(g, ym, geo_meta.get(g, {}), geo_rows.get(g, []))
             n_rows += len(geo_rows.get(g, []))
@@ -431,12 +456,24 @@ def main():
                 n_fresh += len(fresh)
                 for x in fresh:
                     fresh_keys.add((g, x[0], x[1], x[2], x[3], x[4], int(ym[:4])))
-        state["months"][ym] = {"at": today.isoformat(timespec="minutes"), "rows": n_rows}
+        if part:
+            state["months"][ym]["rows"] = had.get("rows", 0) + n_rows
+            state["months"][ym].pop("miss", None)
+        else:
+            state["months"][ym] = {"at": today.isoformat(timespec="minutes"), "rows": n_rows}
+            full_months += 1
+            for r in regs:
+                seen_rows[r["lawd"]] += len(got.get(r["lawd"]) or [])
         if miss:
-            state["months"][ym]["miss"] = miss
+            state["months"][ym]["miss"] = sorted(miss)
         did.append(ym)
         n_fresh_total += n_fresh
-        log(f"  {ym[:4]}-{ym[4:]}: {n_rows:,}건" + (f" · 새로 신고 {n_fresh:,}건" if had else " · 처음 받음") + (f" · 못 받은 코드 {len(miss)}개" if miss else "") + f" · {time.monotonic() - tm:.0f}초 · 다시 부름 {retries - r0}회 · 누적 호출 {calls}")
+        log(f"  {ym[:4]}-{ym[4:]}: " + (f"빠진 시군구 {len(regs)}곳 채움 · " if part else "") + f"{n_rows:,}건" + (" · 처음 받음" if not had else "" if part else f" · 새로 신고 {n_fresh:,}건")
+            + (f" · 못 받은 코드 {len(miss)}개" if miss else "") + f" · {time.monotonic() - tm:.0f}초 · 다시 부름 {retries - r0}회 · 누적 호출 {calls}")
+    zero = sorted(c for c in cur_codes if full_months >= 3 and not seen_rows[c])
+    if zero:                                                     # 행정구역이 바뀌어 코드가 죽으면 여기서 드러난다
+        names = {r["lawd"]: f"{r['sido']} {r['name']}" for r in regions}
+        log("::warning::이번에 받은 달 전체에서 거래가 0건인 시군구 코드: " + ", ".join(f"{c} {names[c]}" for c in zero) + ". 아파트가 드문 군이 아니라면 코드가 바뀐 것일 수 있습니다.")
     store.flush()
 
     stats, index, highs, fresh_out, n_rows, n_apts = summarize(regions, months, today, fresh_keys)
@@ -473,7 +510,7 @@ def main():
     state["log"] = (state.get("log") or [])[-13:] + [{"at": today.isoformat(timespec="minutes"), "mode": MODE, "calls": calls, "months": did, "new": n_fresh_total, "stop": stop}]
     write_json(sp, state)
     write_json(DATA / "trades_meta.json", {"asof": today.isoformat(timespec="minutes"), "since": SINCE, "from": since_have, "monthsDone": len(have),
-                                           "monthsAll": len(months), "trades": n_rows, "apts": n_apts, "new": n_fresh_total, "stop": stop})
+                                           "monthsAll": len(months), "trades": n_rows, "apts": n_apts, "new": n_fresh_total, "stop": stop, "zeroCodes": zero})
     log(f"실거래 수집 끝 · 이번에 {len(did)}개월 · 호출 {calls}회 · 보유 {len(have)}/{len(months)}개월 · 거래 {n_rows:,}건 · 단지 {n_apts:,}곳 · 새로 신고 {n_fresh_total:,}건"
         + (f" · 멈춘 까닭 {stop}" if stop else ""))
 

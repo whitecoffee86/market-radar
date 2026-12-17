@@ -773,8 +773,8 @@ function tradeChart(host,L){
   const X=(mi,d)=>Lm+(mi+d/31)*(W-Lm-R)/n,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   let s='<svg viewBox="0 0 '+W+" "+H+'" height="'+H+'" role="img" aria-label="실거래가 추이">';
   for(let v=lo;v<=hi+step/2;v+=step){const y=Y(v);s+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--grid)"/><text x="'+(Lm-6)+'" y="'+(y+4)+'" text-anchor="end">'+(v/10000).toFixed(step<10000?1:0)+"억</text>";}
-  const gapM=n>60?24:n>30?12:6;
-  for(let mi=(12-beg%12)%12;mi<n;mi+=gapM)s+='<text x="'+X(mi,0)+'" y="'+(H-6)+'" text-anchor="middle">'+lab(mi)+"</text>";
+  const gapM=n>60?24:n>30?12:n>14?6:n>8?3:1;
+  for(let mi=(gapM-beg%gapM)%gapM;mi<n;mi+=gapM)s+='<text x="'+X(mi,gapM>1?0:15)+'" y="'+(H-6)+'" text-anchor="middle">'+lab(mi)+"</text>";
   L.forEach(t=>{s+='<circle cx="'+X(MI(t),D(t)).toFixed(1)+'" cy="'+Y(t.p).toFixed(1)+'" r="3" fill="var(--sctx)" opacity=".6"/>';});
   const by={};L.forEach(t=>{(by[MI(t)]=by[MI(t)]||[]).push(t.p);});
   let d="",pen=false;

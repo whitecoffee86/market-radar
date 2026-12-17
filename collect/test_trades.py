@@ -156,6 +156,7 @@ def main():
         assert rc == 0, out
         st = load(data, "trades_state.json")
         assert "miss" not in st["months"]["202612"] and len(rows_of(data, "31050")) == 3 and st["log"][-1]["new"] == 0, st["log"][-1]
+        assert n == 3, n                                                # 부천 3개 구 코드만 다시 불렀다
 
         # 7) 하루 한도에 닿음 → 받은 달까지만 저장하고 정상 종료
         before = json.dumps(load(data, "trades_state.json")["months"], sort_keys=True)
@@ -169,6 +170,18 @@ def main():
         assert st["log"][-1]["stop"] == "limit" and st["log"][-1]["months"] == ["202612"], st["log"][-1]
         assert st["months"]["202611"]["at"].startswith("2026-12-19") and before != json.dumps(st["months"], sort_keys=True)
         assert sum(1 for r in rows_of(data, "11230") if r[4] == 262000) == 0     # 끊긴 달은 반영하지 않음
+
+        # 8) 코드 표에 시군구가 새로 들어옴(전남광주 12xxx) → 받아 둔 달에 그 코드만 채워 넣고, 새로 신고된 거래로 세지 않음
+        st = load(data, "trades_state.json")
+        st.pop("codes")
+        (data / "trades_state.json").write_text(json.dumps(st), encoding="utf-8")
+        DB[("12210", "202609")] = [trade("29110-7", "광주시험", "계림동", 8, 84.9, 6, 50000)]
+        rc, out, n = run(data, "2026-12-20T11:17", TR_MODE="backfill")
+        assert rc == 0 and "새로 들어왔습니다" in out, out
+        st = load(data, "trades_state.json")
+        assert n == 27 * 5 and not any(d.get("miss") for d in st["months"].values()) and st["log"][-1]["new"] == 0, (n, st["months"], st["log"][-1])
+        assert [r[0] for r in rows_of(data, "24010")] == ["29110-7"] and len(st["codes"]) == n_codes
+        assert sum(1 for r in rows_of(data, "11230") if r[4] == 280000) == 1    # 다른 구역은 그대로
 
     print(f"실거래 시험 통과 · 시군구 코드 {n_codes}개")
     srv.shutdown()
