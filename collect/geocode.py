@@ -35,6 +35,7 @@ calls = 0
 stop = ""
 lock = threading.Lock()
 kinds = collections.Counter()
+errkinds = collections.Counter()
 
 
 def ask(key, kind, address):
@@ -51,7 +52,7 @@ def ask(key, kind, address):
             with urllib.request.urlopen(urllib.request.Request(URL + "?" + q), timeout=15) as r:
                 d = json.loads(r.read().decode("utf-8", "replace")).get("response", {})
         except Exception as e:  # noqa: BLE001
-            err = type(e).__name__
+            err = type(e).__name__ + (f" {e.code}" if hasattr(e, "code") else "")
             time.sleep(1 + attempt * 2)
             continue
         st = d.get("status")
@@ -130,6 +131,7 @@ def main():
         for k, a, p, err in ex.map(one, batch):
             if err is not None:
                 errs += 1
+                errkinds[err] += 1
                 continue
             if p:
                 pos[k] = list(p)
@@ -146,6 +148,8 @@ def main():
         fh.write('\n},"miss":' + json.dumps(miss, ensure_ascii=False, separators=(",", ":")) + "}\n")
     print(f"단지 좌표 찾기 끝 · 찾음 {found:,} ({dict(kinds)}) · 못 찾음 {fail:,} · 오류 {errs:,} · 호출 {calls:,}회 · 좌표 있는 단지 {len(pos):,}/{total:,}"
           + (f" · 멈춘 까닭: {stop}" if stop else ""), flush=True)
+    if errkinds:
+        print("  오류 종류: " + ", ".join(f"{k} {v}건" for k, v in errkinds.most_common(5)), flush=True)
     if samples:
         print("  못 찾은 단지 예: " + ", ".join(samples), flush=True)
 

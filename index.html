@@ -450,7 +450,7 @@ function aptLoad(geo){
   if(TR.apt[geo]!==undefined)return TR.apt[geo];
   TR.apt[geo]=null;
   getJ("data/apt/"+geo+".json").then(d=>{d.by={};d.apts.forEach(a=>{d.by[a.id]=a;});TR.apt[geo]=d;},()=>{TR.apt[geo]=false;})
-    .then(()=>{if(state.sgg===geo){renderDrawer();setTitle();}});
+    .then(()=>{if(state.sgg===geo){renderDrawer();setTitle();drawPins();}});
   return null;
 }
 function yrLoad(geo){
@@ -477,7 +477,7 @@ function cxRows(geo,q){
   if(q){const k=q.replace(/\s/g,"");L=L.filter(a=>a.n.replace(/\s/g,"").includes(k)||a.u.replace(/\s/g,"").includes(k));}
   const n=L.length;L=L.slice(0,CX_SHOW);
   return (L.map(a=>{const t=aptMain(a);return '<button class="cx" data-go="'+esc(cxCode(geo,a.id))+'"><span><b>'+esc(a.n)+"</b>"+(isHigh(t)?'<span class="hi">'+hiWord()+"</span>":"")+'</span><span class="pr">'+eok(t[3])+"</span><small>"+(a.y?a.y+"년 준공 · ":"")+esc(a.u)+'</small><span class="dt">'+t[0]+"㎡ · "+ymdS(t[2])+"</span></button>";}).join("")||'<p class="mute" style="padding:8px 6px">찾는 단지가 없습니다.</p>')+
-    (n>L.length?'<p class="note" style="margin:6px">'+n.toLocaleString("ko-KR")+"곳 중 최근 거래순 "+L.length+"곳입니다. 이름이나 동으로 찾으면 나머지도 나옵니다.</p>":"");
+    (n>L.length?'<p class="note" style="margin:6px">'+n.toLocaleString("ko-KR")+"곳 중 최근 거래순 "+L.length+"곳입니다. 이름이나 동으로 찾으면 나머지도 나옵니다.</p>":"")+(TR.pos&&!q?'<p class="note" style="margin:6px">지도의 말풍선은 위치를 찾은 단지 중 최근 거래순 '+PIN_MAX+"곳입니다.</p>":"");
 }
 function cxSection(geo){
   const A=aptLoad(geo),head='<section class="sec"><div class="st"><h3>🏢 단지 실거래</h3>'+trChip()+"</div>";
@@ -573,7 +573,35 @@ function drawLabels(){
   drawPins();
 }
 function placeTip(e){const r=wrap.getBoundingClientRect();tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-8))+"px";tip.style.top=Math.min(e.clientY-r.top+14,r.height-tip.offsetHeight-8)+"px";}
-function drawPins(){gPin.textContent="";}   // 단지 좌표(브이월드)를 붙이면 여기서 그린다
+/* 단지 말풍선: 좌표는 브이월드 지오코더로 찾아 둔 data/apt_geo.json */
+const PIN_MAX=40,eokS=v=>v>=10000?(v/10000).toFixed(v>=100000?0:1).replace(/\.0$/,"")+"억":Math.round(v/1000)+"천";
+function geoLoad(){
+  if(TR.pos!==undefined)return TR.pos;
+  TR.pos=null;getJ("data/apt_geo.json").then(d=>{TR.pos=d.pos;},()=>{TR.pos=false;}).then(()=>{drawPins();if(state.sgg)renderDrawer();});
+  return null;
+}
+function lonlatXY(geo,p){                                       // geo.json 을 만들 때와 같은 투영
+  const x=(p[0]-124.5)*Math.cos(36.4*Math.PI/180)*180,y=(38.75-p[1])*180;
+  return geo==="37430"?[x-150,y+90]:geo.slice(0,2)==="39"?[x,y-95]:[x,y];
+}
+function drawPins(){
+  gPin.textContent="";const geo=state.sgg;if(!geo)return;
+  const A=TR.apt[geo],P=geoLoad();if(!A||!P)return;
+  const u=unit(),b=BY[geo].b,pad=(b[2]-b[0]+b[3]-b[1])*.15;
+  let L=A.apts.filter(a=>P[geo+"|"+a.id]).slice(0,PIN_MAX);
+  const sel=state.cx&&A.by[state.cx];if(sel&&P[geo+"|"+sel.id]&&!L.includes(sel))L.push(sel);
+  L.forEach(a=>{const p=lonlatXY(geo,P[geo+"|"+a.id]);
+    if(p[0]<b[0]-pad||p[0]>b[2]+pad||p[1]<b[1]-pad||p[1]>b[3]+pad)return;      // 구역에서 크게 벗어난 좌표는 잘못 찾은 것으로 보고 뺀다
+    const t=aptMain(a),code=cxCode(geo,a.id);
+    const g=el("g",{class:"pin"+(state.cx===a.id?" on":""),transform:"translate("+p[0].toFixed(2)+","+p[1].toFixed(2)+") scale("+u.toFixed(4)+")",tabindex:"0",role:"button","aria-label":a.n+" 최근 "+eok(t[3])},gPin);
+    el("rect",{x:-24,y:-27,width:48,height:21,rx:10.5},g);el("path",{d:"M-4.5,-6.6L0,0L4.5,-6.6Z",class:"stem"},g);
+    el("text",{x:0,y:-12.5},g).textContent=eokS(t[3]);
+    g.addEventListener("click",()=>{if(!dragged)go(code);});g.addEventListener("keydown",keyGo(code));
+    g.addEventListener("pointermove",e=>{tip.innerHTML="<b>"+esc(a.n)+"</b><br>"+t[0]+"㎡ "+eok(t[3])+(isHigh(t)?" · "+hiWord():"")+"<br><span>"+ymdS(t[2])+" · "+t[4]+"층</span>";placeTip(e);});
+    g.addEventListener("pointerleave",()=>{tip.hidden=true;});
+  });
+  const on=gPin.querySelector(".on");on&&gPin.appendChild(on);
+}
 const periodLabel=()=>PERIODS.find(x=>x[0]===state.period)[1];
 function showTip(e,c){
   const rs=regsOf(c),r=wrap.getBoundingClientRect();
@@ -875,7 +903,7 @@ function cyTable(sel){
     return "<tr><td>"+(a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.name)+"</a>":"<b>"+esc(a.name)+"</b>")+tags+"<small>"+esc(a.builder||"시공사 표기 없음")+"</small></td><td>"+esc(a.sido||"–")+"</td><td>"+esc((a.notice||"–").slice(2).replace(/-/g,"."))+"</td><td>"+(m.gen?n0(m.gen):"–")+"</td><td>"+rate+"</td><td>"+(a.status==="ok"?(m.short?m.short+" / "+m.types:'<span class="lo">없음</span>'):'<span class="lo">–</span>')+"</td><td>"+(m.p84?(m.p84/10000).toFixed(2)+"억":'<span class="lo">–</span>')+"</td><td>"+(m.scoreLow?m.scoreLow:'<span class="lo">–</span>')+"</td></tr>";}).join("")+"</tbody></table></div>";}
 function cyTsv(sel){return ["단지\t시공사 표기\t지역\t모집공고일\t일반공급\t1순위 접수\t1순위 경쟁률\t미달 주택형\t주택형 수\t84㎡ 분양가(만원)\t최저 가점\t컨소\t재공고"].concat(sel.list.slice().sort((a,b)=>(b.notice||"").localeCompare(a.notice||"")).map(a=>{const m=a.sum,ok=a.status==="ok";return [a.name,a.builder,a.sido,a.notice,m.gen,ok?m.r1:"",ok?m.r1Rate:"",ok?m.short:"",ok?m.types:"",m.p84||"",m.scoreLow||"",a.consortium?"Y":"",cyRe(a)].join("\t");})).join("\n");}
 function renderCy(){
-  const el=$("#cy"),head=(sub)=>'<div class="shead"><div class="ttl"><h2>🏗️ 10대 건설사 청약 성적표</h2><p class="note">'+sub+'</p></div>'+(CY.data?'<div class="seg" role="group" aria-label="경쟁률 계산 방식" style="min-width:210px">'+seg(CYM,CY.metric,"cym")+'</div><div class="seg" role="group" aria-label="기간">'+seg(CYP,CY.period,"cyp")+"</div>":"")+'<button class="icon" data-cyclose aria-label="닫고 지도로 돌아가기" title="닫기 (Esc)">✕</button></div>';
+  const el=$("#cy"),head=(sub)=>'<div class="shead"><div class="ttl"><h2>🏗️ 10대 건설사 청약 성적표</h2><p class="note">'+sub+'</p></div>'+(CY.data?'<div class="seg" role="group" aria-label="경쟁률 계산 방식" style="min-width:210px">'+seg(CYM,CY.metric,"cym")+'</div><div class="seg" role="group" aria-label="기간">'+seg(CYP,CY.period,"cyp")+"</div>":"")+'<button class="icon" data-themebtn aria-label="밝게·어둡게 바꾸기" title="밝게·어둡게">◐</button><button class="icon" data-cyclose aria-label="닫고 지도로 돌아가기" title="닫기 (Esc)">✕</button></div>';
   document.title="10대 건설사 청약 성적표 · 부동산 시장 통합 화면";
   if(!CY.data){el.innerHTML=head("한국부동산원 청약홈")+'<div class="sbody"><div class="sempty"><div><b>'+(CY.err?"아직 수집된 청약 데이터가 없습니다":"불러오는 중입니다")+"</b>"+(CY.err?'<p class="note" style="margin-top:6px">매일 05:17 수집이 끝나면 여기에 표시됩니다.</p>':"")+"</div></div></div>";return;}
   const S=cySets(),T=S.top,R=S.rest,max=Math.max.apply(null,S.rows.map(r=>cyV(r)||0).concat([cyV(T)||0,cyV(R)||0,.01]));
@@ -940,7 +968,7 @@ document.addEventListener("click",e=>{
   const rg=T.closest("[data-reg]");if(rg){state.regFilter=state.regFilter===rg.dataset.reg?null:(rg.dataset.reg||null);tick();return;}
   const ty=T.closest("[data-type]");if(ty){state.cxType=+ty.dataset.type;renderDrawer();return;}
   if(T.id==="play"){setPlay(!state.playing);return;}
-  if(T.id==="theme"){setTheme();return;}
+  if(T.id==="theme"||T.closest("[data-themebtn]")){setTheme();return;}
   if(T.id==="star"){const c=cur(),i=state.stars.indexOf(c);i<0?state.stars.push(c):state.stars.splice(i,1);saveLocal();renderDrawer();return;}
   if(!T.closest(".search"))$("#qlist").hidden=true;
 });
