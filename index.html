@@ -573,7 +573,7 @@ function drawLabels(){
   drawPins();
 }
 function placeTip(e){const r=wrap.getBoundingClientRect();tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-8))+"px";tip.style.top=Math.min(e.clientY-r.top+14,r.height-tip.offsetHeight-8)+"px";}
-/* 단지 말풍선: 좌표는 브이월드 지오코더로 찾아 둔 data/apt_geo.json */
+/* 단지 말풍선: 좌표는 카카오 주소 검색으로 찾아 둔 data/apt_geo.json */
 const PIN_MAX=40,eokS=v=>v>=10000?(v/10000).toFixed(v>=100000?0:1).replace(/\.0$/,"")+"억":Math.round(v/1000)+"천";
 function geoLoad(){
   if(TR.pos!==undefined)return TR.pos;

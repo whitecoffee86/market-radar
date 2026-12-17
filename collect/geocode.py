@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""단지 주소 → 좌표 (브이월드 지오코더) → data/apt_geo.json
+"""단지 주소 → 좌표 (카카오 로컬 주소 검색) → data/apt_geo.json
+
+브이월드 지오코더는 해외 서버(GitHub 실행 환경)의 접속을 끊어서 쓰지 못했다(2026-12-18 확인).
 
 실거래 수집(collect/trades.py)이 만든 data/apt/<지도 구역>.json 의 단지마다 좌표를 한 번만 찾는다.
 도로명 주소로 먼저 찾고, 안 되면 지번 주소로 찾는다. 찾은 좌표는 다시 묻지 않는다.
 
 환경 변수
-  VWORLD_KEY   브이월드 인증키. 없으면 아무것도 하지 않고 끝난다.
+  KAKAO_REST_KEY   카카오디벨로퍼스 REST API 키(앱의 카카오맵 사용 설정이 켜져 있어야 한다). 없으면 아무것도 하지 않고 끝난다.
   GEO_CALLS    한 번 실행에서 부를 수 있는 최대 횟수. 기본 8000.
   GEO_API_URL, GEO_DATA_DIR   시험용.
 
@@ -16,6 +18,7 @@ import json
 import os
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -23,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("GEO_DATA_DIR") or HERE.parent / "data")
-URL = os.environ.get("GEO_API_URL") or "https://api.vworld.kr/req/address"
+URL = os.environ.get("GEO_API_URL") or "https://dapi.kakao.com/v2/local/search/address.json"
 CALLS_MAX = int(os.environ.get("GEO_CALLS") or 8000)
 TRIES_MAX = 2          # 못 찾은 단지는 두 번까지만 다시 해 본다
 SIDO = {"11": "서울특별시", "26": "부산광역시", "27": "대구광역시", "28": "인천광역시", "12": "전남광주통합특별시", "30": "대전광역시",
@@ -41,34 +44,35 @@ errkinds = collections.Counter()
 def ask(key, kind, address):
     """(경도, 위도) 또는 None(없음). 서버 오류는 예외."""
     global calls, stop
-    q = urllib.parse.urlencode({"service": "address", "request": "getCoord", "version": "2.0", "crs": "epsg:4326", "refine": "true",
-                                "simple": "true", "format": "json", "type": kind, "address": address, "key": key})
+    q = urllib.parse.urlencode({"query": address, "analyze_type": "similar", "size": 1})
+    err = ""
     for attempt in range(3):
         if stop:
             raise RuntimeError(stop)
         with lock:
             calls += 1
         try:
-            with urllib.request.urlopen(urllib.request.Request(URL + "?" + q), timeout=15) as r:
-                d = json.loads(r.read().decode("utf-8", "replace")).get("response", {})
-        except Exception as e:  # noqa: BLE001
-            err = type(e).__name__ + (f" {e.code}" if hasattr(e, "code") else "")
+            req = urllib.request.Request(URL + "?" + q, headers={"Authorization": "KakaoAK " + key})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                docs = json.loads(r.read().decode("utf-8", "replace")).get("documents") or []
+        except urllib.error.HTTPError as e:
+            body = e.read(300).decode("utf-8", "replace")
+            if e.code in (401, 403, 429):                      # 키 오류, 카카오맵 사용 설정 꺼짐, 하루 한도
+                with lock:
+                    stop = stop or f"HTTP {e.code} {body[:160]}"
+                raise RuntimeError(stop)
+            if e.code == 400:
+                return None
+            err = f"HTTP {e.code}"
             time.sleep(1 + attempt * 2)
             continue
-        st = d.get("status")
-        if st == "OK":
-            p = d["result"]["point"]
-            return round(float(p["x"]), 5), round(float(p["y"]), 5)
-        if st == "NOT_FOUND":
+        except Exception as e:  # noqa: BLE001
+            err = type(e).__name__
+            time.sleep(1 + attempt * 2)
+            continue
+        if not docs:
             return None
-        code = str((d.get("error") or {}).get("code") or "")
-        text = str((d.get("error") or {}).get("text") or "")[:80]
-        if "KEY" in code or "LIMIT" in code or "OVER" in code:
-            with lock:
-                stop = stop or f"{code} {text}"
-            raise RuntimeError(stop)
-        err = f"{st} {code}"
-        time.sleep(1 + attempt * 2)
+        return round(float(docs[0]["x"]), 5), round(float(docs[0]["y"]), 5)
     raise OSError(err)
 
 
@@ -90,9 +94,9 @@ def find(key, names, apt):
 
 
 def main():
-    key = (os.environ.get("VWORLD_KEY") or "").strip()
+    key = (os.environ.get("KAKAO_REST_KEY") or "").strip()
     if not key:
-        print("::warning::VWORLD_KEY 가 없어 단지 좌표 찾기를 건너뜁니다.", flush=True)
+        print("::warning::KAKAO_REST_KEY 가 없어 단지 좌표 찾기를 건너뜁니다.", flush=True)
         return
     regions = json.loads((HERE / "regions.json").read_text(encoding="utf-8"))
     names = collections.defaultdict(list)
@@ -114,7 +118,7 @@ def main():
             if k not in pos and miss.get(k, 0) < TRIES_MAX:
                 todo.append((-a["c"], k, d["geo"], a))
     todo.sort(key=lambda t: (miss.get(t[1], 0), t[0]))                    # 처음 보는 단지, 거래 많은 단지부터
-    room = max(0, CALLS_MAX // 3)                                       # 한 단지에 많으면 서너 번 부른다
+    room = max(0, CALLS_MAX // 2)                                       # 한 단지에 보통 한두 번 부른다
     batch = todo[:room]
     print(f"단지 좌표 찾기 시작 · 단지 {total:,}곳 중 좌표 있음 {len(pos):,} · 이번에 {len(batch):,}곳 (남은 {len(todo):,}곳)", flush=True)
     found = fail = errs = 0
@@ -143,7 +147,7 @@ def main():
                 if len(samples) < 8:
                     samples.append(f"{a['n']}({a['u']} {a['j']})")
     with gp.open("w", encoding="utf-8") as fh:
-        fh.write('{"v":1,"note":"지도 구역|단지 번호 → [경도, 위도] (브이월드 지오코더)","pos":{\n')
+        fh.write('{"v":1,"note":"지도 구역|단지 번호 → [경도, 위도] (카카오 주소 검색)","pos":{\n')
         fh.write(",\n".join(json.dumps(k, ensure_ascii=False) + ":" + json.dumps(v, separators=(",", ":")) for k, v in sorted(pos.items())))
         fh.write('\n},"miss":' + json.dumps(miss, ensure_ascii=False, separators=(",", ":")) + "}\n")
     print(f"단지 좌표 찾기 끝 · 찾음 {found:,} ({dict(kinds)}) · 못 찾음 {fail:,} · 오류 {errs:,} · 호출 {calls:,}회 · 좌표 있는 단지 {len(pos):,}/{total:,}"
