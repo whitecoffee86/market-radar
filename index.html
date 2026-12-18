@@ -272,6 +272,7 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 .pk th:first-child,.pk td:first-child{text-align:left;white-space:normal}
 .pk td small{display:block;color:var(--ink3);font-size:11px;font-weight:400}
 .pk td b{font-weight:700}
+.pk .pkhead{font-size:13.5px;margin:2px 0 8px}
 .pk tr.our td{background:color-mix(in srgb,var(--beacon) 16%,transparent)}
 .pk .rt{font-weight:700}.pk .rt.up{color:var(--g4)}.pk .rt.dn{color:var(--g0,#3b6fd4)}
 .pk td a{color:inherit;text-decoration:none;font-weight:600}.pk td a:hover{text-decoration:underline}
@@ -698,11 +699,11 @@ const pkNow=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,7);
 const pkYm=()=>PK.ym||pkNow();
 const ymAdd=(ym,d)=>{const k=+ym.slice(0,4)*12+(+ym.slice(5,7))-1+d;return Math.floor(k/12)+"-"+String(k%12+1).padStart(2,"0");};
 const ymDot=ym=>ym.slice(2,4)+"."+ym.slice(5,7);
-function pkTrades(geo,ym,band){                                  // 기준달까지 6개월, 해제 뺀 거래
+function pkTrades(geo,ym,band,months){                           // 기준달까지 6개월(또는 months), 해제 뺀 거래
   const A=TR.apt[geo];if(!A)return null;
-  const from=ymAdd(ym,-5),lo=PKB[band][0],hi=PKB[band][1],rows=[];let wait=0;
+  const from=ymAdd(ym,-((months||6)-1)),lo=PKB[band][0],hi=PKB[band][1],rows=[];let wait=0;
   A.years.forEach(y=>{if(y<+from.slice(0,4)||y>+ym.slice(0,4))return;const d=TR.yr[geo+"/"+y];if(d==null){wait++;return;}if(!d)return;
-    d.rows.forEach(r=>{const k=y+"-"+String(Math.floor(r[1]/100)).padStart(2,"0");if(k<from||k>ym||r[5]&1||r[2]<lo||r[2]>=hi)return;const a=d.apts[r[0]];rows.push({id:a[0],n:a[1],u:a[2],y:a[4],p:r[4]});});});
+    d.rows.forEach(r=>{const k=y+"-"+String(Math.floor(r[1]/100)).padStart(2,"0");if(k<from||k>ym||r[5]&1||r[2]<lo||r[2]>=hi)return;const a=d.apts[r[0]];rows.push({id:a[0],n:a[1],u:a[2],y:a[4],p:r[4],ar:r[2]});});});
   const M=TR.meta,first=M&&M.from?M.from.slice(0,4)+"-"+M.from.slice(4,6):null;
   return {rows,wait,from,partial:!!first&&from<first,none:!!first&&ym<first};
 }
@@ -751,6 +752,7 @@ function pkBody(geo){
       tsv.push([o.n,o.u,o.y||"",o.med,o.ps.length,o.max].concat(our?[pkRate(our,o.med)+"%"]:[]).join("\t"));
       return "<tr><td>"+esc(o.n)+"<small>"+esc(o.u)+(our?" · 우리 분양가는 "+pkRate(our,o.med)+"%":"")+"</small></td><td>"+(o.y||"–")+"</td><td><b>"+eok(o.med)+"</b></td><td>"+o.ps.length+"건</td><td>"+eok(o.max)+"</td></tr>";}).join("")+"</tbody></table>"
     :'<p class="mute">이 기간 '+bl+" 거래가 없습니다.</p>");
+  h+=pkBrand(geo,ym,band,tsv);
   // 직전 분양 3곳
   h+='<h4>직전 분양 3곳 · '+ymDot(ym)+" 전 모집공고</h4>";
   if(!CY.data)return (PK.tsv=tsv.join("\n"),h+'<p class="mute">'+(CY.err?"청약 데이터를 받지 못했습니다.":"청약 데이터를 불러오는 중…")+"</p>"+pkNote());
@@ -773,6 +775,40 @@ function pkBody(geo){
     :'<p class="mute">2024년 이후 민영 분양이 없습니다.</p>';
   PK.tsv=tsv.join("\n");
   return h+pkNote();
+}
+/* 브랜드 프리미엄: 단지 이름으로 10대 건설사 브랜드를 가린다(호반써밋·○○캐슬·효자이지움처럼 비슷한 이름은 뺀다) */
+const BRANDS=[["래미안","삼성물산",/래미안|RAEMIAN/i],["디에이치","현대건설",/디에이치|THE ?H$/i],["힐스테이트","현대건설·현대엔지니어링",/힐스테이트|HILLSTATE/i],
+  ["자이","GS건설",/(?<!효)자이(?!언트)|\bXI\b/i],["푸르지오","대우건설",/푸르지오|PRUGIO/i],["아크로","DL이앤씨",/(?<!에이스|한솔)아크로(?!폴리스)/],
+  ["e편한세상","DL이앤씨",/e-?편한세상|이편한세상/i],["르엘","롯데건설",/르엘/],["롯데캐슬","롯데건설",/롯데캐슬|LOTTE ?CASTLE/i],
+  ["오티에르","포스코이앤씨",/오티에르/],["더샵","포스코이앤씨",/더샵|THE ?SHARP/i],["아이파크","HDC현대산업개발",/아이파크|I'?PARK/i],
+  ["드파인","SK에코플랜트",/드파인/],["SK뷰","SK에코플랜트",/SK ?VIEW|SK ?뷰|에스케이뷰/i]];
+const brandOf=n=>{for(const b of BRANDS)if(b[2].test(n))return b;return null;};
+const AGE=[[0,5,"5년 이내"],[6,10,"6~10년"],[11,15,"11~15년"],[16,20,"16~20년"],[21,99,"21년 이상"]];
+const p33=(p,ar)=>p/(ar*.3025);
+const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1];};
+const pyS=v=>Math.round(v).toLocaleString("ko-KR")+"만";
+function pkBrand(geo,ym,band,tsv){
+  const T=pkTrades(geo,ym,band,12);if(!T||T.wait||T.none)return "";
+  const Y=+ym.slice(0,4),win=ymDot(T.from)+"~"+ymDot(ym),by={};
+  T.rows.forEach(r=>{if(!r.y)return;(by[r.id]=by[r.id]||{n:r.n,y:r.y,ps:[]}).ps.push(p33(r.p,r.ar));});
+  const cx=Object.values(by).map(o=>({n:o.n,y:o.y,b:brandOf(o.n),v:med(o.ps),k:o.ps.length}));
+  let h='<h4>🏷️ 브랜드 프리미엄 · 같은 연차끼리 · 전용 3.3㎡당 · '+win+"</h4>";
+  tsv.push("","브랜드 프리미엄 · 전용 "+band+"㎡ · 전용 3.3㎡당 · "+win,"연차\t10대 브랜드 단지\t10대 브랜드 중위(만원)\t그 외 단지\t그 외 중위(만원)\t차이");
+  if(!cx.some(c=>c.b))return h+'<p class="mute">이 기간 '+band+"㎡ 거래가 있는 10대 건설사 브랜드 단지가 없습니다.</p>";
+  let sw=0,sp=0;
+  const rows=AGE.map(a=>{const L=cx.filter(c=>Y-c.y>=a[0]&&Y-c.y<=a[1]),B=L.filter(c=>c.b),O=L.filter(c=>!c.b);
+    if(!B.length&&!O.length)return "";
+    const bv=B.length?med(B.map(c=>c.v)):null,ov=O.length?med(O.map(c=>c.v)):null,d=bv&&ov?Math.round((bv/ov-1)*100):null,thin=B.length<2||O.length<2;
+    if(d!=null&&!thin){const w=Math.min(B.length,O.length);sw+=w;sp+=d*w;}
+    tsv.push([a[2],B.length,bv?Math.round(bv):"",O.length,ov?Math.round(ov):"",d==null?"":(d>0?"+":"")+d+"%"+(thin?" (단지 적음)":"")].join("\t"));
+    return "<tr><td>"+a[2]+"<small>"+(a[1]>=99?"~":(Y-a[1])+"~")+(Y-a[0])+"년 준공</small></td><td>"+(bv?"<b>"+pyS(bv)+"</b><small>"+B.length+"곳</small>":"–")+"</td><td>"+(ov?pyS(ov)+"<small>"+O.length+"곳</small>":"–")+"</td><td>"+(d==null?"–":'<span class="rt'+(d>=5?" up":d<=-5?" dn":"")+'">'+(d>0?"+":"")+d+"%</span>"+(thin?"<small>단지 적음</small>":""))+"</td></tr>";}).join("");
+  const avg=sw?Math.round(sp/sw):null;
+  const names={};cx.filter(c=>c.b).forEach(c=>{const k=c.b[0];(names[k]=names[k]||[]).push(c);});
+  const brandLine=Object.entries(names).sort((x,y)=>y[1].length-x[1].length).map(([k,L])=>k+" "+L.length+"곳").join(" · ");
+  if(avg!=null)tsv.push("단지가 2곳 이상인 연차끼리 평균\t\t\t\t\t"+(avg>0?"+":"")+avg+"%");
+  return h+(avg!=null?'<p class="pkhead">같은 연차끼리 견주면 10대 건설사 브랜드 단지가 <b class="rt'+(avg>=5?" up":avg<=-5?" dn":"")+'">'+(avg>0?"+":"")+avg+"%</b> "+(avg>=0?"비쌉니다":"쌉니다")+"</p>":"")+
+    '<table><thead><tr><th>연차</th><th>10대 브랜드</th><th>그 외</th><th>차이</th></tr></thead><tbody>'+rows+"</tbody></table>"+
+    '<p class="note" style="margin-top:4px">이 지역 10대 브랜드 단지: '+esc(brandLine)+". 단지마다 1년 거래의 중위 3.3㎡당 가격을 내고, 연차 묶음 안에서 다시 중위를 비교했습니다. 입지·단지 규모 차이가 섞인 참고 지표입니다.</p>";
 }
 const pkNote=()=>'<p class="note" style="margin-top:8px">시세는 국토부 실거래(해제 뺌), 전용 '+PKB[PK.band][0]+"~"+(PKB[PK.band][1]-1)+"㎡, 분양 시기를 포함한 6개월 계약분입니다. 분양가는 청약홈 주택형별 최고가를 공급 세대로 평균했고, 민영 아파트 처음 분양만 봅니다. 시세 대비는 분양가 ÷ 신축 평균입니다.</p>";
 function pkRefresh(){const b=$("#pkbody");if(b&&state.sgg&&!state.cx)b.innerHTML=pkBody(state.sgg);}
