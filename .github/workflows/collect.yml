@@ -66,6 +66,7 @@ jobs:
           python collect/test_trades.py
           python collect/test_rone.py
           python collect/test_unsold.py
+          python collect/test_rates.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -94,6 +95,11 @@ jobs:
         env:
           RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
         run: python collect/unsold.py
+      - name: 한국은행 금리
+        if: ${{ !inputs.probe }}
+        env:
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+        run: python collect/rates.py
       - name: 단지 좌표 (카카오 주소 검색)
         if: ${{ !inputs.probe }}
         env:
