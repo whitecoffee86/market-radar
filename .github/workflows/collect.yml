@@ -68,7 +68,7 @@ jobs:
         if: ${{ inputs.probe }}
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python collect/probe_geo.py
+        run: python collect/probe_rone.py
       - name: 청약홈 분양정보·경쟁률
         if: ${{ !inputs.probe && env.MODE == 'full' }}
         env:
