@@ -136,7 +136,7 @@ def main():
     else:
         start = SINCE
     log("받기 시작 주", start, "(처음부터)" if not old else "")
-    src, skipped = dict(old.get("src", {})) if old else {}, set()
+    src, skipped = {c: v for c, v in (old.get("src", {}) if old else {}).items() if c in OLD}, set()
     for m, table in TABLES.items():
         names = {x["ITM_ID"]: x["ITM_FULLNM"] for x in fetch(table, kind="Itm") if x.get("ITM_TAG") == "분류"}   # 지역 번호 → 이름
         rows = fetch(table, start)
