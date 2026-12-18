@@ -937,7 +937,7 @@ function renderBriefReg(){
     '<div class="sec"><div class="st"><h3>규제별로 보기</h3>'+(state.regFilter?'<button class="link" data-reg="">전체 겹쳐 보기</button>':'<span class="note">누르면 그 규제만 표시</span>')+'</div><div class="rows">'+REGS.map(R=>'<button class="regrow" data-reg="'+R.id+'" aria-pressed="'+(state.regFilter===R.id)+'"><i class="sw"></i><span class="nm">'+R.name+'</span><span class="ct">'+R.ct+"</span><small>"+R.what+"</small></button>").join("")+"</div></div>"+
     '<div class="sec"><div class="st"><h3>출처</h3></div><div class="srcs">'+SOURCES.map(s=>'<a href="'+s[1]+'">'+esc(s[0])+"</a>").join("")+'</div><p class="note" style="margin-top:8px">화성시는 동탄구만, 인천 중구는 영종구만 해당합니다. 지도 경계가 2018년 기준이라 넓게 칠해집니다.</p></div>'+foot();
 }
-const foot=()=>'<p class="note foot">'+(RO?"매매·전세는 한국부동산원 주간 아파트 가격지수, ":"")+(volReal()?"거래량은 국토부 실거래, ":"")+(US?"미분양은 국토부 미분양주택현황":RO||volReal()?"미분양은 아직 예시":"시장 숫자는 화면 확인용 예시")+' · 지도 경계는 통계청 2018년 기준, 제주는 위로 옮겨 그림 · <a href="https://claude.ai/artifact/FNUemxm4tqSTFvqv8qWW5V">구성안 보드 열기</a></p>';
+const foot=()=>'<p class="note foot">'+(RO?"매매·전세는 한국부동산원 주간 아파트 가격지수, ":"")+(volReal()?"거래량은 국토부 실거래, ":"")+(US?"미분양은 국토부 미분양주택현황":RO||volReal()?"미분양은 불러오는 중":"지표를 불러오는 중")+(NW?", 뉴스는 구글 뉴스 검색(제목·링크만)":"")+' · 지도 경계는 통계청 2018년 기준, 제주는 위로 옮겨 그림 · <a href="https://claude.ai/artifact/FNUemxm4tqSTFvqv8qWW5V">구성안 보드 열기</a></p>';
 
 /* ───────── 오른쪽 지역 서랍 ───────── */
 const CH={};
