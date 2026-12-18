@@ -44,12 +44,12 @@ def log(*a):
     print(*a, flush=True)
 
 
-def fetch(table, start=None, end=None, kind="Data", **extra):
+def fetch(table, start=None, end=None, kind="Data", cycle="WK", **extra):
     rows, page = [], 1
     while True:
         q = {"KEY": KEY, "Type": "json", "STATBL_ID": table, "pIndex": page, "pSize": 1000, **extra}
         if kind == "Data":
-            q.update(DTACYCLE_CD="WK", START_WRTTIME=start)
+            q.update(DTACYCLE_CD=cycle, START_WRTTIME=start)
         if end:
             q["END_WRTTIME"] = end
         u = URL.replace("SttsApiTblData", "SttsApi" + ("Tbl" if kind == "Data" else "TblItm") + ("Data" if kind == "Data" else "")) + "?" + urllib.parse.urlencode(q)
