@@ -64,6 +64,7 @@ jobs:
         run: |
           python collect/test_cheongyak.py
           python collect/test_trades.py
+          python collect/test_rone.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -82,6 +83,11 @@ jobs:
           TR_MODE: ${{ env.MODE }}
           TR_CALLS: ${{ inputs.calls }}
         run: python collect/trades.py
+      - name: 부동산원 주간 아파트 매매·전세 가격지수
+        if: ${{ !inputs.probe }}
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/rone.py
       - name: 단지 좌표 (카카오 주소 검색)
         if: ${{ !inputs.probe }}
         env:
