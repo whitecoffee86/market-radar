@@ -637,9 +637,14 @@ function drawPins(){
   if(base[2]/vb[2]<1.7&&!state.cx&&pts.length>10){                       // 멀리서: 동별로 묶어 보여 준다
     const D={};pts.forEach(x=>{const k=(x.a.u||"").split(" ")[0]||"기타";(D[k]=D[k]||[]).push(x);});
     const all={};A.apts.forEach(a=>{const k=(a.u||"").split(" ")[0]||"기타";all[k]=(all[k]||0)+1;});
-    Object.keys(D).forEach(k=>{const L=D[k],cx=L.reduce((s,x)=>s+x.p[0],0)/L.length,cy=L.reduce((s,x)=>s+x.p[1],0)/L.length,pp=Math.round(medOf(L.map(x=>ppyOf(x.a)))/10)*10;
+    const N=Object.keys(D).map(k=>{const L=D[k],cx=L.reduce((s,x)=>s+x.p[0],0)/L.length,cy=L.reduce((s,x)=>s+x.p[1],0)/L.length;return {k:k,L:L,cx:cx,cy:cy,dx:cx/u,dy:cy/u};});
+    for(let it=0;it<60;it++){let mv=0;                                     // 겹치는 묶음은 조금씩 밀어 낸다(화면 픽셀 기준 96×46)
+      for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const p=N[i],q=N[j],ox=96-Math.abs(p.dx-q.dx),oy=46-Math.abs(p.dy-q.dy);
+        if(ox>0&&oy>0){mv=1;if(ox/96<oy/46){const s=(p.dx<=q.dx?-1:1)*ox/2;p.dx+=s;q.dx-=s;}else{const s=(p.dy<=q.dy?-1:1)*oy/2;p.dy+=s;q.dy-=s;}}}
+      if(!mv)break;}
+    N.forEach(n=>{const k=n.k,L=n.L,cx=n.cx,cy=n.cy,pp=Math.round(medOf(L.map(x=>ppyOf(x.a)))/10)*10;
       const xs=L.map(x=>x.p[0]),ys=L.map(x=>x.p[1]);
-      const g=el("g",{class:"dong",style:"transform:translate("+cx.toFixed(2)+"px,"+cy.toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":k+" 단지 "+all[k]+"곳, 3.3㎡당 "+pp+"만원. 누르면 확대"},gPin);
+      const g=el("g",{class:"dong",style:"transform:translate("+(n.dx*u).toFixed(2)+"px,"+(n.dy*u).toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":k+" 단지 "+all[k]+"곳, 3.3㎡당 "+pp+"만원. 누르면 확대"},gPin);
       el("rect",{x:-46,y:-21,width:92,height:42,rx:12},g);
       el("text",{x:0,y:-4,class:"dn"},g).textContent=k;
       el("text",{x:0,y:12,class:"dv"},g).textContent=pp.toLocaleString("ko-KR")+"만 · "+all[k]+"곳";
