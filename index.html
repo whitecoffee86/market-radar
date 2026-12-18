@@ -231,14 +231,19 @@ h1,h2,h3,p,ul{margin:0}
 .foot{margin-top:18px}
 .err{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2)}
 
+.cmp th:first-child{text-align:left;font-weight:600}.cmp td,.cmp th{text-align:right}.cmp .up{color:var(--g4);font-weight:700}.cmp .dn{color:var(--g0,#3b6fd4);font-weight:700}
+.topbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--g4) 10%,var(--card));border:1px solid color-mix(in srgb,var(--g4) 35%,transparent);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.topbox .tk{font-size:12.5px;font-weight:700}.topbox b{font-size:20px;font-family:var(--fd,inherit)}.topbox .tg{font-size:12px;color:var(--ink2);flex-basis:100%}
 .pin,.dong{cursor:pointer}
-.pin .house{fill:var(--s1);stroke:var(--card);stroke-width:1.5;stroke-linejoin:round}
-.pin.hi .house{fill:var(--g4)}
+.pin{--hc:var(--s1)}.pin.hi{--hc:var(--g4)}.pin.on{--hc:var(--ink)}
+.pin .hout{fill:var(--card);stroke:var(--card);stroke-width:6;stroke-linejoin:round;filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}
+.pin .house{fill:var(--hc)}
+.pin .roof{fill:color-mix(in srgb,var(--hc) 72%,#000)}
+.pin .rf{stroke:color-mix(in srgb,var(--hc) 72%,#000);stroke-width:3;stroke-linejoin:round}
 .pin .pv{font-family:var(--fb);font-size:12.5px;font-weight:700;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
 .pin .pn{font-family:var(--fb);font-size:11px;font-weight:600;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round}
-.pin:hover .house,.pin:focus-visible .house{stroke:var(--ink);stroke-width:2}
+.pin:hover .hout,.pin:focus-visible .hout{stroke:var(--ink)}
 .pin:focus-visible,.dong:focus-visible{outline:none}
-.pin.on .house{fill:var(--ink)}
 .pin.on .pv{fill:var(--card)}
 .dong rect{fill:var(--card);stroke:var(--s1);stroke-width:1.6;filter:drop-shadow(0 2px 5px rgba(0,0,0,.18))}
 .dong:hover rect,.dong:focus-visible rect{fill:var(--s1)}
@@ -657,12 +662,15 @@ function drawPins(){
   pts.sort((x,y)=>(y.a.id===sel)-(x.a.id===sel));
   pts.forEach(x=>{const sx=x.p[0]/u,sy=x.p[1]/u,on=x.a.id===sel;
     if(x.p[0]<vb[0]-vb[2]*.1||x.p[0]>vb[0]+vb[2]*1.1||x.p[1]<vb[1]-vb[3]*.1||x.p[1]>vb[1]+vb[3]*1.1)return;
-    if(!on&&(kept.length>=PIN_MAX*3||kept.some(k=>Math.abs(k[0]-sx)<64&&Math.abs(k[1]-sy)<62)))return;
+    if(!on&&(kept.length>=PIN_MAX*3||kept.some(k=>Math.abs(k[0]-sx)<70&&Math.abs(k[1]-sy)<70)))return;
     kept.push([sx,sy]);
     const a=x.a,t=aptMain(a),code=cxCode(geo,a.id),nm=a.n.length>9?a.n.slice(0,8)+"…":a.n;
     const g=el("g",{class:"pin"+(on?" on":"")+(isHigh(t)?" hi":""),style:"transform:translate("+x.p[0].toFixed(2)+"px,"+x.p[1].toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":a.n+" 최근 "+eok(t[3])},gPin);
-    el("path",{d:"M0,-47L29,-30V-11a3,3 0 0 1 -3,3H5L0,0L-5,-8H-26a3,3 0 0 1 -3,-3V-30Z",class:"house"},g);
-    el("text",{x:0,y:-15,class:"pv"},g).textContent=eokS(t[3]);
+    el("path",{d:"M-32,-35L0,-57L32,-35Z M15,-54h7v12h-7Z M-26,-37h52v25a4,4 0 0 1 -4,4H5L0,0L-5,-8H-22a4,4 0 0 1 -4,-4Z",class:"hout"},g);
+    el("rect",{x:15,y:-54,width:7,height:12,rx:1.5,class:"roof"},g);
+    el("path",{d:"M-26,-37h52v25a4,4 0 0 1 -4,4H5L0,0L-5,-8H-22a4,4 0 0 1 -4,-4Z",class:"house"},g);
+    el("path",{d:"M-32,-35L0,-57L32,-35Z",class:"roof rf"},g);
+    el("text",{x:0,y:-17,class:"pv"},g).textContent=eokS(t[3]);
     el("text",{x:0,y:13,class:"pn"},g).textContent=nm;
     g.addEventListener("click",()=>{if(!dragged)go(code);});g.addEventListener("keydown",keyGo(code));
     hover(g,"<b>"+esc(a.n)+"</b><br>"+t[0]+"㎡ "+eok(t[3])+(isHigh(t)?" · "+hiWord():"")+"<br><span>"+ymdS(t[2])+" · "+t[4]+"층</span>");
@@ -857,12 +865,21 @@ function renderComplex(){
   const high=T[3]>=T[5]&&T[1]>=2,gap=(T[3]/T[5]-1)*100;
   const l3=L.filter(t=>daysAgo(t.ymd)<=92),ppy=l3.length?l3.reduce((s,t)=>s+t.p/(t.ar/PY),0)/l3.length:T[3]/(a/PY);
   const since=TR.meta&&TR.meta.from?ymS(TR.meta.from)+" 이후":"받은 기간";
+  const win=(lo,hi)=>{const v=L.filter(t=>{const d=daysAgo(t.ymd);return d>lo&&d<=hi;});return {n:v.length,med:medOf(v.map(t=>t.p)),pp:v.length?medOf(v.map(t=>t.p/(t.ar/PY))):0};};
+  const chg=(x,y)=>x&&y?'<span class="'+(x>y?"up":x<y?"dn":"")+'">'+(x>y?"▲":x<y?"▼":"")+" "+Math.abs((x/y-1)*100).toFixed(1)+"%</span>":'<span class="mute">–</span>';
+  let cmp="";
+  if(!tr.wait){const r3=win(-1,92),p3=win(92,184),top=L.find(t=>t.p===T[5]);
+    const row=(k,x,y,f)=>"<tr><th>"+k+"</th><td>"+(y?f(y):"–")+"</td><td><b>"+(x?f(x):"–")+"</b></td><td>"+chg(x,y)+"</td></tr>";
+    cmp='<section class="sec"><div class="st"><h3>📊 최근 3개월 vs 직전 3개월</h3><span class="note">전용 '+a+'㎡대 · 계약일 기준</span></div><table class="tr cmp"><thead><tr><th></th><th>직전 3개월</th><th>최근 3개월</th><th>변화</th></tr></thead><tbody>'+
+      row("거래 건수",r3.n,p3.n,v=>v+"건")+row("중위 거래가",r3.med,p3.med,v=>eok(Math.round(v)))+row("3.3㎡당",r3.pp,p3.pp,v=>Math.round(v).toLocaleString("ko-KR")+"만")+
+      '</tbody></table><p class="note" style="margin-top:6px">신고 기한이 계약 후 30일이라 최근 3개월 건수는 더 늘어납니다.</p>'+
+      (top?'<div class="topbox"><span class="tk">🏆 '+since+' 최고가</span><b>'+eok(T[5])+'</b><span class="tg">'+ymdS(top.ymd)+" · "+top.fl+"층 · "+top.ar+"㎡"+(high?" · 최근 거래가 최고가":" · 최근 거래는 이보다 "+Math.abs(gap).toFixed(1)+"% 낮음")+"</span></div>":"")+"</section>";}
   let detail;
   if(tr.wait)detail='<section class="sec"><p class="mute">거래 내역을 불러오는 중…</p></section>';
   else{
     const top=L.find(t=>t.p===T[5]);
     CXT=["계약일\t전용(㎡)\t층\t거래금액(만원)\t비고"].concat(all.map(t=>{const d=String(t.ymd);return d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6,8)+"\t"+t.ar+"\t"+t.fl+"\t"+t.p+"\t"+(t.x?"해제":t===top?"최고가":t.dr?"직거래":"");})).join("\n");
-    detail='<section class="sec"><div class="st"><h3>실거래가 추이 <span class="note" style="font-weight:400">전용 '+a+"㎡대 · "+since+'</span></h3></div><div class="lg"><span><i style="background:var(--sctx);border-radius:50%"></i>개별 거래</span><span><i class="ln" style="background:var(--s1)"></i>월 중위값</span></div><div class="chart" id="cxchart"></div></section>'+
+    detail='<section class="sec"><div class="st"><h3>실거래가 추이 <span class="note" style="font-weight:400">전용 '+a+"㎡대 · "+since+'</span></h3></div><div class="lg"><span><i style="background:var(--sctx);border-radius:50%"></i>개별 거래</span><span><i class="ln" style="background:var(--s1)"></i>월 중위값</span><span><i style="background:var(--g4);border-radius:50%"></i>최고가</span><span><i style="background:var(--sctx);opacity:.55"></i>월 거래량</span></div><div class="chart" id="cxchart"></div></section>'+
       '<section class="sec"><div class="st"><h3>최근 거래</h3><button class="copy" data-copy="cx">📋 표 복사</button></div><table class="tr"><thead><tr><th>계약일</th><th>전용</th><th>층</th><th>거래금액</th><th>비고</th></tr></thead><tbody>'+
       all.slice(0,12).map(t=>"<tr"+(t.x?' class="cancel"':"")+"><td>"+ymdS(t.ymd)+"</td><td>"+t.ar+"㎡</td><td>"+t.fl+"층</td><td>"+eok(t.p)+"</td><td>"+(t.x?"해제":t===top?'<span class="hi" style="margin:0">최고가</span>':t.dr?"직거래":"")+"</td></tr>").join("")+
       '</tbody></table><p class="note" style="margin-top:8px">'+trNote()+" 표 복사는 이 면적대의 받은 거래 전체("+all.length.toLocaleString("ko-KR")+"건)를 담습니다.</p></section>";
@@ -875,7 +892,7 @@ function renderComplex(){
       '<div class="kpi"><span class="k">최고가 대비</span><span class="n">'+(high?"최고가":gap.toFixed(1)+"%")+'</span><span class="g">'+since+" 최고 "+eok(T[5])+"</span></div>"+
       '<div class="kpi"><span class="k">3.3㎡당</span><span class="n">'+Math.round(ppy).toLocaleString("ko-KR")+'</span><span class="g">만원 · 전용 기준'+(l3.length?" · 최근 3개월":"")+"</span></div>"+
       '<div class="kpi"><span class="k">거래 건수</span><span class="n">'+T[7]+'건</span><span class="g">최근 12개월 · 전체 '+T[1]+"건</span></div></div>"+
-    detail+"</div>";
+    cmp+detail+"</div>";
   drawer.scrollTop=keep;
   const host=document.getElementById("cxchart");if(host&&L.length)tradeChart(host,L);
 }
@@ -883,24 +900,29 @@ function tradeChart(host,L){
   const M=TR.meta||{},now=new Date(),end=now.getFullYear()*12+now.getMonth();
   const f=String(Math.min(+(M.from||"999999"),Math.floor(L[L.length-1].ymd/100))),beg=+f.slice(0,4)*12+ +f.slice(4,6)-1,n=Math.max(6,end-beg+1);
   const MI=t=>Math.floor(t.ymd/10000)*12+Math.floor(t.ymd/100)%100-1-beg,D=t=>t.ymd%100,lab=mi=>{const k=beg+mi;return "’"+String(Math.floor(k/12)).slice(2)+"."+String(k%12+1).padStart(2,"0");};
-  const W=Math.max(260,host.clientWidth),H=200,Lm=46,R=12,T=10,B=22;
+  const W=Math.max(260,host.clientWidth),H=200,Lm=46,R=12,T=16,B=22,VH=58,HT=H+VH+6;
   let lo=Math.min(...L.map(t=>t.p)),hi=Math.max(...L.map(t=>t.p));
   const raw=(hi-lo)/4||1000,pw=Math.pow(10,Math.floor(Math.log10(raw))),k=raw/pw,step=(k<=1?1:k<=2?2:k<=5?5:10)*pw;
   lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(hi===lo)hi=lo+step;
   const X=(mi,d)=>Lm+(mi+d/31)*(W-Lm-R)/n,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let s='<svg viewBox="0 0 '+W+" "+H+'" height="'+H+'" role="img" aria-label="실거래가 추이">';
+  let s='<svg viewBox="0 0 '+W+" "+HT+'" height="'+HT+'" role="img" aria-label="실거래가 추이와 월 거래량">';
   for(let v=lo;v<=hi+step/2;v+=step){const y=Y(v);s+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="var(--grid)"/><text x="'+(Lm-6)+'" y="'+(y+4)+'" text-anchor="end">'+(v/10000).toFixed(step<10000?1:0)+"억</text>";}
   const gapM=n>60?24:n>30?12:n>14?6:n>8?3:1;
-  for(let mi=(gapM-beg%gapM)%gapM;mi<n;mi+=gapM)s+='<text x="'+X(mi,gapM>1?0:15)+'" y="'+(H-6)+'" text-anchor="middle">'+lab(mi)+"</text>";
+  for(let mi=(gapM-beg%gapM)%gapM;mi<n;mi+=gapM)s+='<text x="'+X(mi,gapM>1?0:15)+'" y="'+(HT-6)+'" text-anchor="middle">'+lab(mi)+"</text>";
   L.forEach(t=>{s+='<circle cx="'+X(MI(t),D(t)).toFixed(1)+'" cy="'+Y(t.p).toFixed(1)+'" r="3" fill="var(--sctx)" opacity=".6"/>';});
   const by={};L.forEach(t=>{(by[MI(t)]=by[MI(t)]||[]).push(t.p);});
   let d="",pen=false;
   Object.keys(by).map(Number).sort((x,y)=>x-y).forEach(mi=>{const v=by[mi].sort((x,y)=>x-y),med=v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2;d+=(pen?"L":"M")+X(mi,15).toFixed(1)+","+Y(med).toFixed(1);pen=true;});
   s+='<path d="'+d+'" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  const cnt=Object.keys(by).map(k=>by[k].length),cmax=Math.max(1,...cnt),vb0=H-B+VH+2,bw=Math.max(2,(W-Lm-R)/n*.62);        // 아래쪽: 월 거래량 막대
+  s+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+vb0+'" y2="'+vb0+'" stroke="var(--grid)"/><text x="'+(Lm-6)+'" y="'+(vb0-VH+22)+'" text-anchor="end">'+cmax+'건</text>';
+  Object.keys(by).forEach(k=>{const h=Math.max(2,(VH-14)*by[k].length/cmax);s+='<rect x="'+(X(+k,15)-bw/2).toFixed(1)+'" y="'+(vb0-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="var(--sctx)" opacity=".55"/>';});
+  const tp0=L.reduce((m,t)=>t.p>m.p?t:m,L[0]),tx=X(MI(tp0),D(tp0));
+  s+='<circle cx="'+tx.toFixed(1)+'" cy="'+Y(tp0.p).toFixed(1)+'" r="5" fill="var(--g4)" stroke="var(--card)" stroke-width="2"/><text x="'+Math.min(W-R-2,Math.max(Lm+2,tx)).toFixed(1)+'" y="'+(Y(tp0.p)-9).toFixed(1)+'" text-anchor="'+(tx>W-70?"end":tx<Lm+50?"start":"middle")+'" style="font-weight:700;fill:var(--g4)">최고 '+(+(tp0.p/10000).toFixed(2))+"억</text>";
   const last=L[0];s+='<circle cx="'+X(MI(last),D(last)).toFixed(1)+'" cy="'+Y(last.p).toFixed(1)+'" r="4.5" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/>';
-  s+='<rect x="'+Lm+'" y="'+T+'" width="'+(W-Lm-R)+'" height="'+(H-T-B)+'" fill="transparent"/></svg><div class="tip" hidden></div>';
+  s+='<rect x="'+Lm+'" y="'+T+'" width="'+(W-Lm-R)+'" height="'+(H-T-B)+'" fill="transparent" class="hit"/></svg><div class="tip" hidden></div>';
   host.innerHTML=s;
-  const tp=host.querySelector(".tip"),hit=host.querySelector("rect");
+  const tp=host.querySelector(".tip"),hit=host.querySelector(".hit");
   hit.addEventListener("pointermove",e=>{const r=host.getBoundingClientRect(),k2=W/r.width,mx=(e.clientX-r.left)*k2,my=(e.clientY-r.top)*k2;let best=null,bd=1e9;
     L.forEach(t=>{const q=Math.hypot(X(MI(t),D(t))-mx,Y(t.p)-my);if(q<bd){bd=q;best=t;}});
     if(!best||bd>26){tp.hidden=true;return;}
