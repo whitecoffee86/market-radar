@@ -1,17 +1,21 @@
-"""한국은행 ECOS(sample 키)와 네이버 검색 API가 깃허브 서버에서 열리는지 확인."""
-import json, time, urllib.request, urllib.error
-def hit(name, url, headers=None):
-    t = time.time()
-    try:
-        r = urllib.request.urlopen(urllib.request.Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"}), timeout=30)
-        b = r.read().decode("utf-8", "replace")
-        print(name, r.status, round(time.time() - t, 1), "s |", b[:600].replace("\n", " "))
-    except urllib.error.HTTPError as e:
-        print(name, "HTTP", e.code, round(time.time() - t, 1), "s |", e.read().decode("utf-8", "replace")[:300])
-    except Exception as e:
-        print(name, "실패", type(e).__name__, str(e)[:200], round(time.time() - t, 1), "s")
+"""ECOS 키로 금리 항목 코드 확인."""
+import json, os, sys, urllib.request, urllib.parse
+K = os.environ.get("ECOS_API_KEY", "").strip()
+if not K: sys.exit("::error::ECOS_API_KEY 없음")
 B = "https://ecos.bok.or.kr/api/"
-hit("ECOS 기준금리", B + "StatisticSearch/sample/json/kr/1/5/722Y001/M/202601/202611/0101000")
-hit("ECOS 통계표 목록", B + "StatisticTableList/sample/json/kr/1/5/")
-hit("ECOS 대출금리 검색", B + "StatisticItemList/sample/json/kr/1/10/121Y006")
-hit("네이버 검색(키 없음)", "https://openapi.naver.com/v1/search/news.json?query=%EB%B6%80%EB%8F%99%EC%82%B0&display=1")
+def get(path):
+    try:
+        return json.loads(urllib.request.urlopen(B + path.replace("{K}", K), timeout=40).read().decode("utf-8"))
+    except Exception as e:
+        return {"err": type(e).__name__}
+for sc in ("121Y006", "721Y001", "121Y013"):
+    d = get("StatisticItemList/{K}/json/kr/1/300/" + sc)
+    rows = (d.get("StatisticItemList") or {}).get("row", [])
+    print("==", sc, rows[0]["STAT_NAME"] if rows else d)
+    for r in rows:
+        if r["CYCLE"] == "M":
+            print("  ", r["ITEM_CODE"], r["ITEM_NAME"], "|", r.get("P_ITEM_NAME"), "|", r["START_TIME"], "~", r["END_TIME"])
+d = get("StatisticSearch/{K}/json/kr/1/100/722Y001/M/202501/202612/0101000")
+print("기준금리", [(r["TIME"], r["DATA_VALUE"]) for r in (d.get("StatisticSearch") or {}).get("row", [])] or d)
+d = get("StatisticSearch/{K}/json/kr/1/5/817Y002/D/20261210/20261218/010200000")
+print("국고채3년 일별", [(r["TIME"], r["DATA_VALUE"], r["ITEM_NAME1"]) for r in (d.get("StatisticSearch") or {}).get("row", [])] or d)
