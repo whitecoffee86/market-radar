@@ -42,13 +42,15 @@ def log(*a):
     print(*a, flush=True)
 
 
-def fetch(table, start, end=None):
+def fetch(table, start=None, end=None, kind="Data"):
     rows, page = [], 1
     while True:
-        q = {"KEY": KEY, "Type": "json", "STATBL_ID": table, "DTACYCLE_CD": "WK", "START_WRTTIME": start, "pIndex": page, "pSize": 1000}
+        q = {"KEY": KEY, "Type": "json", "STATBL_ID": table, "pIndex": page, "pSize": 1000}
+        if kind == "Data":
+            q.update(DTACYCLE_CD="WK", START_WRTTIME=start)
         if end:
             q["END_WRTTIME"] = end
-        u = URL + "?" + urllib.parse.urlencode(q)
+        u = URL.replace("SttsApiTblData", "SttsApi" + ("Tbl" if kind == "Data" else "TblItm") + ("Data" if kind == "Data" else "")) + "?" + urllib.parse.urlencode(q)
         d, err = None, ""
         for w in (0, 2, 6, 15):
             time.sleep(w)
@@ -59,7 +61,7 @@ def fetch(table, start, end=None):
                 err = type(e).__name__
         if d is None:
             sys.exit("::error::부동산원 API 응답 없음 (" + err + ")")
-        body = d.get("SttsApiTblData")
+        body = d.get("SttsApiTblData" if kind == "Data" else "SttsApiTblItm")
         if not body:
             r = d.get("RESULT") or {}
             code, msg = r.get("CODE", ""), r.get("MESSAGE", "")
@@ -134,12 +136,16 @@ def main():
     log("받기 시작 주", start, "(처음부터)" if not old else "")
     src, skipped, calls = {}, set(), 0
     for m, table in TABLES.items():
+        names = {x["ITM_ID"]: x["ITM_FULLNM"] for x in fetch(table, kind="Itm") if x.get("ITM_TAG") == "분류"}   # 지역 번호 → 이름
         rows = fetch(table, start)
-        log(m, "행", len(rows))
+        log(m, "지역", len(names), "행", len(rows))
         for r in rows:
-            if r.get("ITM_NM") != "지수" or r.get("DTA_VAL") is None:
+            if r.get("ITM_NM") not in (None, "지수") or r.get("DTA_VAL") is None:
                 continue
-            full = r.get("CLS_FULLNM") or r.get("CLS_NM")
+            full = names.get(r.get("CLS_ID")) or r.get("CLS_FULLNM")
+            if not full:
+                skipped.add("번호 %s" % r.get("CLS_ID"))
+                continue
             cs = code_of(full)
             if not cs:
                 skipped.add(full)

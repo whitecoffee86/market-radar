@@ -21,6 +21,10 @@ class H(BaseHTTPRequestHandler):
         calls.append(q)
         if q.get("KEY") != "k":
             body = {"RESULT": {"CODE": "ERROR-290", "MESSAGE": "인증키가 유효하지 않습니다."}}
+        elif "SttsApiTblItm" in self.path:
+            its = [{"ITM_TAG": "분류", "ITM_ID": 50001 + i, "ITM_FULLNM": n} for i, n in enumerate(NAMES)] + [{"ITM_TAG": "항목", "ITM_ID": 10001, "ITM_FULLNM": "지수"}]
+            p, s = int(q["pIndex"]), int(q["pSize"])
+            body = {"SttsApiTblItm": [{"head": [{"list_total_count": len(its)}, {"RESULT": {"CODE": "INFO-000"}}]}, {"row": its[(p - 1) * s:p * s]}]}
         else:
             weeks = [w for w in WEEKS if w[0] >= q["START_WRTTIME"] and w[0] <= WEEKS[UPTO[0] - 1][0]]
             rows = []
@@ -29,7 +33,7 @@ class H(BaseHTTPRequestHandler):
                     if n in LATE and w < "202509":
                         continue
                     base = 100 + ni + (1 if q["STATBL_ID"].startswith("T247") else 0)
-                    rows.append({"WRTTIME_IDTFR_ID": w, "WRTTIME_DESC": d, "CLS_FULLNM": n, "CLS_NM": n.split(">")[-1], "ITM_NM": "지수",
+                    rows.append({"WRTTIME_IDTFR_ID": w, "WRTTIME_DESC": d, "CLS_ID": 50001 + ni, "CLS_FULLNM": None if ni % 3 == 0 else n, "CLS_NM": n.split(">")[-1], "ITM_NM": "지수",
                                  "DTA_VAL": base + int(w[-2:]) * 0.0123})
             p, s = int(q["pIndex"]), int(q["pSize"])
             page = rows[(p - 1) * s:p * s]
@@ -48,7 +52,7 @@ tmp = tempfile.mkdtemp()
 
 def run(upto=12, **env):
     UPTO[0] = upto
-    e = dict(os.environ, RONE_API_URL="http://127.0.0.1:%d/" % srv.server_port, RONE_DATA_DIR=tmp, RONE_API_KEY="k",
+    e = dict(os.environ, RONE_API_URL="http://127.0.0.1:%d/SttsApiTblData.do" % srv.server_port, RONE_DATA_DIR=tmp, RONE_API_KEY="k",
              GEO_JSON=os.path.join(HERE, "..", "geo.json"), RONE_SINCE="202501")
     e.update(env)
     return subprocess.run([sys.executable, "-I", os.path.join(HERE, "rone.py")], env=e, capture_output=True, text=True)
@@ -106,7 +110,7 @@ assert series(d["rent"]["11"])[0] == round((100 + NAMES.index("서울") + 1 + 0.
 calls.clear()
 r = run(12)
 assert r.returncode == 0, r.stdout + r.stderr
-assert {c["START_WRTTIME"] for c in calls} == {"202505"}, {c["START_WRTTIME"] for c in calls}
+assert {c.get("START_WRTTIME") for c in calls} == {"202505", None}, {c.get("START_WRTTIME") for c in calls}
 d = load()
 assert d["wids"] == [w for w, _ in WEEKS], d["wids"]
 s = series(d["sale"]["31014"])
