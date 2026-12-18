@@ -438,6 +438,13 @@ def main():
     log(f"  무순위·임의공급 공고 {len(notices)}건, 그중 원래 단지와 이어진 것 {linked}건")
 
     apts.sort(key=lambda a: (a["notice"] or "", a["id"]), reverse=True)
+    try:                                              # 분양 주소 → 지도 시군구 코드(지역 화면의 분양 비교에 쓴다)
+        from addr_geo import AddrGeo
+        ag = AddrGeo()
+        for a in apts:
+            a["geo"] = ag(a.get("addr"), a.get("sido"))
+    except Exception as e:                            # 지도 파일이 없을 때(시험 등)는 건너뛴다
+        log("시군구 코드 붙이기 건너뜀: " + type(e).__name__)
     table = builder_table(apts)
     now = dt.datetime.now(KST).isoformat(timespec="seconds")
     head = {

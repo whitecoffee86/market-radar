@@ -62,7 +62,7 @@ jobs:
           fi
       - name: 수집 코드 시험
         run: |
-          python collect/test_cheongyak.py
+          python collect/test_cheongyak.py && python collect/test_addr_geo.py
           python collect/test_trades.py
           python collect/test_rone.py
           python collect/test_unsold.py
