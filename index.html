@@ -260,6 +260,22 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 .err{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2)}
 
 .cmp th:first-child{text-align:left;font-weight:600}.cmp td,.cmp th{text-align:right}.cmp .up{color:var(--g4);font-weight:700}.cmp .dn{color:var(--g0,#3b6fd4);font-weight:700}
+.wgauge{margin:4px 0 2px}
+.wbar{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;height:12px;margin-top:30px}
+.wbar i{border-radius:4px;border:1px solid var(--line)}
+.wmk{position:absolute;top:-28px;transform:translateX(calc(-1 * var(--p,50%)));font-size:12px;white-space:nowrap;z-index:1}
+.wmk b{display:inline-block;background:var(--ink);color:var(--card);padding:2px 7px;border-radius:7px;font-variant-numeric:tabular-nums}
+.wmk::after{content:"";position:absolute;left:var(--p,50%);top:20px;width:2px;height:22px;background:var(--ink);transform:translateX(-50%);border-radius:2px}
+.wlab{display:grid;grid-template-columns:repeat(5,1fr);font-size:11.5px;text-align:center;margin-top:5px;color:var(--ink2);font-weight:500}
+.wth{display:grid;grid-template-columns:repeat(4,1fr);padding:0 10%;font-size:10.5px;text-align:center;color:var(--ink3);font-variant-numeric:tabular-nums}
+.whyhead{font-size:14px;line-height:1.55;margin-bottom:2px}.whyhead b{font-weight:700}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.wchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px 4px 5px;font-size:12px;color:var(--ink2);font-weight:500}
+button.wchip{cursor:pointer}button.wchip:hover{border-color:var(--ink3)}
+.wchip .wg{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;color:var(--onmid);border:1px solid var(--line)}
+.wchip .wg.hot,.wchip .wg.cold{color:var(--onend)}
+.wchip b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.wsum{margin-top:10px;font-size:13px;color:var(--ink2);line-height:1.6}.wsum b{color:var(--ink)}
 .pkctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:6px}
 .pkctl label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2);font-weight:500}
 .pkctl input{height:32px;border:1px solid var(--line);border-radius:9px;padding:0 8px;background:var(--soft);color:var(--ink);font:500 13px var(--fb)}
@@ -553,7 +569,7 @@ let TS=null;const VC={};
 function volArr(code){
   if(VC[code])return VC[code];
   const n=TS.months.length,a=new Array(n).fill(0);
-  Object.keys(TS.geo).forEach(g=>{if(g===code||(code.length===2&&g.slice(0,2)===code))TS.geo[g].forEach((v,i)=>{a[i]+=v[0];});});
+  Object.keys(TS.geo).forEach(g=>{if(code==="00"||g===code||(code.length===2&&g.slice(0,2)===code))TS.geo[g].forEach((v,i)=>{a[i]+=v[0];});});
   return VC[code]=a;
 }
 function volLast(){                                             // 신고가 끝난 마지막 달이 슬라이더의 몇 번째 달인가
@@ -690,6 +706,45 @@ function cxSection(geo){
   if(!A||!A.apts.length)return head+'<p class="mute">'+(A?"받은 기간에 이 지역의 아파트 매매 신고가 없습니다.":"아직 실거래를 받지 못했습니다.")+"</p></section>";
   const q=state.cxq&&state.cxq.geo===geo?state.cxq.q:"";
   return head+'<input class="cxq" id="cxq" type="text" value="'+esc(q)+'" placeholder="단지 이름이나 동으로 찾기 · '+A.apts.length.toLocaleString("ko-KR")+'곳" aria-label="단지 이름이나 동으로 찾기" autocomplete="off"><div class="rows" id="cxlist">'+cxRows(geo,q)+'</div><p class="note" style="margin-top:6px">'+trNote()+"</p></section>";
+}
+
+/* ───────── 색의 근거: 지금 색이 어떤 숫자·어떤 기준에서 나왔는지, 다른 신호는 어느 쪽인지 ───────── */
+const WHY=[["sale","💰","매매"],["rent","🏠","전세"],["vol","🔄","거래량"],["unsold","🏗️","미분양"]];
+const ftTh=x=>{const a=Math.abs(x),k=a===0?0:a<.1?2:a<10?1:0;return (x>0?"+":"")+x.toFixed(k).replace(/\.0+$/,"")+"%";};
+const ro=w=>{const k=w.charCodeAt(w.length-1)-44032;return k>=0&&k<11172&&k%28&&k%28!==8?"으로":"로";};   // 받침 있으면 '으로'(ㄹ 받침은 '로')
+const whyReady=m=>m==="vol"?volReal():m==="unsold"?!!US:!!RO;
+function whyVal(c,m,p,t){if(!whyReady(m))return {v:null};if(m==="vol"&&!volArr(c).some(x=>x))return {v:null};let v=val(c,m,p,t);if(v!=null)return {v,own:true};const pv=roParent(c,m,p,t);return pv!=null?{v:pv,own:false}:{v:null};}
+function whyGauge(m,p,v){
+  const M=METRICS[m],t=M.th.map(x=>x*M.f[p]);let b=0;while(b<4&&v>=t[b])b++;
+  let lo,hi;if(b===0){hi=t[0];lo=t[0]-(t[1]-t[0])*3;}else if(b===4){lo=t[3];hi=t[3]+(t[3]-t[2])*3;}else{lo=t[b-1];hi=t[b];}
+  const f=Math.max(.06,Math.min(.94,(v-lo)/((hi-lo)||1))),pos=((b+f)*20).toFixed(1);
+  const gi=i=>M.inv?4-i:i;
+  return '<div class="wgauge"><div class="wbar">'+[0,1,2,3,4].map(i=>'<i style="background:'+GCOL[gi(i)]+'"></i>').join("")+'<span class="wmk" style="left:'+pos+'%;--p:'+pos+'%"><b>'+fmtV(v,m,p)+"</b></span></div>"+
+    '<div class="wlab">'+[0,1,2,3,4].map(i=>"<span>"+M.grades[gi(i)]+"</span>").join("")+'</div><div class="wth">'+t.map(x=>"<span>"+ftTh(x)+"</span>").join("")+"</div></div>";
+}
+const wChip=(lab,v,m,p,g,act)=>(act?'<button class="wchip" data-layer="'+m+'" title="지도를 이 지표로">':'<span class="wchip">')+'<span class="wg '+(g==null?"":GCLS[g])+'" style="background:'+GC(g)+'">'+(g==null?"–":METRICS[m].grades[g])+"</span>"+lab+" <b>"+fmtV(v,m,p)+"</b>"+(act?"</button>":"</span>");
+function whyTally(c,p,t){let hot=0,cold=0,flat=0;const L=[];WHY.forEach(([m,ic,nm])=>{const r=whyVal(c,m,p,t),g=gradeOf(r.v,m,p);if(g==null)return;L.push({m,ic,nm,v:r.v,g});if(g>=3)hot++;else if(g<=1)cold++;else flat++;});return {L,hot,cold,flat};}
+function whyHtml(c){
+  const p=state.period,t=state.t,m=metric(),M=METRICS[m],G=M.grades,r=whyVal(c,m,p,t),g=gradeOf(r.v,m,p);
+  let h='<section class="sec why"><div class="st"><h3>🎨 왜 이 색인가</h3><span class="note">'+esc(M.label)+" "+periodLabel()+" · 규칙 판정</span></div>";
+  if(!whyReady(m))return h+'<p class="mute">지표를 불러오는 중…</p></section>';
+  if(r.v==null)return h+'<p class="mute">색을 칠할 숫자가 없습니다 · '+esc(naWord(c,m))+"</p></section>";
+  h+='<p class="whyhead">'+esc(M.label)+" "+periodLabel()+" <b>"+fmtV(r.v,m,p)+"</b>"+(r.own?"":" ("+esc(BY[c.slice(0,2)].n)+" 값)")+"라 <b>"+G[g]+"</b>"+ro(G[g])+" 칠했습니다."+
+    (r.own?"":'<br><span class="note">이 시군구는 부동산원 조사 지역이 아니라 시도 값을 옅게 칠했습니다.</span>')+"</p>"+whyGauge(m,p,r.v);
+  // 같은 지표, 다른 기간
+  const per=(m==="sale"||m==="rent")?PERIODS:PERIODS.filter(x=>x[0]!=="w1");
+  h+='<div class="wchips">'+per.map(([pp,pl])=>{const x=whyVal(c,m,pp,t);return x.v==null?"":wChip(pl,x.v,m,pp,gradeOf(x.v,m,pp),false);}).join("")+"</div>";
+  // 다른 신호
+  const T=whyTally(c,p,t),others=T.L.filter(x=>x.m!==m);
+  const verdict=T.hot>=3?"여러 신호가 <b>달아오르는 쪽</b>으로 모였습니다.":T.cold>=3?"여러 신호가 <b>식는 쪽</b>으로 모였습니다.":T.hot&&T.cold?"신호가 <b>엇갈립니다</b>.":T.hot>T.cold?"<b>달아오르는 쪽</b>이 조금 많습니다.":T.cold>T.hot?"<b>식는 쪽</b>이 조금 많습니다.":"대체로 <b>보합</b>입니다.";
+  h+='<p class="wsum">다른 신호('+periodLabel()+"): 네 지표 중 달아오르는 쪽 "+T.hot+" · 식는 쪽 "+T.cold+" · 보합 "+T.flat+". "+verdict+"</p>";
+  h+='<div class="wchips">'+others.map(x=>wChip(x.ic+" "+x.nm,x.v,x.m,p,x.g,true)).join("")+"</div>";
+  return h+'<p class="note" style="margin-top:8px">색은 지금 고른 지표 하나로만 칠합니다. 기준선은 지표·기간마다 정해 둔 값이고, 미분양은 줄수록 달아오르는 쪽으로 봅니다. 칩을 누르면 지도가 그 지표로 바뀝니다.</p></section>';
+}
+function whyBriefHtml(){
+  const p=state.period,t=state.t,T=whyTally("00",p,t);if(T.L.length<2)return "";
+  const verdict=T.hot>=3?"달아오르는 쪽으로 모임":T.cold>=3?"식는 쪽으로 모임":T.hot&&T.cold?"엇갈림":T.hot>T.cold?"달아오르는 쪽이 조금 많음":T.cold>T.hot?"식는 쪽이 조금 많음":"대체로 보합";
+  return '<div class="wchips" style="margin-top:12px" aria-label="전국 신호">'+T.L.map(x=>wChip(x.ic+" "+x.nm,x.v,x.m,p,x.g,true)).join("")+'</div><p class="note" style="margin-top:6px">전국 네 신호('+periodLabel()+"): 달아오르는 쪽 "+T.hot+" · 식는 쪽 "+T.cold+" · 보합 "+T.flat+" → "+verdict+"</p>";
 }
 
 /* ───────── 분양가 비교 묶음: 시군구와 분양 시기를 고르면 신축 시세·상위 단지·직전 분양을 한 표로 ───────── */
@@ -1125,7 +1180,7 @@ function renderBrief(){
     picks='<div class="note" style="margin-top:12px">'+(k==="cap"?"수도권":"지방")+" · "+G[+g]+" "+L.length+'곳</div><div class="picks">'+L.map(r=>'<button data-go="'+r.c+'"><i class="dot" style="background:'+GCOL[r.g]+'"></i>'+esc(nameOf(r.c))+"</button>").join("")+"</div>";}
   brief.innerHTML=
     '<div class="eyebrow">오늘의 시장 · '+esc(M.label)+" "+periodLabel()+" · "+MONTHS[state.t]+(m==="vol"&&volReal()?' <span class="chip real">국토부 실거래</span>':m==="unsold"&&US?' <span class="chip real">국토부 미분양 · '+MONTHS[usLast()]+"</span>":roReal(m)?' <span class="chip real">부동산원 주간 · '+roWeek(state.t)+"</span>":' <span class="chip">예시 숫자</span>')+"</div>"+
-    '<h1 class="headline">전국 '+rows.length+"곳 중 <em>"+(capHot+locHot)+"곳이 "+G[3]+" 이상</em>, "+lead+'</h1><p class="mute" style="margin-top:8px">'+G[1]+" 이하는 "+cold+"곳 · "+(roReal(m)?"부동산원 주간 조사 시군구 기준":"시군구 기준")+"</p>"+
+    '<h1 class="headline">전국 '+rows.length+"곳 중 <em>"+(capHot+locHot)+"곳이 "+G[3]+" 이상</em>, "+lead+'</h1><p class="mute" style="margin-top:8px">'+G[1]+" 이하는 "+cold+"곳 · "+(roReal(m)?"부동산원 주간 조사 시군구 기준":"시군구 기준")+"</p>"+whyBriefHtml()+
     '<div class="sec"><div class="st"><h3>판정 분포</h3><span class="note">막대를 누르면 지역 목록</span></div>'+bar("cap",capN)+bar("loc",locN)+'<div class="dnames"><span>← '+G[0]+"</span><span>"+G[2]+"</span><span>"+G[4]+" →</span></div>"+picks+"</div>"+
     '<div class="sec"><div class="st"><h3>등급이 바뀐 지역</h3><span class="note">직전 달 대비 ▲ '+up+" · ▼ "+(ch.length-up)+'</span></div><div class="rows">'+(changed.length?changed.map(r=>rowBtn(r,'<span class="val">'+G[r.pg]+' <span class="arrow">→</span> <b>'+G[r.g]+"</b></span>")).join(""):'<p class="mute">등급이 바뀐 지역이 없습니다.</p>')+"</div></div>"+
     rateHtml()+newTradesHtml()+
@@ -1232,7 +1287,7 @@ function renderDrawer(){
   let html='<div class="dhead"><div class="dtop"><nav class="crumbs" aria-label="현재 위치">'+crumbs+'</nav><button class="x" data-go="" aria-label="지역 닫기">✕</button></div>'+
     '<div class="rhead"><h1 class="rname">'+esc(BY[c].n)+'</h1><span class="rbadge '+(g==null?"":GCLS[g])+'" style="background:'+GC(g)+'">'+(g==null?(RO&&RO[m]&&RO[m][c]?"비교 값 없음":"조사 지역 아님"):GEMO[g]+" "+G[g])+'</span><button class="star" id="star" aria-pressed="'+starred+'">'+(starred?"⭐ 관심 지역":"☆ 관심 등록")+'</button></div>'+
     '<p class="mute" style="margin-top:4px">'+(v==null?(pv!=null?esc(BY[sido].n)+" 전체 "+esc(M.label)+" "+periodLabel()+" "+fmtV(pv,m,p)+" · "+naWord(c,m):"자료 없음"):esc(M.label)+" "+periodLabel()+" "+fmtV(v,m,p)+" · "+(roReal(m)?roWeek(t)+" 주":m==="unsold"&&US?MONTHS[Math.min(t,usLast())]+" · "+usLine(c,p,t):MONTHS[t])+" · "+(pg===g?"직전 달과 같은 등급":"직전 달 "+G[pg]+" → "+G[g]))+(roReal(m)&&RO.src[c]?" · 부동산원: "+esc(RO.src[c]):"")+"</p></div>"+
-    '<div class="dbody">'+
+    '<div class="dbody">'+whyHtml(c)+
     '<section class="sec"><div class="st"><h3>🚧 걸려 있는 규제</h3><span class="chip ok">실제 지정 현황 · '+REG_ASOF+"</span></div>"+regHtml+"</section>"+cxHtml+(leaf?packHtml(c):"")+
     '<section class="sec"><div class="st"><h3>한눈에 보는 지표</h3><span class="chip'+(RO||volReal()?" real":"")+'">'+(RO&&volReal()&&US?"모두 실제 데이터":RO&&volReal()?"매매·전세·거래량 실제 · 미분양 예시":RO?"매매·전세 실제 · 나머지 예시":volReal()?"거래량만 실제 · 나머지 예시":"예시 숫자")+'</span></div><div class="kpis">'+kpis+'</div><p class="note" style="margin-top:8px">누르면 지도가 그 지표로 바뀝니다 · 점은 '+MONTHS[t]+"</p></section>"+
     '<section class="sec"><div class="st"><h3>달라진 숫자</h3><span class="note">자동 요약</span></div><ul class="sum">'+(diff==null?"":"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국"+(natReal?"":" 평균")+"보다 "+Math.abs(diff).toFixed(dd)+"%p "+(diff>=0?"높음":"낮음")+"<small>전국"+(natReal?"":" 평균")+" "+fmtV(nat,m,p)+(m==="unsold"&&US&&usCnt("00",t)!=null?" · "+usCnt("00",t).toLocaleString("ko-KR")+"호":"")+"</small></li>")+second+"</ul></section>"+
