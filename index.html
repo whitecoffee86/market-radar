@@ -234,6 +234,12 @@ h1,h2,h3,p,ul{margin:0}
 .cmp th:first-child{text-align:left;font-weight:600}.cmp td,.cmp th{text-align:right}.cmp .up{color:var(--g4);font-weight:700}.cmp .dn{color:var(--g0,#3b6fd4);font-weight:700}
 .topbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--g4) 10%,var(--card));border:1px solid color-mix(in srgb,var(--g4) 35%,transparent);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
 .topbox .tk{font-size:12.5px;font-weight:700}.topbox b{font-size:20px;font-family:var(--fd,inherit)}.topbox .tg{font-size:12px;color:var(--ink2);flex-basis:100%}
+.rt3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:2px}
+.rt3>div{border:1px solid var(--line);border-radius:12px;padding:8px 9px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+.rt3 span{display:block;font-size:11px;color:var(--ink2);font-weight:600}.rt3 b{display:block;font-size:18px;margin:2px 0 1px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.rt3 small{display:block;font-size:10.5px;color:var(--ink3);line-height:1.35}.rt3 .up{color:var(--g4)}.rt3 .dn{color:var(--g0)}
+.rtt{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}.rtt th,.rtt td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right}
+.rtt th{font-weight:600;color:var(--ink2);font-size:11px}.rtt td:first-child,.rtt th:first-child{text-align:left}.rtt .up{color:var(--g4)}.rtt .dn{color:var(--g0)}
 .pin,.dong{cursor:pointer}
 .pin{--hc:var(--s1)}.pin.hi{--hc:var(--g4)}.pin.on{--hc:var(--ink)}
 .pin .hout{fill:var(--card);stroke:var(--card);stroke-width:6;stroke-linejoin:round;filter:drop-shadow(0 2px 4px rgba(0,0,0,.28))}
@@ -824,10 +830,45 @@ function renderBrief(){
     '<h1 class="headline">전국 '+rows.length+"곳 중 <em>"+(capHot+locHot)+"곳이 "+G[3]+" 이상</em>, "+lead+'</h1><p class="mute" style="margin-top:8px">'+G[1]+" 이하는 "+cold+"곳 · "+(roReal(m)?"부동산원 주간 조사 시군구 기준":"시군구 기준")+"</p>"+
     '<div class="sec"><div class="st"><h3>판정 분포</h3><span class="note">막대를 누르면 지역 목록</span></div>'+bar("cap",capN)+bar("loc",locN)+'<div class="dnames"><span>← '+G[0]+"</span><span>"+G[2]+"</span><span>"+G[4]+" →</span></div>"+picks+"</div>"+
     '<div class="sec"><div class="st"><h3>등급이 바뀐 지역</h3><span class="note">직전 달 대비 ▲ '+up+" · ▼ "+(ch.length-up)+'</span></div><div class="rows">'+(changed.length?changed.map(r=>rowBtn(r,'<span class="val">'+G[r.pg]+' <span class="arrow">→</span> <b>'+G[r.g]+"</b></span>")).join(""):'<p class="mute">등급이 바뀐 지역이 없습니다.</p>')+"</div></div>"+
-    newTradesHtml()+
+    rateHtml()+newTradesHtml()+
     '<div class="sec"><div class="st"><h3>⭐ 관심 지역</h3></div>'+(stars.length?'<div class="rows">'+stars.map(r=>rowBtn(r)).join("")+"</div>":'<p class="mute">지역을 열고 관심 등록을 누르면 여기에 모입니다.</p>')+"</div>"+
     '<div class="sec"><div class="st"><h3>📰 주요 뉴스</h3><span class="chip">자리 표시</span></div>'+placeList(PLACE_NEWS)+"</div>"+
     '<div class="sec"><div class="st"><h3>📅 다가오는 일정</h3><span class="chip">자리 표시</span></div>'+placeList(PLACE_CAL)+"</div>"+foot();
+  drawRateChart();
+}
+/* 금리: data/rates.json (한국은행 ECOS). 대출금리는 은행 신규취급액 가중평균이라 한 달 늦게 나온다 */
+let RT=null;
+function rtLoad(){getJ("data/rates.json").then(d=>{RT=d;},()=>{RT=false;}).then(()=>{if(!state.sido&&state.layer!=="reg")renderBrief();});}
+const rtLast=a=>{for(let i=a.length-1;i>=0;i--)if(a[i]!=null)return i;return -1;};
+const pp=(v,d)=>v==null?"–":(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(d==null?2:d)+"%p";
+const updn=v=>v>0.004?"up":v<-0.004?"dn":"";
+function rateHtml(){
+  const head='<div class="sec"><div class="st"><h3>💰 금리 · 대출</h3>';
+  if(RT===null)return head+'</div><p class="mute">불러오는 중…</p></div>';
+  if(!RT)return "";
+  const M=RT.m,ym=RT.months,lab=i=>ymS(ym[i]);
+  const b=M.base,bi=rtLast(b);let ci=bi;while(ci>0&&b[ci-1]===b[bi])ci--;const bch=ci>0?b[ci]-b[ci-1]:0;
+  const mo=M.mort,mi=rtLast(mo),mprev=mi>0?mo[mi-1]:null;
+  const D=RT.d.ktb3||[],di=rtLast(D),dprev=di>=5?D[di-5]:null,dday=di>=0?RT.days[di]:"";
+  const tile=(k,v,sub)=>"<div><span>"+k+"</span><b>"+(v==null?"–":v.toFixed(2)+"%")+"</b><small>"+sub+"</small></div>";
+  let h=head+'<span class="chip real">한국은행 · '+RT.asof.slice(5,10).replace("-",".")+' 갱신</span></div><div class="rt3">'+
+    tile("기준금리",b[bi],(()=>{let up=0,dn=0;for(let i=Math.max(1,bi-11);i<=bi;i++){if(b[i]>b[i-1])up++;else if(b[i]<b[i-1])dn++;}
+      const yr=up||dn?"최근 1년 "+(up?"인상 "+up+"번":"")+(up&&dn?" · ":"")+(dn?"인하 "+dn+"번":""):"최근 1년 변동 없음";
+      return (ci>0?(ci===bi?lab(ci)+' <span class="'+updn(bch)+'">'+pp(bch)+"</span> "+(bch<0?"인하":"인상"):lab(ci)+" "+(bch<0?"인하":"인상")+" 뒤 "+(bi-ci)+"개월째 그대로"):"")+"<br>"+yr;})())+
+    tile("주담대 신규",mo[mi],lab(mi)+' · 전월 <span class="'+updn(mo[mi]-mprev)+'">'+pp(mprev==null?null:mo[mi]-mprev)+"</span>")+
+    tile("국고채 3년",D[di],(dday?dday.slice(4,6)+"."+dday.slice(6):"")+' · 1주 전 <span class="'+updn(D[di]-dprev)+'">'+pp(dprev==null?null:D[di]-dprev)+"</span>")+"</div>";
+  h+='<div class="lg" style="margin-top:10px"><span><i class="ln" style="background:var(--ink2)"></i>기준금리</span><span><i class="ln" style="background:var(--s1)"></i>주담대 신규</span><span><i class="ln" style="background:var(--s3)"></i>국고채 3년</span></div><div class="chart" id="rtc"></div>';
+  const rows=[["mortFix","주담대 고정형"],["mortVar","주담대 변동형"],["group","집단대출 (중도금·잔금)"],["jeonse","전세자금대출"],["house","가계대출 평균"]];
+  h+='<table class="rtt"><thead><tr><th>은행 신규 대출금리</th><th>'+lab(mi)+"</th><th>1년 전</th><th>변화</th></tr></thead><tbody>"+rows.map(r=>{const a=M[r[0]]||[],x=a[mi],y=mi>=12?a[mi-12]:null;
+    return "<tr><td>"+r[1]+"</td><td><b>"+(x==null?"–":x.toFixed(2)+"%")+"</b></td><td>"+(y==null?"–":y.toFixed(2)+"%")+'</td><td class="'+(x==null||y==null?"":updn(x-y))+'">'+pp(x==null||y==null?null:x-y)+"</td></tr>";}).join("")+
+    '</tbody></table><p class="note" style="margin-top:6px">대출금리는 예금은행 신규취급액 가중평균이라 한 달 늦게 발표됩니다. 국고채는 매 영업일 값입니다.</p></div>';
+  return h;
+}
+function drawRateChart(){
+  const host=document.getElementById("rtc");if(!host||!RT)return;
+  const M=RT.m,ym=RT.months,e=rtLast(M.mort),L=[],A=[],B=[],C=[];
+  for(let i=Math.max(0,e-35);i<=e;i++){if(M.base[i]==null||M.mort[i]==null||M.ktb3[i]==null)continue;L.push(ymS(ym[i]));A.push(M.base[i]);B.push(M.mort[i]);C.push(M.ktb3[i]);}
+  if(L.length>1)chart(host,{labels:L,lines:[{name:"기준금리",color:"var(--ink2)",data:A},{name:"국고채 3년",color:"var(--s3)",data:C},{name:"주담대 신규",color:"var(--s1)",data:B}],dec:2,endLabels:true});
 }
 function newTradesHtml(){
   const R=TR.recent,head=t=>'<div class="sec"><div class="st"><h3>'+t+"</h3>"+trChip()+"</div>";
@@ -1232,7 +1273,7 @@ function start(saved){
   if(/Mac|iPhone|iPad/.test(navigator.platform||""))$("#kbd").textContent="⌘K";
   fetch("geo.json").then(r=>{if(!r.ok)throw 0;return r.json();}).then(recs=>{
     recs.forEach(r=>{BY[r.c]=r;(r.t==="sido"?SIDO:SGG).push(r);});
-    buildRegs();layout();base=fit(NATION);vb=base.slice();applyVB();route();cyLoad();trLoad();roLoad();usLoad();
+    buildRegs();layout();base=fit(NATION);vb=base.slice();applyVB();route();cyLoad();trLoad();roLoad();usLoad();rtLoad();
   }).catch(()=>{wrap.insertAdjacentHTML("beforeend",'<div class="err">지도 데이터를 불러오지 못했습니다. 새로고침해 주세요.</div>');});
 }
 loadLocal();
