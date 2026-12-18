@@ -62,12 +62,12 @@ h1,h2,h3,p,ul{margin:0}
 #map.drag{cursor:grabbing}
 .glass{background:var(--panel);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
 
-.area{stroke:var(--edge);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer;transition:filter .12s}
+.area{stroke:var(--edge);stroke-width:.8;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;transition:filter .12s}
 .area:hover,.area:focus-visible{filter:brightness(.9) saturate(1.15);outline:none}
-.area.sel{stroke:var(--ink);stroke-width:2.4}
-.ctx{fill:var(--ctx);stroke:var(--edge);stroke-width:.8;vector-effect:non-scaling-stroke;cursor:pointer;opacity:.85}
+.area.sel{stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
+.ctx{fill:var(--ctx);stroke:var(--edge);stroke-width:.8;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;opacity:.85}
 .ctx:hover{opacity:1}
-.out{fill:none;stroke:var(--outline);stroke-width:1.1;vector-effect:non-scaling-stroke;pointer-events:none}
+.out{fill:none;stroke:var(--outline);stroke-width:1.1;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .insetbox{fill:none;stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .lbl{font-family:var(--fb);font-size:calc(var(--u,1) * 12.5px);font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--halo);stroke-width:calc(var(--u,1) * 3.2px);stroke-linejoin:round}
 .lbl .pp{fill:var(--ink);font-weight:600}
@@ -585,12 +585,39 @@ function fillOf(c){
   if(state.layer==="reg"){const rs=regsOf(c);return state.regFilter?(rs.some(x=>x.id===state.regFilter)?"var(--r3)":"var(--g2)"):RCOL[Math.min(4,rs.length)];}
   const m=metric();return GCOL[gradeOf(val(c,m,state.period,state.t),m,state.period)];
 }
+/* 시도에 들어가면 원본 해상도 경계(geo/<시도>.json, geo/outline.json)를 불러와 곡선으로 그린다.
+   이웃 구가 같은 호(arc)를 쓰므로 호마다 같은 곡선이 나와 경계가 어긋나지 않는다. */
+const DET={},f3=v=>Math.round(v*1000)/1000;
+function topoD(D){
+  const A=D.a.map(f=>{const p=[];let x=0,y=0;for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];p.push([x/1000,y/1000]);}return p;});
+  const P=p=>f3(p[0])+","+f3(p[1]),M=(a,b)=>f3((a[0]+b[0])/2)+","+f3((a[1]+b[1])/2),arc=id=>id>=0?A[id]:A[~id].slice().reverse();
+  const out={};
+  for(const c in D.g){let d="";
+    D.g[c].forEach(r=>{
+      if(r.length===1){const p=arc(r[0]),n=p.length;
+        if(n>3&&p[0][0]===p[n-1][0]&&p[0][1]===p[n-1][1]){                 // 호 하나로 닫힌 고리(섬 등): 이음매 없이 둥글게
+          d+="M"+M(p[0],p[1]);for(let i=1;i<n-1;i++)d+="Q"+P(p[i])+" "+M(p[i],p[i+1]);d+="Q"+P(p[0])+" "+M(p[0],p[1])+"Z";return;}}
+      r.forEach((id,k)=>{const p=arc(id),n=p.length;
+        if(k===0)d+="M"+P(p[0]);
+        if(n<3){d+="L"+P(p[n-1]);return;}
+        d+="L"+M(p[0],p[1]);for(let i=1;i<n-1;i++)d+="Q"+P(p[i])+" "+M(p[i],p[i+1]);d+="L"+P(p[n-1]);});
+      d+="Z";});
+    out[c]=d;}
+  return out;
+}
+function detLoad(s){
+  if(DET[s]!==undefined)return;DET[s]=null;
+  getJ("geo/"+s+".json").then(D=>{const o=topoD(D);for(const c in o)if(BY[c])BY[c].dd=o[c];DET[s]=true;},()=>{DET[s]=false;})
+    .then(()=>{if(state.sido&&DET[state.sido]&&DET.outline)drawMap();});
+}
+const dOf=r=>state.sido&&r.dd&&DET[state.sido]&&DET.outline?r.dd:r.d;      // 둘 다 받은 뒤에 한꺼번에 바꿔야 시도 경계가 맞는다
 function drawMap(){
+  if(state.sido){detLoad("outline");detLoad(state.sido);}
   gCtx.textContent="";gArea.textContent="";gOut.textContent="";gInset.textContent="";
   const list=state.sido?kidsOf(state.sido):fine()?SGG:SIDO;
-  if(state.sido)SIDO.forEach(r=>{if(r.c===state.sido)return;const n=el("path",{d:r.d,class:"ctx","data-c":r.c,tabindex:"0",role:"button","aria-label":r.n+"로 이동"},gCtx);n.addEventListener("click",()=>{if(!dragged)go(r.c);});n.addEventListener("keydown",keyGo(r.c));});
+  if(state.sido)SIDO.forEach(r=>{if(r.c===state.sido)return;const n=el("path",{d:dOf(r),class:"ctx","data-c":r.c,tabindex:"0",role:"button","aria-label":r.n+"로 이동"},gCtx);n.addEventListener("click",()=>{if(!dragged)go(r.c);});n.addEventListener("keydown",keyGo(r.c));});
   list.forEach(r=>{
-    const n=el("path",{d:r.d,class:"area"+(state.sgg===r.c?" sel":""),fill:fillOf(r.c),"data-c":r.c,tabindex:fine()?"-1":"0",role:"button","aria-label":nameOf(r.c)},gArea);
+    const n=el("path",{d:dOf(r),class:"area"+(state.sgg===r.c?" sel":""),fill:fillOf(r.c),"data-c":r.c,tabindex:fine()?"-1":"0",role:"button","aria-label":nameOf(r.c)},gArea);
     n.addEventListener("click",()=>{if(!dragged)go(r.c);});
     n.addEventListener("keydown",keyGo(r.c));
     n.addEventListener("pointermove",e=>showTip(e,r.c));
