@@ -17,11 +17,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@700;800&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+/* 휴대폰 브라우저가 페이지를 억지로 어둡게 칠하면(크롬·삼성 인터넷의 '웹사이트 어둡게') 지도 글자가 하얗게 뭉개진다.
+   그럴 때는 처음부터 이 화면의 어두운 모양을 쓴다. 직접 밝게를 고른 사람은 그대로 둔다. */
+(function(){try{
+  var d=document.createElement("div");d.style.cssText="display:none;background-color:canvas;color-scheme:light";
+  document.documentElement.appendChild(d);var bg=getComputedStyle(d).backgroundColor;d.remove();
+  if(bg&&bg!=="rgb(255, 255, 255)"){var t=null;try{t=JSON.parse(localStorage.getItem("mh_v2")||"{}").theme;}catch(e){}
+    document.documentElement.dataset.autodark="1";if(!t)document.documentElement.dataset.theme="dark";}
+}catch(e){}})();
+</script>
+<!-- 위에서 확인을 마친 뒤에는 브라우저의 억지 어둡게를 끈다(화면 자체에 밝게·어둡게가 있으므로) -->
+<meta name="color-scheme" content="only light">
 <style>
 /* 설계: 지도가 곧 화면. 지도는 창 전체를 채우고, 정보는 그 위에 뜬 유리 패널에 담는다(지도 앱의 구조).
    왼쪽 위 도크=검색·레이어, 왼쪽=브리핑, 오른쪽=지역 서랍, 아래=시간 레일. 색은 판정(빨강↔파랑)과 규제(보라)에만 쓴다. */
 :root{
-  color-scheme:light;
+  color-scheme:light;color-scheme:only light;   /* only: 밝은 화면을 브라우저가 억지로 어둡게 칠하지 못하게 */
   --sea:#dde5ee; --dot:rgba(30,55,90,.09); --panel:rgba(255,255,255,.94); --card:#ffffff; --line:rgba(22,38,60,.11); --soft:rgba(22,38,60,.055);
   --ink:#101923; --ink2:#4c5a69; --ink3:#8491a0; --halo:#ffffff; --edge:#ffffff; --ctx:#eaeff4; --outline:rgba(16,25,35,.45);
   --g0:#4a7fe0; --g1:#aec6f4; --g2:#f6f7f9; --g3:#f7b9af; --g4:#e2574a; --na:#dadee4;
@@ -34,7 +46,7 @@
   --dw:clamp(440px,40vw,560px); --fl:380px; --fr:16px;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  color-scheme:dark;
+  color-scheme:dark;color-scheme:only dark;
   --sea:#0a111a; --dot:rgba(150,185,230,.08); --panel:rgba(16,24,35,.92); --card:#141d29; --line:rgba(255,255,255,.1); --soft:rgba(255,255,255,.065);
   --ink:#e9eef4; --ink2:#a5b1bf; --ink3:#6d7a89; --halo:#0a111a; --edge:#0a111a; --ctx:#141d29; --outline:rgba(233,238,244,.5);
   --g0:#4d8df5; --g1:#2a4d8c; --g2:#263243; --g3:#873f3c; --g4:#f26a58; --na:#313b49;
@@ -44,7 +56,7 @@
   --shadow:0 14px 44px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.05) inset;
 }}
 :root[data-theme="dark"]{
-  color-scheme:dark;
+  color-scheme:dark;color-scheme:only dark;
   --sea:#0a111a; --dot:rgba(150,185,230,.08); --panel:rgba(16,24,35,.92); --card:#141d29; --line:rgba(255,255,255,.1); --soft:rgba(255,255,255,.065);
   --ink:#e9eef4; --ink2:#a5b1bf; --ink3:#6d7a89; --halo:#0a111a; --edge:#0a111a; --ctx:#141d29; --outline:rgba(233,238,244,.5);
   --g0:#4d8df5; --g1:#2a4d8c; --g2:#263243; --g3:#873f3c; --g4:#f26a58; --na:#313b49;
