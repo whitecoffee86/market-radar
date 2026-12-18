@@ -41,3 +41,10 @@ jobs:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: 배포 다시 시도
+        # 올린 파일 묶음을 GitHub 이 바로 못 찾아 실패하는 일이 있어(2026-12-18 두 번) 잠깐 기다렸다가 한 번 더 한다.
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
