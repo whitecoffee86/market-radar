@@ -35,6 +35,8 @@ SIDO = {"서울": "11", "부산": "21", "대구": "22", "인천": "23", "광주"
         "경기": "31", "강원": "32", "충북": "33", "충남": "34", "전북": "35", "전남": "36", "경북": "37", "경남": "38", "제주": "39"}
 # 2018 지도 코드 ← 부동산원 지역(개편으로 이름이 바뀐 곳)
 MANUAL = {"인천>영종구": ["23010"], "인천>제물포구": ["23020"], "인천>서해구": ["23080"], "세종": ["29", "29010"]}
+# 2026-07 인천 구역 개편 전 기록(분류표에서는 빠지고 번호만 남음). 새 구 값 앞에 이어 붙인다.
+OLD = {"23010": (50125, "옛 중구"), "23020": (50126, "옛 동구"), "23080": (50131, "옛 서구")}
 KST = timezone(timedelta(hours=9))
 
 
@@ -42,10 +44,10 @@ def log(*a):
     print(*a, flush=True)
 
 
-def fetch(table, start=None, end=None, kind="Data"):
+def fetch(table, start=None, end=None, kind="Data", **extra):
     rows, page = [], 1
     while True:
-        q = {"KEY": KEY, "Type": "json", "STATBL_ID": table, "pIndex": page, "pSize": 1000}
+        q = {"KEY": KEY, "Type": "json", "STATBL_ID": table, "pIndex": page, "pSize": 1000, **extra}
         if kind == "Data":
             q.update(DTACYCLE_CD="WK", START_WRTTIME=start)
         if end:
@@ -154,8 +156,30 @@ def main():
             wk[w] = r["WRTTIME_DESC"][:10]
             for c in cs:
                 val[m].setdefault(c, {})[w] = round(float(r["DTA_VAL"]) * 1000)
-                if full in MANUAL and len(c) == 5 and full.split(">")[-1] != geo_name.get(c):
+                if c in OLD:
                     src[c] = " ".join(full.split(">"))
+    # 인천: 새 구 값이 시작되기 전 주는 옛 구 값에 비율을 맞춰 이어 붙인다(한 번 붙이면 파일에 남는다)
+    for c, (oid, oname) in OLD.items():
+        for m, table in TABLES.items():
+            n = val[m].get(c)
+            if not n or min(n) <= SINCE:
+                continue
+            o = {}
+            for r in fetch(table, SINCE, CLS_ID=oid):
+                if r.get("DTA_VAL") is not None and r.get("ITM_NM") in (None, "지수"):
+                    o[r["WRTTIME_IDTFR_ID"]] = float(r["DTA_VAL"]) * 1000
+                    wk[r["WRTTIME_IDTFR_ID"]] = r["WRTTIME_DESC"][:10]
+            first = min(n)
+            before = [w for w in o if w < first]
+            if not before:
+                continue
+            link = first if first in o else max(before)     # 겹치는 주가 없으면 바로 앞 주에서 변화 없음으로 본다
+            k = n[first] / o[link]
+            for w in before:
+                n[w] = round(o[w] * k)
+            if " 전은 " not in src.get(c, ""):
+                src[c] = (src.get(c) or c) + " · " + wk[first][2:7].replace("-", ".") + " 전은 " + oname
+            log("이어 붙임", c, m, oname, len(before), "주")
     wids = sorted(wk)
     out = {"asof": datetime.now(KST).isoformat(timespec="seconds"), "weeks": [wk[w] for w in wids], "wids": wids, "src": src}
     for m in ("sale", "rent"):

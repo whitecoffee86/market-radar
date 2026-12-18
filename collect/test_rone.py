@@ -7,7 +7,7 @@ NAMES = ["전국", "수도권", "서울", "서울>강북지역>도심권>종로�
          "경기>서해안권>부천시", "경기>서해안권>부천시>원미구", "경기>서해안권>화성시", "경기>서해안권>화성시>동탄구", "인천>미추홀구", "인천>영종구",
          "인천>제물포구", "인천>서해구", "인천>검단구", "세종", "전남광주", "전남광주>광주", "전남광주>광주>광산구", "전남광주>전남>목포시", "제주>서귀포시"]
 WEEKS = [("2025%02d" % i, "2025-%02d-%02d" % (1 + (i - 1) // 4, 1 + (i - 1) % 4 * 7)) for i in range(1, 13)]
-LATE = {"인천>제물포구"}           # 2025-07 이후 새로 생긴 곳처럼 뒤 주에만 값
+LATE = {"인천>제물포구", "인천>영종구"}           # 2025-07 이후 새로 생긴 곳처럼 뒤 주에만 값
 calls = []
 UPTO = [12]
 
@@ -28,6 +28,13 @@ class H(BaseHTTPRequestHandler):
         else:
             weeks = [w for w in WEEKS if w[0] >= q["START_WRTTIME"] and w[0] <= WEEKS[UPTO[0] - 1][0]]
             rows = []
+            if q.get("CLS_ID") == "50125":                  # 옛 인천 중구: 1~9주, 9주는 새 구와 겹침
+                for w, d in weeks:
+                    if w <= "202509":
+                        rows.append({"WRTTIME_IDTFR_ID": w, "WRTTIME_DESC": d, "CLS_ID": 50125, "CLS_FULLNM": None, "ITM_NM": "지수", "DTA_VAL": 90 + int(w[-2:])})
+                weeks = []
+            elif q.get("CLS_ID"):
+                weeks = []
             for wi, (w, d) in enumerate(weeks):
                 for ni, n in enumerate(NAMES):
                     if n in LATE and w < "202509":
@@ -86,7 +93,7 @@ assert r.returncode == 0, r.stdout + r.stderr
 d = load()
 assert d["wids"] == [w for w, _ in WEEKS[:8]], d["wids"]
 want = {"00": "전국", "11": "서울", "11010": "서울>강북지역>도심권>종로구", "31014": "경기>경부2권>수원시>영통구", "31110": "경기>경부1권>과천시",
-        "31050": "경기>서해안권>부천시", "31240": "경기>서해안권>화성시", "23030": "인천>미추홀구", "23010": "인천>영종구",
+        "31050": "경기>서해안권>부천시", "31240": "경기>서해안권>화성시", "23030": "인천>미추홀구",
         "23080": "인천>서해구", "29010": "세종", "29": "세종", "24": "전남광주>광주", "24050": "전남광주>광주>광산구", "36": None, "36010": "전남광주>전남>목포시",
         "39020": "제주>서귀포시"}
 geo = {r["c"]: r for r in json.load(open(os.path.join(HERE, "..", "geo.json"), encoding="utf-8"))}
@@ -103,21 +110,34 @@ for c, n in want.items():
 for n in ("수도권", "경기>경부2권>수원시", "경기>서해안권>부천시>원미구", "경기>서해안권>화성시>동탄구", "인천>검단구", "전남광주"):
     assert n in d["skipped"], (n, d["skipped"])
 assert "23020" not in d["sale"], "제물포구는 아직 값이 없어야 함"
-assert d["src"]["23010"] == "인천 영종구" and "31014" not in d["src"], d["src"]
+assert "23010" not in d["sale"] and "31014" not in d["src"], d["src"]
 assert series(d["rent"]["11"])[0] == round((100 + NAMES.index("서울") + 1 + 0.0123) * 1000)
 
 # 3) 이어 받기: 12주까지. 최근 4주(5~8주)부터 다시 받고, 늦게 생긴 곳은 시작 주가 뒤
 calls.clear()
 r = run(12)
 assert r.returncode == 0, r.stdout + r.stderr
-assert {c.get("START_WRTTIME") for c in calls} == {"202505", None}, {c.get("START_WRTTIME") for c in calls}
+assert {c.get("START_WRTTIME") for c in calls if not c.get("CLS_ID")} == {"202505", None}, calls
+assert {c["CLS_ID"] for c in calls if c.get("CLS_ID")} == {"50125", "50126"}, calls   # 새 구가 생겨 옛 기록을 한 번 찾음
 d = load()
 assert d["wids"] == [w for w, _ in WEEKS], d["wids"]
 s = series(d["sale"]["31014"])
 assert len(s) == 12 and s[0] == round((100 + NAMES.index("경기>경부2권>수원시>영통구") + 0.0123) * 1000), s
 assert d["sale"]["23020"][0] == 8, d["sale"]["23020"][:3]     # 202509 = 9번째 주(번호 8)
 assert len(series(d["sale"]["23020"])) == 12
+# 영종구(23010): 9주부터 새 값, 1~8주는 옛 중구 값에 9주 비율을 맞춰 붙임
+s = series(d["sale"]["23010"])
+nv = round((100 + NAMES.index("인천>영종구") + 9 * 0.0123) * 1000)
+assert d["sale"]["23010"][0] == 0 and s[8] == nv, (d["sale"]["23010"][:3], s[8], nv)
+assert s[0] == round(91000 * nv / 99000), (s[0], round(91000 * nv / 99000))
+assert d["src"]["23010"] == "인천 영종구 · 25.03 전은 옛 중구", d["src"]
 
+# 3-1) 한 번 더 이어 받기: 이미 붙였으니 옛 기록은 다시 찾지 않는다(값도 그대로)
+calls.clear()
+r = run(12)
+assert r.returncode == 0, r.stdout + r.stderr
+assert not [c for c in calls if c.get("CLS_ID") == "50125"], calls
+assert series(load()["sale"]["23010"]) == s, "옛 중구 값이 바뀌면 안 됨"
 # 4) 다시 처음부터
 r = run(RONE_FULL="1")
 assert r.returncode == 0 and load()["wids"][0] == "202501"
