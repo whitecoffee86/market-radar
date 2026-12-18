@@ -70,6 +70,7 @@ h1,h2,h3,p,ul{margin:0}
 .out{fill:none;stroke:var(--outline);stroke-width:1.1;vector-effect:non-scaling-stroke;pointer-events:none}
 .insetbox{fill:none;stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .lbl{font-family:var(--fb);font-size:calc(var(--u,1) * 12.5px);font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--halo);stroke-width:calc(var(--u,1) * 3.2px);stroke-linejoin:round}
+.lbl .pp{fill:var(--ink);font-weight:600}
 .lbl .v{font-weight:500;font-size:calc(var(--u,1) * 11px);fill:var(--ink2);font-variant-numeric:tabular-nums}
 .tip{position:absolute;z-index:20;pointer-events:none;background:#101923;color:#fff;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.5;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12)}
 .tip b{font-weight:600;font-size:13.5px}
@@ -230,14 +231,21 @@ h1,h2,h3,p,ul{margin:0}
 .foot{margin-top:18px}
 .err{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink2)}
 
-.pin{cursor:pointer}
-.pin rect{fill:var(--card);stroke:var(--outline);stroke-width:1}
-.pin .stem{fill:var(--card);stroke:none}
-.pin text{font-family:var(--fb);font-size:11.5px;font-weight:600;fill:var(--ink);text-anchor:middle;font-variant-numeric:tabular-nums}
-.pin:hover rect,.pin:focus-visible rect{stroke:var(--ink);stroke-width:1.6}
-.pin:focus-visible{outline:none}
-.pin.on rect,.pin.on .stem{fill:var(--ink)}
-.pin.on text{fill:var(--card)}
+.pin,.dong{cursor:pointer}
+.pin .house{fill:var(--s1);stroke:var(--card);stroke-width:1.5;stroke-linejoin:round}
+.pin.hi .house{fill:var(--g4)}
+.pin .pv{font-family:var(--fb);font-size:12.5px;font-weight:700;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
+.pin .pn{font-family:var(--fb);font-size:11px;font-weight:600;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round}
+.pin:hover .house,.pin:focus-visible .house{stroke:var(--ink);stroke-width:2}
+.pin:focus-visible,.dong:focus-visible{outline:none}
+.pin.on .house{fill:var(--ink)}
+.pin.on .pv{fill:var(--card)}
+.dong rect{fill:var(--card);stroke:var(--s1);stroke-width:1.6;filter:drop-shadow(0 2px 5px rgba(0,0,0,.18))}
+.dong:hover rect,.dong:focus-visible rect{fill:var(--s1)}
+.dong text{font-family:var(--fb);text-anchor:middle;font-variant-numeric:tabular-nums}
+.dong .dn{font-size:12.5px;font-weight:700;fill:var(--ink)}
+.dong .dv{font-size:11px;font-weight:600;fill:var(--ink2)}
+.dong:hover text,.dong:focus-visible text{fill:#fff}
 .cxq{width:100%;height:34px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--soft);margin-bottom:6px}
 .cx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline;width:100%;border:0;background:none;padding:8px 6px;border-radius:9px;text-align:left}
 .cx:hover{background:var(--soft)}
@@ -413,6 +421,13 @@ function volLast(){                                             // 신고가 끝
   return Math.max(0,Math.min(11,y>2026?11:y<2026?0:k));
 }
 const volReal=()=>!!(TS&&TR.meta);
+const PPC={};
+function ppyGeo(code){                                         // 신고가 끝난 마지막 달의 3.3㎡당 중위가(전용 기준). 시도는 시군구 중위가를 거래 건수로 가중평균
+  if(!volReal())return 0;if(PPC[code]!==undefined)return PPC[code];
+  const i=TS.months.indexOf("2026"+String(volLast()+1).padStart(2,"0"));let n=0,s=0;
+  Object.keys(TS.geo).forEach(g=>{if(g===code||(code.length===2&&g.slice(0,2)===code)){const v=TS.geo[g][i];if(v&&v[0]&&v[2]){n+=v[0];s+=v[0]*v[2];}}});
+  return PPC[code]=n?Math.round(s/n/10)*10:0;
+}
 const tMax=()=>volReal()&&state.layer==="vol"?volLast():11;
 function volVal(code,p,t){
   const a=volArr(code),i=TS.months.indexOf("2026"+String(Math.min(t,volLast())+1).padStart(2,"0")),f=TS.months.indexOf(TR.meta.from||"");
@@ -501,7 +516,7 @@ function cxRows(geo,q){
   if(q){const k=q.replace(/\s/g,"");L=L.filter(a=>a.n.replace(/\s/g,"").includes(k)||a.u.replace(/\s/g,"").includes(k));}
   const n=L.length;L=L.slice(0,CX_SHOW);
   return (L.map(a=>{const t=aptMain(a);return '<button class="cx" data-go="'+esc(cxCode(geo,a.id))+'"><span><b>'+esc(a.n)+"</b>"+(isHigh(t)?'<span class="hi">'+hiWord()+"</span>":"")+'</span><span class="pr">'+eok(t[3])+"</span><small>"+(a.y?a.y+"년 준공 · ":"")+esc(a.u)+'</small><span class="dt">'+t[0]+"㎡ · "+ymdS(t[2])+"</span></button>";}).join("")||'<p class="mute" style="padding:8px 6px">찾는 단지가 없습니다.</p>')+
-    (n>L.length?'<p class="note" style="margin:6px">'+n.toLocaleString("ko-KR")+"곳 중 최근 거래순 "+L.length+"곳입니다. 이름이나 동으로 찾으면 나머지도 나옵니다.</p>":"")+(TR.pos&&!q?'<p class="note" style="margin:6px">지도의 말풍선은 위치를 찾은 단지 중 최근 거래순 '+PIN_MAX+"곳입니다.</p>":"");
+    (n>L.length?'<p class="note" style="margin:6px">'+n.toLocaleString("ko-KR")+"곳 중 최근 거래순 "+L.length+"곳입니다. 이름이나 동으로 찾으면 나머지도 나옵니다.</p>":"")+(TR.pos&&!q?'<p class="note" style="margin:6px">지도는 멀리서는 동별 묶음(3.3㎡당 중위가 · 단지 수), 확대하면 단지별 집 모양으로 바뀝니다. 위치를 찾은 단지만 나옵니다.</p>':"");
 }
 function cxSection(geo){
   const A=aptLoad(geo),head='<section class="sec"><div class="st"><h3>🏢 단지 실거래</h3>'+trChip()+"</div>";
@@ -593,6 +608,7 @@ function drawLabels(){
     const t=el("text",{x:lx,y:ly,class:"lbl"},gLbl);
     el("tspan",{x:lx},t).textContent=state.sido?nm:r.n;
     if(!reg&&!fine()&&(!state.sido||px>=50)){el("tspan",{x:lx,dy:"1.2em",class:"v"},t).textContent=fmtV(val(r.c,m,p,state.t),m,p);}
+    const pp=!state.sgg&&(!state.sido||px>=64)?ppyGeo(r.c):0;if(pp)el("tspan",{x:lx,dy:"1.2em",class:"v pp"},t).textContent="평당 "+pp.toLocaleString("ko-KR")+"만";
   });
   drawPins();
 }
@@ -608,21 +624,43 @@ function lonlatXY(geo,p){                                       // geo.json 을 
   const x=(p[0]-124.5)*Math.cos(36.4*Math.PI/180)*180,y=(38.75-p[1])*180;
   return geo==="37430"?[x-150,y+90]:geo.slice(0,2)==="39"?[x,y-95]:[x,y];
 }
+const ppyOf=a=>{const t=aptMain(a);return t[3]/(t[0]+.5)*PY;};      // 가장 최근 거래의 3.3㎡당 만원(전용 기준, 면적대 가운데값으로 어림)
+const medOf=v=>{const x=v.slice().sort((a,b)=>a-b),m=x.length>>1;return x.length?(x.length%2?x[m]:(x[m-1]+x[m])/2):0;};
 function drawPins(){
   gPin.textContent="";const geo=state.sgg;if(!geo)return;
   const A=TR.apt[geo],P=geoLoad();if(!A||!P)return;
   const u=unit(),b=BY[geo].b,pad=(b[2]-b[0]+b[3]-b[1])*.15;
-  let L=A.apts.filter(a=>P[geo+"|"+a.id]).slice(0,PIN_MAX);
-  const sel=state.cx&&A.by[state.cx];if(sel&&P[geo+"|"+sel.id]&&!L.includes(sel))L.push(sel);
-  L.forEach(a=>{const p=lonlatXY(geo,P[geo+"|"+a.id]);
+  const pts=[];A.apts.forEach(a=>{const q=P[geo+"|"+a.id];if(!q)return;const p=lonlatXY(geo,q);
     if(p[0]<b[0]-pad||p[0]>b[2]+pad||p[1]<b[1]-pad||p[1]>b[3]+pad)return;      // 구역에서 크게 벗어난 좌표는 잘못 찾은 것으로 보고 뺀다
-    const t=aptMain(a),code=cxCode(geo,a.id);
-    const g=el("g",{class:"pin"+(state.cx===a.id?" on":""),style:"transform:translate("+p[0].toFixed(2)+"px,"+p[1].toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":a.n+" 최근 "+eok(t[3])},gPin);
-    el("rect",{x:-24,y:-27,width:48,height:21,rx:10.5},g);el("path",{d:"M-4.5,-6.6L0,0L4.5,-6.6Z",class:"stem"},g);
-    el("text",{x:0,y:-12.5},g).textContent=eokS(t[3]);
+    pts.push({a:a,p:p});});
+  const hover=(g,html)=>{g.addEventListener("pointermove",e=>{tip.innerHTML=html;placeTip(e);});g.addEventListener("pointerleave",()=>{tip.hidden=true;});};
+  if(base[2]/vb[2]<1.7&&!state.cx&&pts.length>10){                       // 멀리서: 동별로 묶어 보여 준다
+    const D={};pts.forEach(x=>{const k=(x.a.u||"").split(" ")[0]||"기타";(D[k]=D[k]||[]).push(x);});
+    const all={};A.apts.forEach(a=>{const k=(a.u||"").split(" ")[0]||"기타";all[k]=(all[k]||0)+1;});
+    Object.keys(D).forEach(k=>{const L=D[k],cx=L.reduce((s,x)=>s+x.p[0],0)/L.length,cy=L.reduce((s,x)=>s+x.p[1],0)/L.length,pp=Math.round(medOf(L.map(x=>ppyOf(x.a)))/10)*10;
+      const xs=L.map(x=>x.p[0]),ys=L.map(x=>x.p[1]);
+      const g=el("g",{class:"dong",style:"transform:translate("+cx.toFixed(2)+"px,"+cy.toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":k+" 단지 "+all[k]+"곳, 3.3㎡당 "+pp+"만원. 누르면 확대"},gPin);
+      el("rect",{x:-46,y:-21,width:92,height:42,rx:12},g);
+      el("text",{x:0,y:-4,class:"dn"},g).textContent=k;
+      el("text",{x:0,y:12,class:"dv"},g).textContent=pp.toLocaleString("ko-KR")+"만 · "+all[k]+"곳";
+      const zoom=()=>{if(dragged)return;const w=Math.max(Math.max(...xs)-Math.min(...xs),(b[2]-b[0])*.22),h=Math.max(Math.max(...ys)-Math.min(...ys),(b[3]-b[1])*.22);tip.hidden=true;flyTo(fit([cx-w*.65,cy-h*.65,w*1.3,h*1.3]),450);};
+      g.addEventListener("click",zoom);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();zoom();}});
+      hover(g,"<b>"+esc(k)+"</b><br>단지 "+all[k]+"곳 · 3.3㎡당 "+pp.toLocaleString("ko-KR")+"만원<br><span>단지별 최근 거래의 중위값 · 전용 기준 · 누르면 확대</span>");});
+    return;
+  }
+  const sel=state.cx,kept=[];                                              // 가까이서: 단지마다 집 모양. 겹치는 것은 최근 거래가 앞선 쪽만
+  pts.sort((x,y)=>(y.a.id===sel)-(x.a.id===sel));
+  pts.forEach(x=>{const sx=x.p[0]/u,sy=x.p[1]/u,on=x.a.id===sel;
+    if(x.p[0]<vb[0]-vb[2]*.1||x.p[0]>vb[0]+vb[2]*1.1||x.p[1]<vb[1]-vb[3]*.1||x.p[1]>vb[1]+vb[3]*1.1)return;
+    if(!on&&(kept.length>=PIN_MAX*3||kept.some(k=>Math.abs(k[0]-sx)<64&&Math.abs(k[1]-sy)<62)))return;
+    kept.push([sx,sy]);
+    const a=x.a,t=aptMain(a),code=cxCode(geo,a.id),nm=a.n.length>9?a.n.slice(0,8)+"…":a.n;
+    const g=el("g",{class:"pin"+(on?" on":"")+(isHigh(t)?" hi":""),style:"transform:translate("+x.p[0].toFixed(2)+"px,"+x.p[1].toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":a.n+" 최근 "+eok(t[3])},gPin);
+    el("path",{d:"M0,-47L29,-30V-11a3,3 0 0 1 -3,3H5L0,0L-5,-8H-26a3,3 0 0 1 -3,-3V-30Z",class:"house"},g);
+    el("text",{x:0,y:-15,class:"pv"},g).textContent=eokS(t[3]);
+    el("text",{x:0,y:13,class:"pn"},g).textContent=nm;
     g.addEventListener("click",()=>{if(!dragged)go(code);});g.addEventListener("keydown",keyGo(code));
-    g.addEventListener("pointermove",e=>{tip.innerHTML="<b>"+esc(a.n)+"</b><br>"+t[0]+"㎡ "+eok(t[3])+(isHigh(t)?" · "+hiWord():"")+"<br><span>"+ymdS(t[2])+" · "+t[4]+"층</span>";placeTip(e);});
-    g.addEventListener("pointerleave",()=>{tip.hidden=true;});
+    hover(g,"<b>"+esc(a.n)+"</b><br>"+t[0]+"㎡ "+eok(t[3])+(isHigh(t)?" · "+hiWord():"")+"<br><span>"+ymdS(t[2])+" · "+t[4]+"층</span>");
   });
   const on=gPin.querySelector(".on");on&&gPin.appendChild(on);
 }
@@ -671,7 +709,7 @@ svg.addEventListener("pointermove",e=>{
   if(!dragged&&Math.hypot(dx,dy)>5){dragged=true;svg.classList.add("drag");tip.hidden=true;try{svg.setPointerCapture(down.id);}catch(x){}}
   if(dragged){const u=unit();vb[0]=down.vx-dx*u;vb[1]=down.vy-dy*u;applyVB();}
 });
-const endDrag=e=>{if(e)touches.delete(e.pointerId);if(touches.size<2)pinch=null;down=null;svg.classList.remove("drag");setTimeout(()=>{dragged=false;},0);};
+const endDrag=e=>{if(e)touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(dragged&&state.sgg)drawPins();down=null;svg.classList.remove("drag");setTimeout(()=>{dragged=false;},0);};
 svg.addEventListener("pointerup",endDrag);svg.addEventListener("pointercancel",endDrag);
 const center=k=>{const r=svg.getBoundingClientRect(),f=freeRect(r);zoomAt(k,f.x+f.w/2,f.y+f.h/2);};
 $("#zin").addEventListener("click",()=>center(.6));
