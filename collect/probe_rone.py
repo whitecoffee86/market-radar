@@ -1,18 +1,17 @@
-"""부동산원 미분양주택현황 등 공급 통계표의 지역·항목·최신 달 확인."""
-import json, os, sys, time, urllib.request, urllib.parse
-B = "https://www.reb.or.kr/r-one/openapi/"
-KEY = os.environ.get("RONE_API_KEY", "").strip()
-def get(name, **q):
-    u = B + name + "?" + urllib.parse.urlencode(dict(q, KEY=KEY, Type="json"))
-    d = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read().decode("utf-8", "replace"))
-    v = d.get(name[:-3]); return (v[0]["head"][0]["list_total_count"], v[1]["row"]) if v else (0, [json.dumps(d, ensure_ascii=False)[:300]])
-for sid, nm in (("T237973129847263", "미분양"), ("T244633134461863", "신규분양"), ("T237273130004614", "준공")):
-    n, it = get("SttsApiTblItm.do", STATBL_ID=sid, pSize=1000)
-    print("==", nm, sid, "분류·항목", n)
-    tags = {}
-    for x in it:
-        if isinstance(x, dict): tags.setdefault(x["ITM_TAG"], []).append("%s:%s" % (x["ITM_ID"], x["ITM_FULLNM"]))
-    for t, L in tags.items(): print(" ", t, len(L), "|".join(L[:400]) if t != "분류" else "|".join(L[:400]))
-    n, d = get("SttsApiTblData.do", STATBL_ID=sid, DTACYCLE_CD="MM", START_WRTTIME="202609", pSize=1000)
-    print(" 자료", n, "시점", sorted({x.get("WRTTIME_IDTFR_ID") for x in d if isinstance(x, dict)}))
-    for x in d[:4]: print("  ", json.dumps(x, ensure_ascii=False)[:500])
+"""한국은행 ECOS(sample 키)와 네이버 검색 API가 깃허브 서버에서 열리는지 확인."""
+import json, time, urllib.request, urllib.error
+def hit(name, url, headers=None):
+    t = time.time()
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(url, headers=headers or {"User-Agent": "Mozilla/5.0"}), timeout=30)
+        b = r.read().decode("utf-8", "replace")
+        print(name, r.status, round(time.time() - t, 1), "s |", b[:600].replace("\n", " "))
+    except urllib.error.HTTPError as e:
+        print(name, "HTTP", e.code, round(time.time() - t, 1), "s |", e.read().decode("utf-8", "replace")[:300])
+    except Exception as e:
+        print(name, "실패", type(e).__name__, str(e)[:200], round(time.time() - t, 1), "s")
+B = "https://ecos.bok.or.kr/api/"
+hit("ECOS 기준금리", B + "StatisticSearch/sample/json/kr/1/5/722Y001/M/202601/202611/0101000")
+hit("ECOS 통계표 목록", B + "StatisticTableList/sample/json/kr/1/5/")
+hit("ECOS 대출금리 검색", B + "StatisticItemList/sample/json/kr/1/10/121Y006")
+hit("네이버 검색(키 없음)", "https://openapi.naver.com/v1/search/news.json?query=%EB%B6%80%EB%8F%99%EC%82%B0&display=1")
