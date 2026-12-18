@@ -263,6 +263,8 @@ def summarize(rec, today):
         "types": len(per),
         "r1Closed": sum(1 for t in per.values() if t["units"] and t["r1"] >= t["units"]),
         "short": sum(1 for t in per.values() if t["units"] and t["r1"] + t["r2"] < t["units"]),
+        # 미달 세대: 주택형마다 공급보다 1·2순위 접수가 모자란 만큼. 규제지역 여부와 상관없이 모든 현장에 공개되는 숫자
+        "shortUnits": sum(max(0, t["units"] - t["r1"] - t["r2"]) for t in per.values() if t["units"]),
         "bands": bands,
         "p84": round(sum(t["price"] * max(t["gen"] + t["sp"], 1) for t in t84) / w) if t84 else None,
         "spUnits": sum(s["units"] for s in sp), "spReq": sum(s["req"] for s in sp),
@@ -323,12 +325,13 @@ def builder_table(apts):
                 and a["kind"] == "민영" and not a["minor"]]
         gen = sum(a["sum"]["gen"] for a in mine)
         r1 = sum(a["sum"]["r1"] for a in mine)
+        su = sum(a["sum"].get("shortUnits", 0) for a in mine)
         rows.append({
             "name": name, "sites": len(mine), "gen": gen, "r1": r1,
             "r1Rate": round(r1 / gen, 2) if gen else None,
             "short": sum(1 for a in mine if a["sum"]["short"]),
+            "shortUnits": su, "shortRate": round(su / gen * 100, 2) if gen else None,
             "consortium": sum(1 for a in mine if a["consortium"]),
-            "renotice": sum(1 for a in mine if any(x["kind"] != "불법행위 재공급" for x in a.get("re", []))),
         })
     return rows
 
@@ -480,7 +483,7 @@ def main():
     log(f"{'저장' if changed else '바뀐 내용 없음'}: {OUT.relative_to(ROOT)} · 단지 {len(apts)}곳 (경쟁률 있음 {st['ok']}, 접수 전·진행 {st['pending']}, 민영인데 비어 있음 {st['empty']}, 청약홈 접수 아님 {st['na']}, 아직 못 받음 {st['todo']}) · API 호출 {calls}회")
     log("10대 건설사 (민영 · 처음 분양 · 경쟁률이 있는 단지 기준)")
     for r in table:
-        log(f"  {r['name']:<14} 단지 {r['sites']:>3} · 일반공급 {r['gen']:>6,} · 1순위 접수 {r['r1']:>8,} · 1순위 경쟁률 {r['r1Rate']} · 미달 단지 {r['short']} · 컨소 {r['consortium']} · 재공고 {r['renotice']}")
+        log(f"  {r['name']:<14} 단지 {r['sites']:>3} · 일반공급 {r['gen']:>6,} · 1순위 접수 {r['r1']:>8,} · 1순위 경쟁률 {r['r1Rate']} · 미달 단지 {r['short']} · 미달 세대 {r['shortUnits']:,}({r['shortRate']}%) · 컨소 {r['consortium']}")
     if details:
         log("받은 항목 이름(첫 공고): " + ", ".join(sorted(details[0].keys())))
     return 0

@@ -145,13 +145,13 @@ def main():
         A, B, C, D, F, G = a["A1"], a["B2"], a["C3"], a["D4"], a["F6"], a["G7"]
         assert A["top10"] == ["GS건설"] and not A["consortium"] and not A["minor"]
         assert A["sum"]["gen"] == 200 and A["sum"]["r1"] == 4500 and A["sum"]["r1Rate"] == 22.5, A["sum"]
-        assert A["sum"]["short"] == 0 and A["sum"]["r1Closed"] == 2 and A["sum"]["p84"] == 89000
+        assert A["sum"]["short"] == 0 and A["sum"]["shortUnits"] == 0 and A["sum"]["r1Closed"] == 2 and A["sum"]["p84"] == 89000
         assert A["sum"]["spUnits"] == 20 and A["sum"]["spReq"] == 80 and A["sum"]["scoreLow"] == 62
         assert A["sum"]["bands"]["s"]["r1"] == 1500 and A["sum"]["bands"]["m"]["r1"] == 3000
         assert [x["kind"] for x in A["re"]] == ["불법행위 재공급"]
         assert sorted(B["top10"]) == ["GS건설", "IPARK현대산업개발"] and B["consortium"]
         assert B["sum"]["gen"] == 230 and B["sum"]["r1"] == 200 and B["sum"]["r2"] == 15
-        assert B["sum"]["short"] == 1 and B["sum"]["r1Closed"] == 1 and B["sum"]["bands"]["l"]["units"] == 80
+        assert B["sum"]["short"] == 1 and B["sum"]["shortUnits"] == 45 and B["sum"]["r1Closed"] == 1   # 114㎡: 공급 80, 1·2순위 35 and B["sum"]["bands"]["l"]["units"] == 80
         assert B["re"] == [{"kind": "무순위", "notice": d(-20), "units": 40, "id": "R9"}], B["re"]
         assert C["status"] == "pending" and C["cmpet"] == [] and C["top10"] == []
         assert D["status"] == "empty" and D["top10"] == ["현대건설"]          # 민영인데 비어 있음
@@ -160,7 +160,8 @@ def main():
         assert [n["apt"] for n in out["renotice"]] == ["B2", "A1", None]
         assert out["renotice"][2]["notice"] == d(-9)
         t = {b["name"]: b for b in out["builders"]}
-        assert t["GS건설"]["sites"] == 2 and t["GS건설"]["consortium"] == 1 and t["GS건설"]["renotice"] == 1   # 취소분(G7)은 빼고, 불법행위 재공급은 재공고로 세지 않는다
+        assert t["GS건설"]["sites"] == 2 and t["GS건설"]["consortium"] == 1 and "renotice" not in t["GS건설"]   # 취소분(G7)은 뺀다
+        assert t["GS건설"]["shortUnits"] == 45 and t["GS건설"]["shortRate"] == 10.47, t["GS건설"]
         assert t["GS건설"]["gen"] == 430 and t["GS건설"]["r1"] == 4700 and t["GS건설"]["r1Rate"] == 10.93
         assert t["현대건설"]["sites"] == 0 and t["대우건설"]["sites"] == 1
         # 화면용 파일: 순위별 경쟁률은 빼고 요약만. 숫자는 전체 파일과 같다
