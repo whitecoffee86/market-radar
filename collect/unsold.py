@@ -18,12 +18,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rone  # noqa: E402  (fetch, KEY, SIDO, KST, log 를 같이 쓴다)
 
 TABLE = "T237973129847263"
+VER = 2   # 저장 방식이 바뀌면 올린다 → 처음부터 다시 받음
 SINCE = os.environ.get("UNSOLD_SINCE", "").strip() or "202201"
 GWANGJU_GU = {"동구", "서구", "남구", "북구", "광산구"}
 # 인천 2026-07 개편: 새 구가 있는 달은 새 구(우선순위 1), 없으면 옛 구(0). 같은 순위끼리는 더한다.
-INCHEON = {"영종구": ("23010", 1), "제물포구": ("23020", 1), "서해구": ("23080", 1), "검단구": ("23080", 1), "미추홀구": ("23030", 1),
-           "(구)중구": ("23010", 0), "(구)동구": ("23020", 0), "(구)서구": ("23080", 0), "(구)남구": ("23030", 0)}
-NOTE = {"23010": "2026.07부터 영종구", "23020": "2026.07부터 제물포구", "23080": "2026.07부터 서해구+검단구"}
+# 옛 중구 땅 일부가 제물포구로 넘어가 중구·동구를 따로 보면 숫자가 튄다 → 둘을 합친 값(개편 뒤 영종구+제물포구)으로 본다
+JD = ("city", "중구·동구@23", ["23010", "23020"])
+INCHEON = {"서해구": ("geo", "23080", 1), "검단구": ("geo", "23080", 1), "미추홀구": ("geo", "23030", 1),
+           "(구)서구": ("geo", "23080", 0), "(구)남구": ("geo", "23030", 0),
+           "영종구": JD + (1,), "제물포구": JD + (1,), "(구)중구": JD + (0,), "(구)동구": JD + (0,)}
+NOTE = {"23010": "2026.07부터 영종구+제물포구", "23020": "2026.07부터 영종구+제물포구", "23080": "2026.07부터 서해구+검단구"}
+SIDOS = ("11", "21", "22", "23", "24", "25", "26", "29", "31", "32", "33", "34", "35", "36", "37", "38", "39")
 OLD_NAMES = {"여주군", "청원군", "연기군", "당진군", "마산시", "진해시"}
 
 
@@ -36,7 +41,7 @@ def mapper():
             cities.setdefault((r["c"][:2], r["n"].split(" ")[0]), []).append(r["c"])
 
     def f(full):
-        """→ ("geo", 코드, 순위) | ("city", 키, 구 코드들) | None"""
+        """→ ("geo", 코드, 순위) | ("city", 키, 구 코드들, 순위) | None"""
         p = full.split(">")
         if len(p) != 2:
             return None
@@ -59,7 +64,7 @@ def mapper():
         if name == "계":
             return ("geo", s, 1)
         if s == "23" and name in INCHEON:
-            return ("geo",) + INCHEON[name]
+            return INCHEON[name]
         if top == "대구" and name == "군위군":
             return ("geo", "37310", 1)
         if top == "세종" and name == "세종시":
@@ -70,7 +75,7 @@ def mapper():
         if c:
             return ("geo", c, 1)
         if (s, name) in cities:
-            return ("city", name + "@" + s, cities[(s, name)])
+            return ("city", name + "@" + s, cities[(s, name)], 1)
         return None
     return f
 
@@ -85,6 +90,8 @@ def main():
             old = json.load(open(path, encoding="utf-8"))
         except Exception:
             old = None
+    if old and old.get("ver") != VER:
+        old = None
     f = mapper()
     # 지난 값: (종류, 키) → {달: 값}
     val, cof = {}, {}
@@ -113,8 +120,9 @@ def main():
         mon = r["WRTTIME_IDTFR_ID"]
         x = int(round(float(r["DTA_VAL"])))
         if m[0] == "city":
-            got.setdefault(("city", m[1], 1), {}).setdefault(mon, 0)
-            got[("city", m[1], 1)][mon] += x
+            k = ("city", m[1], m[3])
+            got.setdefault(k, {}).setdefault(mon, 0)
+            got[k][mon] += x
             for c in m[2]:
                 cof[c] = m[1]
         else:
@@ -145,8 +153,17 @@ def main():
                 continue
             if mon >= start or mon not in tot:
                 tot[mon] = sum(val[k][mon] for k in kids)
+    # 인천 중구·동구는 합친 값만 쓴다(예전에 따로 저장한 값이 있으면 지운다)
+    for c in JD[2]:
+        val.pop(("geo", c), None)
+    # 전국 합계: 원자료에 없는 달은 시도 17곳을 더한다
+    nat = val.setdefault(("geo", "00"), {})
+    p0 = by.get(("geo", "00"), {}).get(1, {})
+    for mon in set().union(*[val.get(("geo", s_), {}) for s_ in SIDOS]):
+        if mon not in p0 and all(mon in val.get(("geo", s_), {}) for s_ in SIDOS):
+            nat[mon] = sum(val[("geo", s_)][mon] for s_ in SIDOS)
     months = sorted(set().union(*val.values()) if val else [])
-    out = {"asof": datetime.now(rone.KST).isoformat(timespec="seconds"), "months": months,
+    out = {"ver": VER, "asof": datetime.now(rone.KST).isoformat(timespec="seconds"), "months": months,
            "v": {k[1]: [d.get(m) for m in months] for k, d in sorted(val.items()) if k[0] == "geo" and d},
            "city": {k[1]: [d.get(m) for m in months] for k, d in sorted(val.items()) if k[0] == "city" and d},
            "cof": cof, "note": NOTE, "skipped": sorted(skipped)}
