@@ -530,7 +530,7 @@ function fit(fr){
 const unit=()=>vb[2]/Math.max(1,svg.getBoundingClientRect().width);
 function applyVB(){svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));svg.style.setProperty("--u",unit().toFixed(4));}
 function flyTo(t,ms){
-  cancelAnimationFrame(anim);
+  cancelAnimationFrame(anim);if(typeof zoomStop==="function")zoomStop();
   if(REDUCED||!ms){vb=t.slice();applyVB();drawLabels();return;}
   const f=vb.slice(),t0=performance.now();
   (function step(now){const k=Math.min(1,(now-t0)/ms),e=1-Math.pow(1-k,3);vb=f.map((v,i)=>v+(t[i]-v)*e);applyVB();if(k<1)anim=requestAnimationFrame(step);else drawLabels();})(t0);
@@ -593,7 +593,7 @@ function drawPins(){
   L.forEach(a=>{const p=lonlatXY(geo,P[geo+"|"+a.id]);
     if(p[0]<b[0]-pad||p[0]>b[2]+pad||p[1]<b[1]-pad||p[1]>b[3]+pad)return;      // 구역에서 크게 벗어난 좌표는 잘못 찾은 것으로 보고 뺀다
     const t=aptMain(a),code=cxCode(geo,a.id);
-    const g=el("g",{class:"pin"+(state.cx===a.id?" on":""),transform:"translate("+p[0].toFixed(2)+","+p[1].toFixed(2)+") scale("+u.toFixed(4)+")",tabindex:"0",role:"button","aria-label":a.n+" 최근 "+eok(t[3])},gPin);
+    const g=el("g",{class:"pin"+(state.cx===a.id?" on":""),style:"transform:translate("+p[0].toFixed(2)+"px,"+p[1].toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":a.n+" 최근 "+eok(t[3])},gPin);
     el("rect",{x:-24,y:-27,width:48,height:21,rx:10.5},g);el("path",{d:"M-4.5,-6.6L0,0L4.5,-6.6Z",class:"stem"},g);
     el("text",{x:0,y:-12.5},g).textContent=eokS(t[3]);
     g.addEventListener("click",()=>{if(!dragged)go(code);});g.addEventListener("keydown",keyGo(code));
@@ -615,25 +615,44 @@ function showTip(e,c){
 
 /* ───────── 확대·이동 ───────── */
 let dragged=false,down=null;
-function zoomAt(k,mx,my){
+let zt=null,zraf=0;                                           // 확대·축소는 목표를 정해 두고 부드럽게 따라간다
+function zoomStop(){cancelAnimationFrame(zraf);zraf=0;zt=null;}
+function zoomAt(k,mx,my,now){
   cancelAnimationFrame(anim);
-  const u=unit(),ux=vb[0]+mx*u,uy=vb[1]+my*u,w=Math.min(base[2]*1.2,Math.max(base[2]/12,vb[2]*k)),s=w/vb[2];
-  vb=[ux-(ux-vb[0])*s,uy-(uy-vb[1])*s,w,vb[3]*s];applyVB();
-  clearTimeout(zoomAt.t);zoomAt.t=setTimeout(drawLabels,120);
+  const f=zt||vb,u0=unit(),ux=vb[0]+mx*u0,uy=vb[1]+my*u0;    // 가리킨 지점(ux,uy)은 화면의 같은 자리에 머문다
+  const r=svg.getBoundingClientRect(),w=Math.min(Math.max(base[2]*1.2,fit(NATION)[2]*1.1),Math.max(base[2]/40,f[2]*k)),u=w/Math.max(1,r.width);
+  zt=[ux-mx*u,uy-my*u,w,r.height*u];
+  if(now||REDUCED){vb=zt;zoomStop();applyVB();clearTimeout(zoomAt.t);zoomAt.t=setTimeout(drawLabels,120);return;}
+  if(!zraf)zraf=requestAnimationFrame(function step(){
+    if(!zt){zraf=0;return;}
+    vb=vb.map((v,i)=>v+(zt[i]-v)*.28);
+    if(Math.abs(vb[2]-zt[2])<zt[2]*.002){vb=zt;zoomStop();applyVB();drawLabels();return;}
+    applyVB();zraf=requestAnimationFrame(step);
+  });
 }
-svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(Math.exp(e.deltaY*.0016),e.clientX-r.left,e.clientY-r.top);},{passive:false});
-svg.addEventListener("pointerdown",e=>{down={x:e.clientX,y:e.clientY,vx:vb[0],vy:vb[1],id:e.pointerId};dragged=false;});
+svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect();
+  let d=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?400:1);  // 휠 한 칸, 터치패드 스크롤, 두 손가락 벌리기(ctrlKey)의 크기를 맞춘다
+  d=e.ctrlKey?Math.max(-40,Math.min(40,d))*.012:Math.max(-160,Math.min(160,d))*.0028;
+  zoomAt(Math.exp(d),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+const touches=new Map();let pinch=null;
+svg.addEventListener("pointerdown",e=>{zoomStop();cancelAnimationFrame(anim);
+  if(e.pointerType==="touch"){touches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touches.size===2){const a=[...touches.values()];pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};down=null;dragged=true;return;}}
+  down={x:e.clientX,y:e.clientY,vx:vb[0],vy:vb[1],id:e.pointerId};dragged=false;});
 svg.addEventListener("pointermove",e=>{
+  if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch&&touches.size===2){const a=[...touches.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),r=svg.getBoundingClientRect();
+    if(d>0&&pinch.d>0)zoomAt(pinch.d/d,(a[0][0]+a[1][0])/2-r.left,(a[0][1]+a[1][1])/2-r.top,true);pinch.d=d;return;}
   if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;
   if(!dragged&&Math.hypot(dx,dy)>5){dragged=true;svg.classList.add("drag");tip.hidden=true;try{svg.setPointerCapture(down.id);}catch(x){}}
   if(dragged){const u=unit();vb[0]=down.vx-dx*u;vb[1]=down.vy-dy*u;applyVB();}
 });
-const endDrag=()=>{down=null;svg.classList.remove("drag");setTimeout(()=>{dragged=false;},0);};
+const endDrag=e=>{if(e)touches.delete(e.pointerId);if(touches.size<2)pinch=null;down=null;svg.classList.remove("drag");setTimeout(()=>{dragged=false;},0);};
 svg.addEventListener("pointerup",endDrag);svg.addEventListener("pointercancel",endDrag);
 const center=k=>{const r=svg.getBoundingClientRect(),f=freeRect(r);zoomAt(k,f.x+f.w/2,f.y+f.h/2);};
-$("#zin").addEventListener("click",()=>center(.7));
-$("#zout").addEventListener("click",()=>center(1.4));
-$("#zreset").addEventListener("click",()=>flyTo(base,350));
+$("#zin").addEventListener("click",()=>center(.6));
+$("#zout").addEventListener("click",()=>center(1/.6));
+$("#zreset").addEventListener("click",()=>{zoomStop();flyTo(base,350);});
 
 /* ───────── 집계·조각 ───────── */
 function stats(){
