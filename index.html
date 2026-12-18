@@ -21,10 +21,16 @@
 /* 휴대폰 브라우저가 페이지를 억지로 어둡게 칠하면(크롬·삼성 인터넷의 '웹사이트 어둡게') 지도 글자가 하얗게 뭉개진다.
    그럴 때는 처음부터 이 화면의 어두운 모양을 쓴다. 직접 밝게를 고른 사람은 그대로 둔다. */
 (function(){try{
+  var H=document.documentElement;
+  /* 삼성 인터넷은 다크 모드에서 사이트의 어두운 화면 위에 자기 색 바꾸기를 한 번 더 씌우고, 사이트가 이를 끌 방법이 없다.
+     그래서 삼성 인터넷에서는 밝은 화면을 주고(삼성이 알아서 어둡게 바꾼다) 지도 글자의 흰 테두리를 뺀다(테두리가 하얗게 남아 글자를 덮는다).
+     ◐ 로 어두운 화면을 직접 고르면(삼성 설정에서 '웹사이트 다크 테마 사용'을 켠 경우) 그대로 둔다. */
+  if(/SamsungBrowser/.test(navigator.userAgent)){var k=null;try{k=localStorage.getItem("mh_sam");}catch(e){}
+    H.dataset.sam="1";H.dataset.theme=k==="dark"?"dark":"light";return;}
   var d=document.createElement("div");d.style.cssText="display:none;background-color:canvas;color-scheme:light";
   document.documentElement.appendChild(d);var bg=getComputedStyle(d).backgroundColor;d.remove();
   if(bg&&bg!=="rgb(255, 255, 255)"){var t=null;try{t=JSON.parse(localStorage.getItem("mh_v2")||"{}").theme;}catch(e){}
-    document.documentElement.dataset.autodark="1";if(!t)document.documentElement.dataset.theme="dark";}
+    H.dataset.autodark="1";if(!t)H.dataset.theme="dark";}
 }catch(e){}})();
 </script>
 <!-- 위에서 확인을 마친 뒤에는 브라우저의 억지 어둡게를 끈다(화면 자체에 밝게·어둡게가 있으므로) -->
@@ -91,6 +97,8 @@ h1,h2,h3,p,ul{margin:0}
 .insetbox{fill:none;stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .lbl{font-family:var(--fb);font-size:calc(var(--u,1) * 12.5px);font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--halo);stroke-width:calc(var(--u,1) * 3.2px);stroke-linejoin:round}
 .lbl .pp{fill:var(--ink);font-weight:600}
+html[data-sam][data-theme="light"] .lbl{stroke:none;font-weight:700}
+html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 .lbl .v{font-weight:500;font-size:calc(var(--u,1) * 11px);fill:var(--ink2);font-variant-numeric:tabular-nums}
 .tip{position:absolute;z-index:20;pointer-events:none;background:#101923;color:#fff;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.5;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12)}
 .tip b{font-weight:600;font-size:13.5px}
@@ -1448,7 +1456,7 @@ function route(){
 addEventListener("hashchange",route);
 let timer=0;
 function setPlay(on){state.playing=on;clearInterval(timer);if(on){if(state.t>=tMax())state.t=0;else state.t++;timer=setInterval(()=>{if(state.t>=tMax()){setPlay(false);return;}state.t++;tick();},850);}tick();}
-function setTheme(){const dark=getComputedStyle(document.documentElement).colorScheme.includes("dark");state.theme=dark?"light":"dark";document.documentElement.dataset.theme=state.theme;syncThemeColor();saveLocal();}
+function setTheme(){const dark=getComputedStyle(document.documentElement).colorScheme.includes("dark");state.theme=dark?"light":"dark";document.documentElement.dataset.theme=state.theme;if(document.documentElement.dataset.sam)try{localStorage.setItem("mh_sam",state.theme);}catch(x){}syncThemeColor();saveLocal();}
 document.addEventListener("click",e=>{
   const T=e.target,vw=T.closest("[data-view]");if(vw){location.hash=vw.dataset.view;return;}
   const tb=T.closest("[data-tab]");if(tb){tabGo(tb.dataset.tab);return;}
@@ -1519,7 +1527,8 @@ function qRender(){
 const hot=window.claude&&window.claude.hot;
 function start(saved){
   if(saved&&saved.memos){state.memos=saved.memos;state.stars=saved.stars||[];}
-  if(state.theme){document.documentElement.dataset.theme=state.theme;syncThemeColor();}
+  if(document.documentElement.dataset.sam)state.theme=document.documentElement.dataset.theme;
+  else if(state.theme){document.documentElement.dataset.theme=state.theme;syncThemeColor();}
   if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});
   if(/iPhone|iPad|iPod/.test(navigator.userAgent))setTimeout(showInst,2500);
   if(/Mac|iPhone|iPad/.test(navigator.platform||""))$("#kbd").textContent="⌘K";

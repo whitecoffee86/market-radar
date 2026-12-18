@@ -1,7 +1,7 @@
 /* 부동산 시장 한눈에 · 오프라인과 빠른 열기를 위한 서비스 워커
    화면(index.html)과 data/ 는 늘 새것을 먼저 받고, 안 되면(지하철·비행기) 마지막으로 받은 것을 보여 준다.
    지도 경계(geo)와 아이콘은 저장본을 바로 쓰고 뒤에서 새로 받아 둔다. */
-const V = "mr-v1";
+const V = "mr-v2";
 const SHELL = ["./", "index.html", "geo.json", "geo/outline.json", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", e => {
@@ -21,7 +21,8 @@ self.addEventListener("fetch", e => {
 async function netFirst(r) {
   const c = await caches.open(V);
   try {
-    const res = await fetch(r);
+    // 화면(HTML)은 GitHub 쪽 10분 캐시를 건너뛰고 늘 새로 확인한다(바뀐 게 없으면 304로 가볍게)
+    const res = await fetch(r.mode === "navigate" ? new Request(r.url, { cache: "no-cache", credentials: "same-origin" }) : r);
     if (res.ok) c.put(r, res.clone());
     return res;
   } catch (x) {
