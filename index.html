@@ -307,6 +307,43 @@ button.wchip{cursor:pointer}button.wchip:hover{border-color:var(--ink3)}
 .nws a:hover b,.cal a:hover b{text-decoration:underline}.nws b,.cal b{display:block;font-size:13.5px;font-weight:600;line-height:1.4;color:var(--ink)}
 .nws small,.cal small{display:block;margin-top:2px;font-size:11.5px;color:var(--ink3)}.nws .tg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--ink2);font-size:10.5px}.nws .tg.hot{background:color-mix(in srgb,var(--s1) 14%,transparent);color:var(--s1);font-weight:700}
 .nmore{margin-top:8px;border:0;background:none;color:var(--s1);font:600 12.5px var(--fb);cursor:pointer;padding:4px 0}
+.pcards{display:flex;flex-direction:column;gap:8px}
+.pc{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.pc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--pc)}
+.pch{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;padding:10px 34px 10px 15px;cursor:pointer;font:inherit}
+.pch::after{content:"";position:absolute;right:14px;top:15px;width:7px;height:7px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);transition:transform .2s}
+.pc.open .pch::after{transform:rotate(-135deg);top:19px}
+.pch b{display:block;margin-top:5px;font-size:14px;font-weight:700;line-height:1.4;color:var(--ink)}
+.pch small{display:block;margin-top:3px;font-size:12px;line-height:1.5;color:var(--ink2)}
+.pm{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.pt{padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--pc) 15%,transparent);color:var(--pc);font-weight:700}
+.pn{padding:0 6px;border-radius:6px;background:var(--s2);color:#fff;font-size:10px;font-weight:800;letter-spacing:.04em}
+.pd{display:inline-block;flex:none;min-width:42px;padding:1px 6px;border-radius:6px;background:var(--soft);color:var(--ink2);font-size:11px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.pd.hot{background:color-mix(in srgb,var(--g4) 15%,transparent);color:var(--g4)}.pd.warm{background:var(--wbg);color:var(--wfg)}
+.pb{padding:0 14px 12px 15px;font-size:12.5px;color:var(--ink)}
+.pb ul{margin:0;padding-left:17px}.pb li{margin:4px 0;line-height:1.5}
+.pdl{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+.pdl div{font-size:12px;line-height:1.45;color:var(--ink2)}.pdl b{margin:0 6px;color:var(--ink);font-variant-numeric:tabular-nums}
+.psrc{margin-top:9px;font-size:11.5px;color:var(--ink3);line-height:1.6}.psrc a{color:var(--ink2)}
+.sched{display:flex;flex-direction:column}
+.sdh{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:12px;font-weight:700;color:var(--ink2);font-variant-numeric:tabular-nums}.sched .sdh:first-child{margin-top:2px}.sdh .pd{min-width:0}
+.ev{display:flex;align-items:flex-start;gap:8px;width:100%;padding:7px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;text-decoration:none}
+a.ev,button.ev{cursor:pointer}a.ev:hover b,button.ev:hover b{text-decoration:underline}
+.ev .ic{flex:none;width:22px;font-size:14px;line-height:1.35;text-align:center}
+.ev b{display:block;font-size:13px;font-weight:600;line-height:1.4;color:var(--ink)}
+.ev small{display:block;margin-top:1px;font-size:11.5px;color:var(--ink3)}.ev .on{color:var(--g4);font-size:11.5px;font-weight:700}
+.ev.dl{align-items:center}.ev.dl b{font-weight:600}
+.mstrip{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:1px;margin:2px 0 8px;padding:8px 4px 6px;border-radius:12px;background:var(--soft)}
+.mstrip>div{display:flex;flex-direction:column;align-items:center;gap:4px}
+.mstrip .dots{display:flex;flex-direction:column-reverse;justify-content:flex-start;align-items:center;gap:2px;height:40px}
+.mstrip i{display:block;width:8px;height:8px;border-radius:50%;background:var(--pc)}
+.mstrip i.bok{width:7px;height:7px;border-radius:2px;background:transparent;box-shadow:inset 0 0 0 1.6px var(--s2)}
+.mstrip .ml{display:flex;flex-direction:column;align-items:center;font-size:10px;line-height:1.15;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mstrip .ml em{font-style:normal;font-size:9px;opacity:.8}.mstrip .now .ml{color:var(--ink);font-weight:800}
+.lg .dt{display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;vertical-align:0}.lg .dt.bk{border-radius:2px;background:transparent;box-shadow:inset 0 0 0 1.6px var(--s2)}
+.rdl{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}.rdl .note{margin-bottom:2px}
+.rdr{display:flex;align-items:baseline;gap:8px;width:100%;padding:5px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rdr b{flex:none;font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums}.rdr>span:last-child{font-size:12.5px;line-height:1.4;color:var(--ink2)}.rdr:hover>span:last-child{text-decoration:underline}
 .cal .d{float:right;margin-left:8px;font-size:12px;font-weight:700;color:var(--s1);font-variant-numeric:tabular-nums}.cal .now{color:var(--g4)}
 .pin,.dong{cursor:pointer}
 .pin{--hc:var(--s1)}.pin.hi{--hc:var(--g4)}.pin.on{--hc:var(--ink)}
@@ -623,20 +660,20 @@ function fmtV(v,m,p){if(v==null)return "–";if(m==="unsold"&&US&&Math.abs(v)>=1
 function series(code,n,base,vol,drift){const out=[];let x=base;for(let i=0;i<n;i++){x=x*(1+drift+gauss(code+"t"+i)*vol);out.push(x);}return out;}
 
 /* ───────── 규제지역: 실제 지정 현황 (2026.12.17 확인) ───────── */
-const REG_ASOF="2026.12.17";
+const REG_ASOF="2026.12.18";
 const SEOUL12=[["서울","*"],["경기","과천시","광명시","성남시 분당구","성남시 수정구","성남시 중원구","수원시 영통구","수원시 장안구","수원시 팔달구","안양시 동안구","용인시 수지구","의왕시","하남시"]];
 const GG3=[["경기","화성시","용인시 기흥구","구리시"]], GG3P={"화성시":"동탄구만 해당"};
 const REGS=[
   {id:"adj",name:"조정대상지역",ct:"서울 25 · 경기 15",what:"주로 세금에 영향: 1주택 비과세 거주 요건, 다주택 중과",groups:[{when:"2025.10.16부터",areas:SEOUL12},{when:"2026.7.1부터",areas:GG3,part:GG3P}]},
   {id:"spec",name:"투기과열지구",ct:"서울 25 · 경기 15",what:"주로 대출·청약·재건축 조합원 지위 양도에 영향",groups:[{when:"2025.10.16부터",areas:SEOUL12},{when:"2026.7.1부터",areas:GG3,part:GG3P}]},
-  {id:"land",name:"토지거래허가구역",ct:"서울 25 · 경기 15",what:"아파트를 살 때 허가가 필요하고 전세 낀 매매가 막힘",groups:[{when:"2025.10.20 ~ 2026.12.31 · 연장 여부 연내 결정",areas:SEOUL12},{when:"2026.7.5 ~ 2027.12.31",areas:GG3,part:GG3P}]},
+  {id:"land",name:"토지거래허가구역",ct:"서울 25 · 경기 15",what:"아파트를 살 때 허가가 필요하고 전세 낀 매매가 막힘",groups:[{when:"2025.10.20 ~ 2027.6.30 · 12.17 6개월 연장",areas:SEOUL12},{when:"2026.7.5 ~ 2027.12.31",areas:GG3,part:GG3P}]},
   {id:"cap",name:"분양가상한제 적용지역",ct:"서울 4",what:"민간택지 분양가에 상한 적용",groups:[{when:"민간택지 · 2026.10 기준",areas:[["서울","강남구","서초구","송파구","용산구"]]}]},
   {id:"unsold",name:"미분양관리지역",ct:"전국 5",what:"분양 PF보증을 받기 전에 HUG 사전심사",groups:[{when:"2026년 12월 공고",areas:[["인천","중구"],["경기","이천시"],["부산","강서구"],["충남","천안시 동남구","천안시 서북구"],["경남","거제시"]],part:{"중구":"영종구 (2018년 경계에서는 중구 안)"}}]}
 ];
 const SOURCES=[
   ["정책브리핑 · 서울 전역·경기 12곳 지정 (2025.10.15)","https://www.korea.kr/news/policyNewsView.do?newsId=148950973"],
   ["한국경제TV · 동탄·기흥·구리 신규 지정 (2026.6.30)","https://www.wowtv.co.kr/NewsCenter/News/Read?articleId=A202606300266"],
-  ["경기일보 · 토허구역 연장 검토 (2026.12.14)","https://www.kyeonggi.com/article/20261214580048"],
+  ["한국경제 · 토허구역 6개월 연장·규제지역 유지 (2026.12.18)","https://www.hankyung.com/article/2026121893821"],
   ["KB부동산 · 분양가상한제 적용지역","https://kbthink.com/realestate/basics/presale-price-cap.html"],
   ["경북매일 · 12월 미분양관리지역 (2026.12)","https://kbmaeil.com/article/20261206500304"]
 ];
@@ -1150,16 +1187,107 @@ function regionNewsHtml(c){
   return head+'<span class="note">구글 뉴스 · 최근 10일</span></div><div class="nws">'+(L.length?L.map(x=>nwRow(x,own.indexOf(x)<0?BY[sd].n+" 기사":"")).join(""):'<p class="mute">최근 10일 이 지역 이름이 들어간 기사가 없습니다.</p>')+"</div>"+
     (c.length>2&&own.length===0&&L.length?'<p class="note" style="margin-top:6px">'+esc(BY[c].n)+" 이름이 들어간 기사가 없어 "+esc(BY[sd].n)+" 기사를 보여 줍니다.</p>":"")+"</section>";
 }
-/* 다가오는 청약: 청약홈 데이터에서 2주 안에 접수하거나 접수 중인 민영 단지 */
+/* 정책 카드·기한 달력: policy.json (손으로 정리, 정부 발표·보도로 확인한 것만) */
+let PL=null;
+function plLoad(){getJ("policy.json").then(d=>{PL=d;},()=>{PL=false;}).then(()=>{if(state.sido)renderDrawer();else renderBrief();});}
+const PTAG={"규제":"var(--r3)","대출":"var(--s1)","세제":"var(--s3)","금리":"var(--s2)","공급":"var(--ink2)","대책":"var(--ink2)"};
+const kst=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+const dday=d=>Math.round((Date.parse(d)-Date.parse(kst()))/864e5);
+const DOW="일월화수목금토",dowOf=d=>DOW[new Date(d+"T00:00:00Z").getUTCDay()];
+const mdw=d=>+d.slice(5,7)+"."+ +d.slice(8,10)+"("+dowOf(d)+")",ymd2=d=>"’"+d.slice(2,4)+"."+ +d.slice(5,7)+"."+ +d.slice(8,10);
+const ddLab=n=>n===0?"오늘":n>0?"D-"+n:"D+"+(-n),ddCls=n=>n<0?"":n<=14?"hot":n<=60?"warm":"";
+function plScope(sc,c){                                         // 이 지역(시도·시군구)에 걸리는 정책인가
+  if(!c||sc==="ALL")return true;
+  const cap=CAP.includes(c.slice(0,2));if(sc==="CAP")return cap;if(sc==="NONCAP")return !cap;
+  const inG=(A,x)=>A.some(a=>{const sd=SIDO.find(z=>z.n===a[0]);return sd&&sd.c===x.slice(0,2)&&(a[1]==="*"||a.indexOf(BY[x].n,1)>0);});
+  const f=sc==="SEOUL12"?x=>inG(SEOUL12,x):sc==="GG3"?x=>inG(GG3,x):sc==="LAND"?x=>inG(SEOUL12,x)||inG(GG3,x):()=>false;
+  return (c.length>2?[c]:kidsOf(c).map(r=>r.c)).some(f);
+}
+function plDeadlines(c,all){                                    // 앞으로 남은 기한(같은 날·같은 내용은 하나로)
+  if(!PL)return [];const L=[],seen={};
+  PL.cards.forEach(k=>(k.dates||[]).forEach(x=>{const key=x.d+x.w,sc=x.scope||k.scope;if(seen[key]||dday(x.d)<0||!plScope(sc,c)||(!all&&sc==="ALL"))return;seen[key]=1;L.push({d:x.d,w:x.w,tag:k.tag,id:k.id});}));
+  return L.sort((a,b)=>a.d.localeCompare(b.d));
+}
+function pcard(k){
+  const open=state.polOpen===k.id,nd=(k.dates||[]).find(x=>dday(x.d)>=0);
+  return '<article class="pc'+(open?" open":"")+'" id="pc-'+k.id+'" style="--pc:'+(PTAG[k.tag]||"var(--ink2)")+'"><button class="pch" data-pc="'+k.id+'" aria-expanded="'+open+'">'+
+    '<span class="pm"><span class="pt">'+esc(k.tag)+"</span>"+ymd2(k.date)+(-dday(k.date)<=7?'<span class="pn">NEW</span>':"")+(nd&&!open?'<span class="pd '+ddCls(dday(nd.d))+'" title="'+esc(nd.w)+'">⏳ '+ddLab(dday(nd.d))+"</span>":"")+"</span>"+
+    "<b>"+esc(k.title)+"</b><small>"+esc(k.head)+"</small></button>"+
+    (open?'<div class="pb"><ul>'+k.points.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>"+
+      ((k.dates||[]).length?'<div class="pdl">'+k.dates.map(x=>{const n=dday(x.d);return '<div><span class="pd '+ddCls(n)+'">'+ddLab(n)+"</span><b>"+x.d.slice(0,4)+"."+mdw(x.d)+"</b>"+esc(x.w)+"</div>";}).join("")+"</div>":"")+
+      '<p class="psrc">출처 · '+k.src.map(x=>'<a href="'+esc(x.u)+'" target="_blank" rel="noopener noreferrer">'+esc(x.t)+"</a>").join(" · ")+"</p></div>":"")+"</article>";
+}
+function policyHtml(only){
+  const head='<div class="sec" data-sec="policy"><div class="st"><h3>📜 '+(only?only+" 관련 정책":"정책 카드")+"</h3>";
+  if(PL===null)return head+'</div><p class="mute">불러오는 중…</p></div>';
+  if(!PL)return "";
+  const tags=["전체"].concat([...new Set(PL.cards.map(k=>k.tag))]),cur=only||state.polTag||"전체",L=PL.cards.filter(k=>cur==="전체"||k.tag===cur),n0=only?3:4,n=state.polMore?L.length:n0;
+  return head+'<span class="note">'+ymd2(PL.asof)+" 정리 · 누르면 자세히</span></div>"+
+    (only?"":'<div class="nchips" role="group" aria-label="정책 종류">'+tags.map(t=>'<button data-ptag="'+t+'" aria-pressed="'+(cur===t)+'">'+t+"</button>").join("")+"</div>")+
+    '<div class="pcards">'+L.slice(0,n).map(pcard).join("")+"</div>"+
+    (L.length>n0?'<button class="nmore" data-pmore>'+(state.polMore?"접기":"지난 정책 더 보기 ("+L.length+"건)")+"</button>":"")+"</div>";
+}
+/* 다가오는 2주: 청약 접수(청약홈) + 정책 기한·시행 + 지표 발표 */
+const KORD={"정책":0,"발표":1,"청약":2};
+function schedItems(days){
+  const t=kst(),end=new Date(Date.parse(t)+days*864e5).toISOString().slice(0,10),L=[];
+  if(PL){
+    plDeadlines(null,true).forEach(x=>{if(x.d<=end)L.push({d:x.d,k:"정책",ic:"⏳",t:x.w,id:x.id});});
+    (PL.events||[]).forEach(e=>{if(e.d>=t&&e.d<=end)L.push({d:e.d,k:e.k==="발표"?"발표":"정책",ic:e.k==="발표"?"🏦":"🏛️",t:e.t,id:e.c});});
+    (PL.recurring||[]).forEach(r=>{for(let i=0;i<=days;i++){const dt=new Date(Date.parse(t)+i*864e5),ds=dt.toISOString().slice(0,10);
+      if(r.dow!=null&&dt.getUTCDay()===r.dow)L.push({d:ds,k:"발표",ic:"📈",t:r.t,sub:r.s});
+      if(r.eom&&new Date(Date.parse(ds)+864e5).getUTCDate()===1)L.push({d:ds,k:"발표",ic:"📈",t:r.t,sub:r.s,about:1});}});
+  }
+  if(CY.data)CY.data.apt.filter(a=>a.kind==="민영"&&!a.minor&&a.rcept&&a.rcept[0]&&a.rcept[1]>=t&&a.rcept[0]<=end).forEach(a=>L.push({d:a.rcept[0]<t?t:a.rcept[0],k:"청약",ic:"🏠",apt:a}));
+  return L.sort((a,b)=>a.d.localeCompare(b.d)||KORD[a.k]-KORD[b.k]);
+}
 function calHtml(){
-  const head='<div class="sec"><div class="st"><h3>📅 다가오는 청약</h3>';
-  if(!CY.data)return head+'</div><p class="mute">'+(CY.err?"청약 데이터를 받지 못했습니다.":"불러오는 중…")+"</p></div>";
-  const t=new Date(),iso=d=>new Date(d.getTime()+9*36e5).toISOString().slice(0,10),today=iso(t),end=iso(new Date(t.getTime()+14*864e5));
-  const L=CY.data.apt.filter(a=>a.kind==="민영"&&!a.minor&&a.rcept&&a.rcept[0]&&a.rcept[1]>=today&&a.rcept[0]<=end).sort((a,b)=>a.rcept[0].localeCompare(b.rcept[0]));
-  const md=d=>+d.slice(5,7)+"."+ +d.slice(8,10);
-  return head+'<span class="chip real">청약홈 · '+CY.data.updated.slice(5,10).replace("-",".")+'</span></div><div class="cal">'+(L.length?L.slice(0,8).map(a=>{const on=a.rcept[0]<=today;
-    return '<a href="'+esc(a.url||"#")+'" target="_blank" rel="noopener noreferrer"><span class="d'+(on?" now":"")+'">'+(on?"접수 중":md(a.rcept[0])+"~"+md(a.rcept[1]))+"</span><b>"+esc(a.name)+"</b><small>"+esc(a.sido||"")+" · "+(a.units?n0(a.units)+"세대":"")+(a.top10&&a.top10.length?" · "+esc(a.top10.join(", ")):"")+(a.capped?" · 상한제":"")+"</small></a>";}).join(""):'<p class="mute">2주 안에 접수하는 민영 아파트가 없습니다.</p>')+
-    '</div><p class="note" style="margin-top:6px">민영 아파트 처음 분양만 · 2주 안 접수 '+L.length+"곳</p></div>";
+  const head='<div class="sec" data-sec="cal"><div class="st"><h3>📅 다가오는 2주</h3>';
+  if(!CY.data&&!PL)return head+'</div><p class="mute">'+(CY.err?"일정을 받지 못했습니다.":"불러오는 중…")+"</p></div>";
+  const A0=schedItems(14),K=[["all","전체"],["청약","청약 접수"],["정책","정책·기한"],["발표","지표·금리 발표"]],cur=state.calK||"all",A=A0;let L=A.filter(x=>cur==="all"||x.k===cur);
+  if(cur==="all"){const by={};L.forEach(x=>{if(x.k==="청약")(by[x.d]=by[x.d]||[]).push(x);});L=L.filter(x=>x.k!=="청약"||by[x.d].length<3||x===by[x.d][0]).map(x=>x.k==="청약"&&by[x.d].length>=3?{d:x.d,k:"청약",ic:"🏠",grp:by[x.d]}:x);}
+  const n=state.calMore?L.length:10;
+  const md=d=>+d.slice(5,7)+"."+ +d.slice(8,10),t=kst();let last="";
+  const row=x=>{
+    if(x.grp){const G=x.grp.slice().sort((a,b)=>(b.apt.top10&&b.apt.top10.length?1:0)-(a.apt.top10&&a.apt.top10.length?1:0)||(b.apt.units||0)-(a.apt.units||0));return '<button class="ev" data-calk="청약"><span class="ic">🏠</span><span><b>청약 접수 '+G.length+'곳</b><small>'+G.slice(0,4).map(y=>esc(y.apt.name)+(y.apt.top10&&y.apt.top10.length?"("+esc(y.apt.top10[0])+")":"")).join(" · ")+(G.length>4?" 외 "+(G.length-4)+"곳":"")+" · 눌러서 모두 보기</small></span></button>";}
+    if(x.k==="청약"){const a=x.apt,on=a.rcept[0]<=t;return '<a class="ev" href="'+esc(a.url||"#")+'" target="_blank" rel="noopener noreferrer"><span class="ic">'+x.ic+"</span><span><b>"+esc(a.name)+(on?' <span class="on">접수 중</span>':"")+"</b><small>"+esc(a.sido||"")+(a.units?" · "+n0(a.units)+"세대":"")+(a.top10&&a.top10.length?" · "+esc(a.top10.join(", ")):"")+(a.capped?" · 상한제":"")+" · 접수 "+md(a.rcept[0])+"~"+md(a.rcept[1])+"</small></span></a>";}
+    const body='<span class="ic">'+x.ic+"</span><span><b>"+esc(x.t)+"</b>"+(x.sub?"<small>"+esc(x.sub)+"</small>":"")+"</span>";
+    return x.id?'<button class="ev" data-pcgo="'+esc(x.id)+'">'+body+"</button>":'<div class="ev">'+body+"</div>";};
+  const body=L.slice(0,n).map(x=>{const h=x.d!==last?'<div class="sdh">'+mdw(x.d)+(x.about?" 무렵":"")+' <span class="pd'+(dday(x.d)===0?" hot":"")+'">'+ddLab(dday(x.d))+"</span></div>":"";last=x.d;return h+row(x);}).join("");
+  const cyN=A0.filter(x=>x.k==="청약").length;
+  return head+(CY.data?'<span class="chip real">청약홈 · '+CY.data.updated.slice(5,10).replace("-",".")+"</span>":"")+'</div><div class="nchips" role="group" aria-label="일정 종류">'+K.map(k=>'<button data-calk="'+k[0]+'" aria-pressed="'+(cur===k[0])+'">'+k[1]+"</button>").join("")+"</div>"+
+    '<div class="sched">'+(L.length?body:'<p class="mute">2주 안에 이 종류 일정이 없습니다.</p>')+"</div>"+
+    (L.length>10?'<button class="nmore" data-calmore>'+(state.calMore?"접기":"더 보기 ("+L.length+"건)")+"</button>":"")+
+    '<p class="note" style="margin-top:6px">청약은 민영 아파트 처음 분양만('+cyN+"곳) · 주택통계 발표일은 국토부가 정해 날짜가 바뀔 수 있습니다.</p></div>";
+}
+/* 기한 달력: 앞으로 13개월, 정책 기한(색=종류)과 기준금리 결정일 */
+function deadlineHtml(){
+  if(!PL)return "";
+  const L=plDeadlines(null,true),bok=(PL.events||[]).filter(e=>e.k==="발표"&&dday(e.d)>=0),t=kst(),y0=+t.slice(0,4),m0=+t.slice(5,7)-1;
+  const cols=[];for(let i=0;i<13;i++){const y=y0+Math.floor((m0+i)/12),m=(m0+i)%12+1,key=y+"-"+String(m).padStart(2,"0");
+    const D=L.filter(x=>x.d.slice(0,7)===key),B=bok.filter(e=>e.d.slice(0,7)===key);
+    cols.push('<div class="'+(i===0?"now":"")+'" title="'+y+"년 "+m+"월"+(D.length?" · 기한 "+D.length+"건":"")+(B.length?" · 금리 결정":"")+'"><span class="dots">'+B.map(()=>'<i class="bok"></i>').join("")+D.map(x=>'<i style="--pc:'+(PTAG[x.tag]||"var(--ink2)")+'"></i>').join("")+'</span><span class="ml">'+(m===1||i===0?"<em>’"+String(y).slice(2)+"</em>":"")+m+"월</span></div>");}
+  let last="";const n=state.dlMore?L.length:6;
+  const rows=L.slice(0,n).map(x=>{const mk=x.d.slice(0,7),h=mk!==last?'<div class="sdh">'+x.d.slice(0,4)+"년 "+ +x.d.slice(5,7)+"월</div>":"";last=mk;const dn=dday(x.d);
+    return h+'<button class="ev dl" data-pcgo="'+esc(x.id)+'" style="--pc:'+(PTAG[x.tag]||"var(--ink2)")+'"><span class="pd '+ddCls(dn)+'">'+ddLab(dn)+'</span><span><b>'+esc(x.w)+"</b><small>"+mdw(x.d)+" · "+esc(x.tag)+"</small></span></button>";}).join("");
+  return '<div class="sec" data-sec="deadline"><div class="st"><h3>⏳ 정책 기한 달력</h3><span class="note">13개월 · 누르면 정책 카드</span></div><div class="mstrip">'+cols.join("")+'</div><div class="lg"><span><i class="dt" style="background:var(--r3)"></i>규제</span><span><i class="dt" style="background:var(--s1)"></i>대출</span><span><i class="dt" style="background:var(--s3)"></i>세제</span><span><i class="dt bk"></i>기준금리 결정</span></div>'+
+    '<div class="sched">'+(rows||'<p class="mute">남은 기한이 없습니다.</p>')+"</div>"+(L.length>6?'<button class="nmore" data-dlmore>'+(state.dlMore?"접기":"더 보기 ("+L.length+"건)")+"</button>":"")+
+    (bok.length?'<p class="note" style="margin-top:8px">🏦 기준금리 결정 '+bok.slice(0,8).map(e=>mdw(e.d)).join(" · ")+"</p>":"")+"</div>";
+}
+function regionDeadlinesHtml(c){
+  const L=plDeadlines(c,false);if(!L.length)return "";
+  return '<div class="rdl"><div class="note">⏳ 이 지역에 걸린 정책 기한</div>'+L.map(x=>{const n=dday(x.d);return '<button class="rdr" data-pcgo="'+esc(x.id)+'"><span class="pd '+ddCls(n)+'">'+ddLab(n)+"</span><b>"+ymd2(x.d)+"</b><span>"+esc(x.w)+"</span></button>";}).join("")+"</div>";
+}
+function pcGo(id){
+  const k=PL&&PL.cards.find(x=>x.id===id);if(!k)return;
+  state.polOpen=id;
+  const after=()=>{
+    if(state.layer==="reg"&&k.tag!=="규제"){state.layer="sale";state.regFilter=null;render(false);}
+    if(state.layer!=="reg"){state.polTag="전체";if(PL.cards.indexOf(k)>=4)state.polMore=true;}else if(PL.cards.filter(x=>x.tag==="규제").indexOf(k)>=3)state.polMore=true;
+    renderBrief();const el=document.getElementById("pc-"+id);if(!el)return;
+    if(MOB.matches){setSnap("full",true);setTimeout(()=>{brief.scrollTop=Math.max(0,el.offsetTop-10);},60);}else el.scrollIntoView({block:"start",behavior:REDUCED?"auto":"smooth"});
+  };
+  if(state.sido){go("");setTimeout(after,180);}else after();
 }
 const PLACE_NEWS=[["정책","정책·대출 기사 제목이 여기에 나옵니다"],["세제","세제 개편 기사 제목이 여기에 나옵니다"],["분양","분양·청약 기사 제목이 여기에 나옵니다"]];
 const PLACE_CAL=[["청약","이번 주 청약 접수 단지"],["시행","정책·세제 시행일"],["발표","주요 지표 발표일"]];
@@ -1185,7 +1313,7 @@ function renderBrief(){
     '<div class="sec"><div class="st"><h3>등급이 바뀐 지역</h3><span class="note">직전 달 대비 ▲ '+up+" · ▼ "+(ch.length-up)+'</span></div><div class="rows">'+(changed.length?changed.map(r=>rowBtn(r,'<span class="val">'+G[r.pg]+' <span class="arrow">→</span> <b>'+G[r.g]+"</b></span>")).join(""):'<p class="mute">등급이 바뀐 지역이 없습니다.</p>')+"</div></div>"+
     rateHtml()+newTradesHtml()+
     '<div class="sec"><div class="st"><h3>⭐ 관심 지역</h3></div>'+(stars.length?'<div class="rows">'+stars.map(r=>rowBtn(r)).join("")+"</div>":'<p class="mute">지역을 열고 관심 등록을 누르면 여기에 모입니다.</p>')+"</div>"+
-    newsHtml()+calHtml()+foot();
+    newsHtml()+calHtml()+policyHtml()+deadlineHtml()+foot();
   drawRateChart();
 }
 /* 금리: data/rates.json (한국은행 ECOS). 대출금리는 은행 신규취급액 가중평균이라 한 달 늦게 나온다 */
@@ -1242,11 +1370,11 @@ function renderBriefReg(){
   brief.innerHTML=
     '<div class="eyebrow">규제지역 · '+REG_ASOF+' 확인 <span class="chip ok">실제 지정 현황</span></div>'+
     '<h1 class="headline">서울 전역과 경기 '+gg+'곳에 <em>규제 세 가지가 겹쳐</em> 있음</h1><p class="mute" style="margin-top:8px">지도에서 규제가 하나라도 칠해진 시군구 '+any+"곳 · 2018년 경계 기준</p>"+
-    '<div class="alert">⏳ 서울 전역과 경기 12곳의 토지거래허가구역은 12월 31일 만료. 연장 여부는 연내 결정 예정.</div>'+
+    '<div class="alert">📌 12월 17일 의결: 서울 전역·경기 12곳 토지거래허가구역을 <b>2027년 6월 30일까지</b> 6개월 연장, 투기과열지구·조정대상지역은 그대로 유지.</div>'+
     '<div class="sec"><div class="st"><h3>규제별로 보기</h3>'+(state.regFilter?'<button class="link" data-reg="">전체 겹쳐 보기</button>':'<span class="note">누르면 그 규제만 표시</span>')+'</div><div class="rows">'+REGS.map(R=>'<button class="regrow" data-reg="'+R.id+'" aria-pressed="'+(state.regFilter===R.id)+'"><i class="sw"></i><span class="nm">'+R.name+'</span><span class="ct">'+R.ct+"</span><small>"+R.what+"</small></button>").join("")+"</div></div>"+
-    '<div class="sec"><div class="st"><h3>출처</h3></div><div class="srcs">'+SOURCES.map(s=>'<a href="'+s[1]+'">'+esc(s[0])+"</a>").join("")+'</div><p class="note" style="margin-top:8px">화성시는 동탄구만, 인천 중구는 영종구만 해당합니다. 지도 경계가 2018년 기준이라 넓게 칠해집니다.</p></div>'+foot();
+    policyHtml("규제")+'<div class="sec"><div class="st"><h3>출처</h3></div><div class="srcs">'+SOURCES.map(s=>'<a href="'+s[1]+'">'+esc(s[0])+"</a>").join("")+'</div><p class="note" style="margin-top:8px">화성시는 동탄구만, 인천 중구는 영종구만 해당합니다. 지도 경계가 2018년 기준이라 넓게 칠해집니다.</p></div>'+foot();
 }
-const foot=()=>'<p class="note foot">'+(RO?"매매·전세는 한국부동산원 주간 아파트 가격지수, ":"")+(volReal()?"거래량은 국토부 실거래, ":"")+(US?"미분양은 국토부 미분양주택현황":RO||volReal()?"미분양은 불러오는 중":"지표를 불러오는 중")+(NW?", 뉴스는 구글 뉴스 검색(제목·링크만)":"")+' · 지도 경계는 통계청 2018년 기준, 제주는 위로 옮겨 그림 · <a href="https://claude.ai/artifact/FNUemxm4tqSTFvqv8qWW5V">구성안 보드 열기</a></p>';
+const foot=()=>'<p class="note foot">'+(RO?"매매·전세는 한국부동산원 주간 아파트 가격지수, ":"")+(volReal()?"거래량은 국토부 실거래, ":"")+(US?"미분양은 국토부 미분양주택현황":RO||volReal()?"미분양은 불러오는 중":"지표를 불러오는 중")+(NW?", 뉴스는 구글 뉴스 검색(제목·링크만)":"")+(PL?", 정책 카드는 발표·보도로 확인해 손으로 정리("+ymd2(PL.asof)+")":"")+' · 지도 경계는 통계청 2018년 기준, 제주는 위로 옮겨 그림 · <a href="https://claude.ai/artifact/FNUemxm4tqSTFvqv8qWW5V">구성안 보드 열기</a></p>';
 
 /* ───────── 오른쪽 지역 서랍 ───────── */
 const CH={};
@@ -1288,7 +1416,7 @@ function renderDrawer(){
     '<div class="rhead"><h1 class="rname">'+esc(BY[c].n)+'</h1><span class="rbadge '+(g==null?"":GCLS[g])+'" style="background:'+GC(g)+'">'+(g==null?(RO&&RO[m]&&RO[m][c]?"비교 값 없음":"조사 지역 아님"):GEMO[g]+" "+G[g])+'</span><button class="star" id="star" aria-pressed="'+starred+'">'+(starred?"⭐ 관심 지역":"☆ 관심 등록")+'</button></div>'+
     '<p class="mute" style="margin-top:4px">'+(v==null?(pv!=null?esc(BY[sido].n)+" 전체 "+esc(M.label)+" "+periodLabel()+" "+fmtV(pv,m,p)+" · "+naWord(c,m):"자료 없음"):esc(M.label)+" "+periodLabel()+" "+fmtV(v,m,p)+" · "+(roReal(m)?roWeek(t)+" 주":m==="unsold"&&US?MONTHS[Math.min(t,usLast())]+" · "+usLine(c,p,t):MONTHS[t])+" · "+(pg===g?"직전 달과 같은 등급":"직전 달 "+G[pg]+" → "+G[g]))+(roReal(m)&&RO.src[c]?" · 부동산원: "+esc(RO.src[c]):"")+"</p></div>"+
     '<div class="dbody">'+whyHtml(c)+
-    '<section class="sec"><div class="st"><h3>🚧 걸려 있는 규제</h3><span class="chip ok">실제 지정 현황 · '+REG_ASOF+"</span></div>"+regHtml+"</section>"+cxHtml+(leaf?packHtml(c):"")+
+    '<section class="sec"><div class="st"><h3>🚧 걸려 있는 규제</h3><span class="chip ok">실제 지정 현황 · '+REG_ASOF+"</span></div>"+regHtml+regionDeadlinesHtml(c)+"</section>"+cxHtml+(leaf?packHtml(c):"")+
     '<section class="sec"><div class="st"><h3>한눈에 보는 지표</h3><span class="chip'+(RO||volReal()?" real":"")+'">'+(RO&&volReal()&&US?"모두 실제 데이터":RO&&volReal()?"매매·전세·거래량 실제 · 미분양 예시":RO?"매매·전세 실제 · 나머지 예시":volReal()?"거래량만 실제 · 나머지 예시":"예시 숫자")+'</span></div><div class="kpis">'+kpis+'</div><p class="note" style="margin-top:8px">누르면 지도가 그 지표로 바뀝니다 · 점은 '+MONTHS[t]+"</p></section>"+
     '<section class="sec"><div class="st"><h3>달라진 숫자</h3><span class="note">자동 요약</span></div><ul class="sum">'+(diff==null?"":"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국"+(natReal?"":" 평균")+"보다 "+Math.abs(diff).toFixed(dd)+"%p "+(diff>=0?"높음":"낮음")+"<small>전국"+(natReal?"":" 평균")+" "+fmtV(nat,m,p)+(m==="unsold"&&US&&usCnt("00",t)!=null?" · "+usCnt("00",t).toLocaleString("ko-KR")+"호":"")+"</small></li>")+second+"</ul></section>"+
     chartSec("c1",(m==="rent"?"전세":"매매")+"가격지수 추이",C1.sub,'<span><i class="ln" style="background:var(--s1)"></i>'+esc(C1.name)+'</span><span><i class="ln" style="background:var(--sctx)"></i>전국</span>')+
@@ -1662,6 +1790,13 @@ document.addEventListener("click",e=>{
   const cq=T.closest("[data-cyp]");if(cq){CY.period=cq.dataset.cyp;renderCy();return;}
   const nc=T.closest("[data-ncat]");if(nc){state.newsCat=nc.dataset.ncat;state.newsMore=false;renderBrief();return;}
   if(T.closest("[data-nmore]")){state.newsMore=!state.newsMore;renderBrief();return;}
+  const pt=T.closest("[data-ptag]");if(pt){state.polTag=pt.dataset.ptag;state.polMore=false;renderBrief();return;}
+  if(T.closest("[data-pmore]")){state.polMore=!state.polMore;renderBrief();return;}
+  const pcb=T.closest("[data-pc]");if(pcb){state.polOpen=state.polOpen===pcb.dataset.pc?null:pcb.dataset.pc;renderBrief();return;}
+  const pg=T.closest("[data-pcgo]");if(pg){pcGo(pg.dataset.pcgo);return;}
+  const ck=T.closest("[data-calk]");if(ck){state.calK=ck.dataset.calk;state.calMore=false;renderBrief();return;}
+  if(T.closest("[data-calmore]")){state.calMore=!state.calMore;renderBrief();return;}
+  if(T.closest("[data-dlmore]")){state.dlMore=!state.dlMore;renderBrief();return;}
   const ct=T.closest("[data-cyt]");if(ct){CY.tab=ct.dataset.cyt;CY.pick=CY.tab==="r"?"수도권":ME;renderCy();return;}
   const cm=T.closest("[data-cym]");if(cm){CY.metric=cm.dataset.cym;renderCy();return;}
   const cc=T.closest("[data-cycopy]");if(cc){const done=ok=>{cc.textContent=ok?"✅ 복사됨":"복사 실패";setTimeout(()=>{cc.textContent="📋 표 복사";},1400);};try{navigator.clipboard.writeText(cyTsv(CY.sel)).then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
@@ -1730,7 +1865,7 @@ function start(saved){
   if(/Mac|iPhone|iPad/.test(navigator.platform||""))$("#kbd").textContent="⌘K";
   fetch("geo.json").then(r=>{if(!r.ok)throw 0;return r.json();}).then(recs=>{
     recs.forEach(r=>{BY[r.c]=r;(r.t==="sido"?SIDO:SGG).push(r);});
-    buildRegs();layout();base=fit(NATION);vb=base.slice();applyVB();route();cyLoad();trLoad();roLoad();usLoad();rtLoad();nwLoad();
+    buildRegs();layout();base=fit(NATION);vb=base.slice();applyVB();route();cyLoad();trLoad();roLoad();usLoad();rtLoad();nwLoad();plLoad();
   }).catch(()=>{wrap.insertAdjacentHTML("beforeend",'<div class="err">지도 데이터를 불러오지 못했습니다. 새로고침해 주세요.</div>');});
 }
 loadLocal();
