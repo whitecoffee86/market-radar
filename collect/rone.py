@@ -136,7 +136,7 @@ def main():
     else:
         start = SINCE
     log("받기 시작 주", start, "(처음부터)" if not old else "")
-    src, skipped, calls = {}, set(), 0
+    src, skipped = dict(old.get("src", {})) if old else {}, set()
     for m, table in TABLES.items():
         names = {x["ITM_ID"]: x["ITM_FULLNM"] for x in fetch(table, kind="Itm") if x.get("ITM_TAG") == "분류"}   # 지역 번호 → 이름
         rows = fetch(table, start)
@@ -156,7 +156,7 @@ def main():
             wk[w] = r["WRTTIME_DESC"][:10]
             for c in cs:
                 val[m].setdefault(c, {})[w] = round(float(r["DTA_VAL"]) * 1000)
-                if c in OLD:
+                if c in OLD and c not in src:
                     src[c] = " ".join(full.split(">"))
     # 인천: 새 구 값이 시작되기 전 주는 옛 구 값에 비율을 맞춰 이어 붙인다(한 번 붙이면 파일에 남는다)
     for c, (oid, oname) in OLD.items():

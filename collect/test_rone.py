@@ -138,6 +138,7 @@ r = run(12)
 assert r.returncode == 0, r.stdout + r.stderr
 assert not [c for c in calls if c.get("CLS_ID") == "50125"], calls
 assert series(load()["sale"]["23010"]) == s, "옛 중구 값이 바뀌면 안 됨"
+assert load()["src"]["23010"] == "인천 영종구 · 25.03 전은 옛 중구", load()["src"]
 # 4) 다시 처음부터
 r = run(RONE_FULL="1")
 assert r.returncode == 0 and load()["wids"][0] == "202501"
