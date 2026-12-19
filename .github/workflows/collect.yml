@@ -69,6 +69,7 @@ jobs:
           python collect/test_rates.py
           python collect/test_news.py
           python collect/test_policy.py
+          python collect/test_buyers.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -97,6 +98,14 @@ jobs:
         env:
           RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
         run: python collect/unsold.py
+      - name: 부동산원 매입자 연령대·거주지 (아파트 매매, 월별)
+        # 처음 한 번은 36개월을 받느라 10분 안팎, 그 뒤로는 최근 3달만 다시 받는다. 부동산원이 자주 끊겨 실패해도 다음 단계로 간다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/buyers.py
       - name: 한국은행 금리
         if: ${{ !inputs.probe }}
         env:
