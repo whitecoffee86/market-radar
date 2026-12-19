@@ -48,6 +48,18 @@ GQUERIES = ["site:korea.kr (부동산 OR 주택 OR 아파트 OR 분양 OR 청약
             "site:korea.kr (취득세 OR 양도소득세 OR 종합부동산세 OR 재산세 OR 공시가격)",
             "site:korea.kr (미분양 OR 전세 OR 전월세 OR 정비사업 OR 주택공급 OR 공공주택)"]
 GNEWS_DEPT = "정책브리핑"           # 구글 뉴스 쪽은 부처 이름을 알 수 없다
+MEDIA = re.compile(r"\|\s*멀티미디어|카드/한컷|\s-\s(영상|사진|웹툰|카드뉴스)\b")
+
+
+def bigrams(t):
+    t = re.sub(r"\W", "", t)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def similar(a, b):
+    """제목 글자 두 개씩 묶은 겹침이 짧은 쪽의 60% 이상이면 같은 발표로 본다"""
+    A, B = bigrams(a), bigrams(b)
+    return bool(A and B) and len(A & B) / min(len(A), len(B)) >= 0.6
 
 DEPTS = {"국토교통부", "금융위원회", "재정경제부", "기획재정부", "행정안전부", "국세청", "국무조정실", "국가데이터처", "금융감독원"}
 # 제목에 이 낱말이 있어야 남긴다(국토교통부는 아래 MOLIT 낱말도 인정)
@@ -163,6 +175,8 @@ def gnews(q):
         if "정책브리핑" not in src and not t.endswith("정책브리핑"):
             continue
         t = re.sub(r"\s+-\s+(대한민국\s*)?정책브리핑\s*$", "", t).strip()
+        if MEDIA.search(t):                                   # 영상·사진·카드뉴스는 같은 발표의 다른 모양이라 뺀다
+            continue
         try:
             d = email.utils.parsedate_to_datetime(it.findtext("pubDate")).astimezone(KST).date().isoformat()
         except Exception:
@@ -210,6 +224,8 @@ def main():
             continue
         for r in rows:
             k = re.sub(r"\W", "", r["t"])
+            if any(similar(r["t"], x["t"]) for x in seen.values() if x["o"] != GNEWS_DEPT and abs((datetime.fromisoformat(x["d"]) - datetime.fromisoformat(r["d"])).days) <= 2):
+                continue                                             # 정책브리핑 목록에 같은 발표가 있으면 그쪽(부처 이름 있음)만
             if r["d"] >= start.isoformat() and k not in titles:   # 정책브리핑에서 이미 받은 제목은 건너뜀
                 titles.add(k)
                 seen[r["id"]] = r

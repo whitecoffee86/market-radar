@@ -78,6 +78,10 @@ try:
 <pubDate>Fri, 18 Dec 2026 06:00:00 GMT</pubDate><source url="https://www.korea.kr">대한민국 정책브리핑</source></item>
 <item><title>2027년 주택 공급계획 발표 - 대한민국 정책브리핑</title><link>https://news.google.com/rss/articles/BBB</link>
 <pubDate>Thu, 17 Dec 2026 01:00:00 GMT</pubDate><source url="https://www.korea.kr">대한민국 정책브리핑</source></item>
+<item><title>수도권 규제지역 유지·토지거래허가구역 6개월 연장 - 대한민국 정책브리핑</title><link>https://news.google.com/rss/articles/DDD</link>
+<pubDate>Fri, 18 Dec 2026 07:00:00 GMT</pubDate><source url="https://www.korea.kr">대한민국 정책브리핑</source></item>
+<item><title>집값만 준비하면 끝? 첫 내 집 마련 전 챙겨야 할 취득세 - 영상 | 멀티미디어 - 대한민국 정책브리핑</title><link>https://news.google.com/rss/articles/EEE</link>
+<pubDate>Fri, 18 Dec 2026 07:00:00 GMT</pubDate><source url="https://www.korea.kr">대한민국 정책브리핑</source></item>
 <item><title>다른 언론 기사 - 한국경제</title><link>https://news.google.com/rss/articles/CCC</link>
 <pubDate>Thu, 17 Dec 2026 01:00:00 GMT</pubDate><source url="https://www.hankyung.com">한국경제</source></item>
 </channel></rss>""")
