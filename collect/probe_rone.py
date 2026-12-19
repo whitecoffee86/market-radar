@@ -1,5 +1,5 @@
-"""부동산원 R-ONE: 주택 공급(인허가·착공·준공·분양·입주) 통계표 찾기 — 공급 파이프라인 확인용."""
-import json, os, re, time, urllib.parse, urllib.request
+"""확인용: 공급 파이프라인 — 부동산원 인허가·착공·준공·신규분양 표 모양, 청약홈 과거 공고 수, 주민등록 인구 API."""
+import json, os, time, urllib.parse, urllib.request
 from collections import Counter
 KEY = os.environ.get("RONE_API_KEY", "").strip()
 BASE = "https://www.reb.or.kr/r-one/openapi/"
@@ -18,38 +18,43 @@ def rows(d):
         if isinstance(v, list) and len(v) > 1 and isinstance(v[1], dict) and "row" in v[1]:
             return v[1]["row"], v[0].get("head", [{}])[0].get("list_total_count")
     return [], 0
-tabs, p = [], 1
-while p < 20:
-    r, n = rows(get("SttsApiTbl.do", pIndex=p, pSize=1000))
-    tabs += r
-    if len(r) < 1000: break
-    p += 1
-print("통계표", len(tabs), "열", list(tabs[0].keys()) if tabs else [])
-RX = re.compile(r"인허가|착공|준공|입주|분양|사용검사|건설실적|공급|물량")
-hit = [t for t in tabs if RX.search(t.get("STATBL_NM", ""))]
-print("찾은 표", len(hit))
-for t in hit:
-    print(" ", t.get("STATBL_ID"), "|", t.get("STATBL_NM"), "|", t.get("DTACYCLE_INFO") or t.get("DTACYCLE_CD"), "|", t.get("DATA_START_YY"), t.get("DATA_END_YY"), "|", (t.get("TOP_LVL_NM") or ""), (t.get("STATBL_CMMT") or "")[:60])
-def look(t):
-    sid = t["STATBL_ID"]
+T = {"인허가": "T235263129553687", "착공": "T233033129823134", "준공": "T237273130004614", "분양": "T244633134461863"}
+for nm, sid in T.items():
     it, n = rows(get("SttsApiTblItm.do", STATBL_ID=sid, pSize=1000))
     cls = [x for x in it if x.get("ITM_TAG") != "항목"]
-    itm = [x for x in it if x.get("ITM_TAG") == "항목"]
-    depth = Counter((x.get("ITM_FULLNM") or "").count(">") for x in cls)
-    print("\n==", sid, t.get("STATBL_NM"), "| 분류", len(cls), "깊이", dict(depth), "| 항목", [(x["ITM_ID"], x["ITM_NM"], x.get("UI_NM")) for x in itm][:12])
-    print("   분류 예", [x.get("ITM_FULLNM") for x in cls][:14])
-    deep = [x.get("ITM_FULLNM") for x in cls if "수원" in (x.get("ITM_FULLNM") or "") or "강남" in (x.get("ITM_FULLNM") or "")]
-    print("   시군구 예", deep[:8])
-    for cyc in ("MM", "QY", "HY", "YY"):
-        d, n = rows(get("SttsApiTblData.do", STATBL_ID=sid, DTACYCLE_CD=cyc, START_WRTTIME="2024" if cyc == "YY" else "202401", pSize=1000))
-        if d:
-            tp = sorted(Counter(x["WRTTIME_IDTFR_ID"] for x in d))
-            print("   자료", cyc, "총", n, "시점", tp[:3], "…", tp[-3:])
-            for x in [x for x in d if (x.get("CLS_FULLNM") or "") in ("전국", "전국>계", "전국>총계", "서울", "서울>계", "경기>수원시", "경기>수원시>영통구")][:8]:
-                print("     ", {k: x.get(k) for k in ("WRTTIME_IDTFR_ID", "CLS_FULLNM", "GRP_FULLNM", "ITM_NM", "DTA_VAL", "UI_NM")})
-            break
-for t in hit[:24]:
+    pick = [x for x in cls if (x.get("ITM_FULLNM") or "").count(">") <= 1 and any(k in (x.get("ITM_FULLNM") or "") for k in ("총계", "아파트", "합계(가구", ">계"))] or cls[:20]
+    print("\n==", nm, sid, "분류", len(cls), "| 고른 분류", len(pick))
+    print("  ", [(x["ITM_ID"], x["ITM_FULLNM"]) for x in pick][:60])
+    if nm == "인허가":
+        print("   인허가 서울 전체", [x["ITM_FULLNM"] for x in cls if (x.get("ITM_FULLNM") or "").startswith("서울")][:40])
+    c0 = pick[0]
+    t0 = time.time()
+    d, n = rows(get("SttsApiTblData.do", STATBL_ID=sid, DTACYCLE_CD="MM", CLS_ID=c0["ITM_ID"], START_WRTTIME="201501", pSize=1000))
+    tp = sorted(Counter(x["WRTTIME_IDTFR_ID"] for x in d))
+    print("   CLS_ID 거르기", c0["ITM_FULLNM"], "행", n, len(d), "다른 분류 섞임", len({x["CLS_ID"] for x in d}), "시점", tp[:2], "…", tp[-3:], round(time.time() - t0, 1), "초")
+    print("   예", [(x["WRTTIME_IDTFR_ID"], x["ITM_NM"], x["DTA_VAL"]) for x in d if x["WRTTIME_IDTFR_ID"][:4] in ("2025", "2026")][:16])
+# 청약홈 과거 공고 수
+DK = (os.environ.get("DATA_GO_KR_KEY") or "").strip()
+if "%" in DK: DK = urllib.parse.unquote(DK)
+def cy(cond):
+    q = {"page": 1, "perPage": 2, "returnType": "JSON", "serviceKey": DK, **cond}
     try:
-        look(t)
-    except Exception as e:  # noqa: BLE001
-        print("오류", t.get("STATBL_ID"), type(e).__name__)
+        b = json.loads(urllib.request.urlopen("https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail?" + urllib.parse.urlencode(q), timeout=40).read())
+        return b.get("matchCount"), [(x.get("RCRIT_PBLANC_DE"), x.get("MVN_PREARNGE_YM"), x.get("TOT_SUPLY_HSHLDCO")) for x in b.get("data") or []]
+    except Exception as e:
+        return type(e).__name__, []
+print("\n== 청약홈 연도별 공고 수")
+for y in range(2017, 2025):
+    print("  ", y, cy({"cond[RCRIT_PBLANC_DE::GTE]": f"{y}-01-01", "cond[RCRIT_PBLANC_DE::LT]": f"{y+1}-01-01"}))
+# 주민등록 인구(행정안전부) — 활용신청 여부 확인
+print("\n== 주민등록 인구 API")
+for lv, cd in ((1, "1000000000"), (2, "1100000000"), (2, "4100000000")):
+    q = {"serviceKey": DK, "stdgCd": cd, "srchFrYm": "202610", "srchToYm": "202610", "lv": lv, "regSeCd": 1, "type": "JSON", "numOfRows": 100, "pageNo": 1}
+    try:
+        r = urllib.request.urlopen("https://apis.data.go.kr/1741000/stdgPpltnHhStus/selectStdgPpltnHhStus?" + urllib.parse.urlencode(q), timeout=30)
+        s = r.read().decode("utf-8", "replace")
+        print("  lv", lv, cd, r.status, s[:600])
+    except urllib.error.HTTPError as e:
+        print("  lv", lv, cd, "HTTP", e.code, e.read()[:300])
+    except Exception as e:
+        print("  lv", lv, cd, type(e).__name__)
