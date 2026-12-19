@@ -1220,7 +1220,7 @@ function buyCalc(c){
   const win=(S,off)=>buySum(S,L-off-w+1,L-off);
   const a=win(A,0),a0=win(A,12),r=win(R,0),r0=win(R,12),pa=win(buySer("age",par),0),pr=win(buySer("res",par),0);
   const tot=x=>x?x.reduce((s,v)=>s+v,0):0;
-  return {L,w,par,a,a0,r,r0,pa,pr,ta:tot(a),ta0:tot(a0),tr:tot(r),tr0:tot(r0),tpa:tot(pa),tpr:tot(pr),A,R};
+  return {L,w,i0:Math.max(0,L-w+1),par,a,a0,r,r0,pa,pr,ta:tot(a),ta0:tot(a0),tr:tot(r),tr0:tot(r0),tpa:tot(pa),tpr:tot(pr),A,R};
 }
 function buyTrend(K){                                            // 3달씩 묶은 24달 흐름: 30대 이하 비중, 외지인 비중
   const L=K.L,xs=[],y1=[],y2=[];
@@ -1241,7 +1241,7 @@ function buyHtml(c){
   if(BUY===null){buyLoad();return head+'</div><p class="mute">불러오는 중…</p></section>';}
   if(!BUY)return "";
   const K=buyCalc(c);if(!K||!K.ta)return head+'</div><p class="mute">이 지역은 부동산원 매입자 통계가 없습니다.</p></section>';
-  const pn=K.par==="00"?"전국":BY[K.par].n,mL=BUY.months[K.L],per=K.w===3?"최근 3달":"최근 12달",rng=(i=>"’"+BUY.months[i].slice(2,4)+"."+BUY.months[i].slice(5))(K.L-K.w+1)+"~’"+mL.slice(2,4)+"."+mL.slice(5);
+  const pn=K.par==="00"?"전국":BY[K.par].n,mL=BUY.months[K.L],per=K.L-K.i0+1<K.w?"최근 "+(K.L-K.i0+1)+"달":"최근 "+K.w+"달",rng=(i=>"’"+BUY.months[i].slice(2,4)+"."+BUY.months[i].slice(5))(K.i0)+"~’"+mL.slice(2,4)+"."+mL.slice(5);
   const young=pct(K.a[0]+K.a[1],K.ta),young0=K.ta0?pct(K.a0[0]+K.a0[1],K.ta0):null,out=K.tr?pct(K.r[2]+K.r[3],K.tr):null,out0=K.tr0?pct(K.r0[2]+K.r0[3],K.tr0):null,seoul=K.tr&&!c.startsWith("11")?pct(K.r[2],K.tr):null;
   const bar=(v,t,cols,labs)=>'<div class="sbar" role="img" aria-label="'+labs.map((l,i)=>l+" "+f1(pct(v[i],t))).join(", ")+'">'+v.map((x,i)=>{const p=pct(x,t);return p>0?'<i style="width:'+p+"%;background:"+cols[i]+'" title="'+labs[i]+" "+f1(p)+'"></i>':"";}).join("")+"</div>";
   const rows=(v,t,v0,t0,pv,pt,labs,cols,skip)=>labs.map((l,i)=>{if(skip&&skip(i))return "";const p=pct(v[i],t),p0=v0&&t0?pct(v0[i],t0):null,pp=pv&&pt?pct(pv[i],pt):null,d=p0==null?null:p-p0;
@@ -1252,6 +1252,7 @@ function buyHtml(c){
     '<div class="nchips" role="group" aria-label="기간"><button data-buyw="3" aria-pressed="'+(K.w===3)+'">최근 3달</button><button data-buyw="12" aria-pressed="'+(K.w===12)+'">최근 12달</button><button class="copy" data-buycopy="'+c+'" style="margin-left:auto">📋 표 복사</button></div>'+
     '<p class="bhead">'+rng+" 아파트 매수 "+n0(K.ta)+"건 중 <b>30대 이하 "+f1(young)+"</b>"+(young0==null?"":' <span class="rt '+(Math.abs(young-young0)<1?"":young>young0?"up":"dn")+'">1년 전보다 '+dp(young-young0)+"</span>")+
       (out==null?"":", <b>외지인 "+f1(out)+"</b>"+(out0==null?"":' <span class="rt '+(Math.abs(out-out0)<1?"":out>out0?"up":"dn")+'">'+dp(out-out0)+"</span>"))+(seoul==null?"":" · 그중 서울 사람 "+f1(seoul))+"</p>"+
+    (K.ta0?"":'<p class="note">1년 전 비교는 과거 달을 받는 중이라 아직 비어 있습니다(’'+BUY.months[0].slice(2,4)+"."+BUY.months[0].slice(5)+"부터 받음).</p>")+
     (few?'<p class="note">거래가 적어('+n0(K.ta)+"건) 비율이 크게 흔들릴 수 있습니다. 12달로 보면 더 안정적입니다.</p>":"")+
     "<h4>🎂 연령대</h4>"+bar(K.a,K.ta,BAGE.map((_,i)=>bAgeCol(i)),BAGE)+'<table class="tr bt">'+th+"<tbody>"+rows(K.a,K.ta,K.a0,K.ta0,K.pa,K.tpa,BAGE,BAGE.map((_,i)=>bAgeCol(i)))+"</tbody></table>"+
     (K.tr?"<h4>🏠 어디 사는 사람이 사나</h4>"+bar(K.r,K.tr,BRESC,rl)+'<table class="tr bt">'+th+"<tbody>"+rows(K.r,K.tr,K.r0,K.tr0,K.pr,K.tpr,rl,BRESC,i=>i===2&&c.startsWith("11"))+"</tbody></table>":"")+
