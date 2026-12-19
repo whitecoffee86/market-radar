@@ -70,6 +70,7 @@ jobs:
           python collect/test_news.py
           python collect/test_policy.py
           python collect/test_buyers.py
+          python collect/test_supply.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -117,7 +118,7 @@ jobs:
         continue-on-error: true
         run: python collect/news.py
       - name: 정부 부동산 정책 발표 (정책브리핑 보도자료)
-        # 하루 세 번(05:17·11:17·17:17) 모두 돈다. 실패해도 지난 파일을 그대로 두고 다음 단계로 간다.
+        # 하루 세 번(02:17·11:17·17:17) 모두 돈다. 실패해도 지난 파일을 그대로 두고 다음 단계로 간다.
         if: ${{ !inputs.probe }}
         continue-on-error: true
         timeout-minutes: 6
@@ -136,6 +137,15 @@ jobs:
         env:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
         run: python collect/cy_geo.py
+      - name: 공급 파이프라인 (청약홈 입주예정·부동산원 인허가~준공·주민등록 인구)
+        # 입주 예정은 매번, 부동산원은 7일·청약홈 과거 공고와 인구는 30일에 한 번 새로 받는다. 실패해도 지난 파일을 둔다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/supply.py
       - name: 바뀐 데이터 저장
         id: save
         if: ${{ !inputs.probe }}
