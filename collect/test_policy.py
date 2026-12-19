@@ -95,6 +95,11 @@ try:
     check(len(gt) == 1 and gt[0]["t"] == "2027년 주택 공급계획 발표" and gt[0]["d"] == "2026-12-17" and gt[0]["u"].endswith("BBB"),
           "구글 뉴스: 같은 제목은 건너뛰고, 다른 언론은 빼고, 꼬리 떼기 %r" % gt)
     check("1" in oid and "2" not in oid, "지난 파일과 합치기(45일 넘은 것 뺌): %r" % oid)
+    # 두 번째 실행: 정책브리핑이 막혀 구글 뉴스만 받아도, 지난 파일의 부처 항목과 같은 발표는 다시 늘지 않아야 함
+    os.remove(os.path.join(hd, "주택_1.html"))
+    p = subprocess.run([sys.executable, os.path.join(HERE, "policy_feed.py")], env=env, capture_output=True, text=True)
+    out2 = json.load(open(os.path.join(dd, "policy_feed.json"), encoding="utf-8"))
+    check(sorted(r["id"] for r in out2["items"]) == sorted(oid), "구글 뉴스만 받은 날에도 중복이 늘지 않아야 함: %r" % [r["t"][:20] for r in out2["items"]])
 finally:
     shutil.rmtree(tmp)
 

@@ -257,6 +257,10 @@ def main():
     by = {r["id"]: r for r in old if r.get("d", "") >= cut}
     for r in kept:
         by[r["id"]] = r
+    # 부처 이름이 있는 정책브리핑 목록 항목과 같은 발표인 구글 뉴스 항목은 지난 파일 것까지 모두 뺀다
+    ko = [r for r in by.values() if r.get("o") != GNEWS_DEPT]
+    near = lambda a, b: abs((datetime.fromisoformat(a) - datetime.fromisoformat(b)).days) <= 2
+    by = {k: r for k, r in by.items() if r.get("o") != GNEWS_DEPT or not any(near(r["d"], x["d"]) and similar(r["t"], x["t"]) for x in ko)}
     items = sorted(by.values(), key=lambda r: (r["d"], r["id"]), reverse=True)
     os.makedirs(DATA, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
