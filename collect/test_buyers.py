@@ -10,6 +10,7 @@ AGE = ["합계", "20대이하", "30대", "40대", "50대", "60대", "70대이상
 RES = ["합계", "관할시군구내", "관할시도내", "관할시도외_서울", "관할시도외_기타"]
 MONTHS = ["2026%02d" % m for m in range(1, 11)]
 UPTO = [8]
+NOW = ["2026-09-05T09:00:00+09:00"]
 calls = []
 
 
@@ -31,7 +32,7 @@ class H(BaseHTTPRequestHandler):
             assert q.get("ITM_ID") == "100001" and q.get("DTACYCLE_CD") == "MM"
             rows = []
             for m in MONTHS[:UPTO[0]]:
-                if m < q["START_WRTTIME"]:
+                if m < q["START_WRTTIME"] or m > q.get("END_WRTTIME", "999999"):
                     continue
                 for gi, g in enumerate(GROUPS):
                     if "(구)" in g and m >= "202607" and g != "전남광주>(구)광주" and "(구)전남" not in g:
@@ -64,7 +65,7 @@ def check(ok, msg):
 
 def run(**env):
     e = dict(os.environ, RONE_API_KEY="k", RONE_API_URL="http://127.0.0.1:%d/SttsApiTblData.do" % srv.server_port, RONE_DATA_DIR=tmp,
-             GEO_JSON=os.path.join(ROOT, "geo.json"), BUY_SINCE="202601", **env)
+             GEO_JSON=os.path.join(ROOT, "geo.json"), BUY_SINCE="202601", BUY_NOW=NOW[0], **env)
     p = subprocess.run([sys.executable, os.path.join(HERE, "buyers.py")], env=e, capture_output=True, text=True)
     check(p.returncode == 0, "buyers.py 실행: " + p.stdout[-500:] + p.stderr[-500:])
     return json.load(open(os.path.join(tmp, "buyers.json"), encoding="utf-8")), p.stdout
@@ -94,12 +95,17 @@ check(at(d, "age", "23010", "2026-06")[0] == 101 + 6 and at(d, "age", "23010", "
 check(at(d, "age", "23080", "2026-07")[0] == (131 + 7) + (141 + 7), "인천 서구 = 서해구+검단구: %r" % at(d, "age", "23080", "2026-07"))
 check(at(d, "age", "39", "2026-06")[0] == 151 + 6 and at(d, "age", "39", "2026-08")[0] == 161 + 8, "제주 (구)→새: %r" % [at(d, "age", "39", "2026-06"), at(d, "age", "39", "2026-08")])
 check("없는도>없는구" in out, "맞출 곳 없는 지역은 이름을 알림")
-# 이어 받기: 10월까지 열리면 최근 3달(6월~)부터만 받고 앞 달은 그대로
+# 이어 받기: 11월 초(10월까지 열림)면 받은 적 없는 9·10월과 최근 3달(8~10월)만 받고 앞 달은 그대로
 UPTO[0] = 10
+NOW[0] = "2026-11-05T09:00:00+09:00"
 calls.clear()
 d2, _ = run()
 starts = {c["START_WRTTIME"] for c in calls if "START_WRTTIME" in c}
-check(starts == {"202606"}, "이어 받기는 마지막 3달부터: %r" % starts)
+check(starts == {"202608", "202609", "202610"}, "이어 받기는 최근 3달과 안 받은 달만: %r" % sorted(starts))
+check(d2.get("complete") is True, "다 받았으면 complete")
+# 시간 예산: 0초면 한 달도 못 받고 지난 파일 그대로 저장
+d3, o3 = run(BUY_BUDGET="0")
+check(d3["months"] == d2["months"] and d3.get("complete") is False and "다음 실행" in o3, "시간이 다 되면 받은 데까지만: %r" % o3[-200:])
 check(d2["months"][-1] == "2026-10" and at(d2, "age", "11230", "2026-01") == [32, 33, 34, 35, 36, 37, 38], "앞 달 유지·새 달 추가")
 srv.shutdown()
 if fails:

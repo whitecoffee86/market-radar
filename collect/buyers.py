@@ -4,7 +4,9 @@
   RONE_API_KEY   R-ONE Open API 인증키 (필수, rone.py 와 같은 키)
   BUY_SINCE      처음 받을 달(YYYYMM, 기본: 지금부터 36개월 전)
   BUY_FULL       1 이면 처음부터 다시 받는다
-  RONE_API_URL, RONE_DATA_DIR, GEO_JSON  시험용
+  BUY_BUDGET     이번 실행에서 쓸 시간(초, 기본 420). 부동산원이 느려 달마다 받고, 시간이 다 되면 받은 데까지 저장하고
+                 나머지는 다음 실행이 잇는다(최신 달부터 거꾸로).
+  RONE_API_URL, RONE_DATA_DIR, GEO_JSON, BUY_NOW  시험용
 
 통계표
   A_2024_00610  (월) 매입자연령대별 아파트매매거래현황 — 20대이하·30대·40대·50대·60대·70대이상·기타(법인 등)
@@ -21,6 +23,7 @@ data/buyers.json
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +32,7 @@ import rone  # noqa: E402  (fetch, SIDO, MANUAL 을 같이 쓴다)
 DATA = os.environ.get("RONE_DATA_DIR", "data")
 GEO = os.environ.get("GEO_JSON", "geo.json")
 FULL = os.environ.get("BUY_FULL", "") == "1"
+BUDGET = float(os.environ.get("BUY_BUDGET", "") or 420)
 KST = timezone(timedelta(hours=9))
 TABLES = {"age": ("A_2024_00610", ["20대이하", "30대", "40대", "50대", "60대", "70대이상", "기타"]),
           "res": ("A_2024_00609", ["관할시군구내", "관할시도내", "관할시도외_서울", "관할시도외_기타"])}
@@ -83,8 +87,9 @@ def unpack(f):
 def main():
     if not rone.KEY:
         sys.exit("::error::RONE_API_KEY 가 없습니다. GitHub Secrets 에 등록해 주세요.")
+    t0 = time.time()
     code_of = build_map()
-    now = datetime.now(KST)
+    now = datetime.fromisoformat(os.environ["BUY_NOW"]) if os.environ.get("BUY_NOW") else datetime.now(KST)
     path = os.path.join(DATA, "buyers.json")
     old = None
     if not FULL and os.path.exists(path):
@@ -93,45 +98,61 @@ def main():
         except Exception:
             old = None
     since = os.environ.get("BUY_SINCE", "").strip() or month_add(now.strftime("%Y%m"), -36)
-    if old and old.get("months"):
-        months_old = [m.replace("-", "") for m in old["months"]]
-        start = months_old[max(0, len(months_old) - 3)]      # 최근 3달은 늦게 신고된 거래로 바뀌므로 다시 받는다
-    else:
-        months_old, start = [], since
-    log("받기 시작 달", start, "(처음부터)" if not old else "")
     val = {"age": {}, "res": {}}
-    if old:
+    have = {"age": set(), "res": set()}                    # 이미 받은 달(빈 달 포함)
+    if old and old.get("months"):
+        mo = [m.replace("-", "") for m in old["months"]]
         for m in val:
             for c, f in old.get(m, {}).items():
                 for i, v in unpack(f).items():
-                    val[m].setdefault(c, {})[months_old[i]] = v
-    skipped = set()
+                    val[m].setdefault(c, {})[mo[i]] = v
+            have[m] = set(old.get("done", {}).get(m, []))
+    last = month_add(now.strftime("%Y%m"), -1)            # 지난달까지(이번 달은 아직 없다)
+    want, ym = [], last
+    while ym >= since:
+        want.append(ym)
+        ym = month_add(ym, -1)
+    recent = set(want[:3])                                 # 최근 3달은 늦게 신고된 거래로 바뀌므로 다시 받는다
+    skipped, got, stop = set(), {"age": 0, "res": 0}, False
+    names = {}
     for m, (table, cls) in TABLES.items():
-        names = {x["ITM_ID"]: x["ITM_FULLNM"] for x in rone.fetch(table, kind="Itm") if x.get("ITM_TAG") == "그룹"}
-        rows = rone.fetch(table, start, cycle="MM", ITM_ID=100001)
-        log(m, "지역", len(names), "행", len(rows))
-        acc = {}                                             # (코드, 달) → {옛/새: [건수…]}
-        for r in rows:
-            v = r.get("DTA_VAL")
-            if v is None or r.get("CLS_NM") not in cls:
+        names[m] = {x["ITM_ID"]: x["ITM_FULLNM"] for x in rone.fetch(table, kind="Itm") if x.get("ITM_TAG") == "그룹"}
+    for ym in want:                                         # 최신 달부터
+        for m, (table, cls) in TABLES.items():
+            if ym in have[m] and ym not in recent:
                 continue
-            full = names.get(r.get("GRP_ID")) or r.get("GRP_FULLNM") or ""
-            cs = code_of(full)
-            if not cs:
-                skipped.add(full)
-                continue
-            ym = r["WRTTIME_IDTFR_ID"]
-            k = "old" if "(구)" in full else "new"
-            for c in cs:
-                slot = acc.setdefault((c, ym), {}).setdefault(k, [0] * len(cls))
-                slot[cls.index(r["CLS_NM"])] += int(round(float(v)))
-        for (c, ym), d in acc.items():
-            val[m].setdefault(c, {})[ym] = d.get("new") or d.get("old")
+            if time.time() - t0 > BUDGET:
+                stop = True
+                break
+            rows = rone.fetch(table, ym, ym, cycle="MM", ITM_ID=100001)
+            acc = {}                                         # 코드 → {옛/새: [건수…]}
+            for r in rows:
+                v = r.get("DTA_VAL")
+                if v is None or r.get("CLS_NM") not in cls:
+                    continue
+                full = names[m].get(r.get("GRP_ID")) or r.get("GRP_FULLNM") or ""
+                cs = code_of(full)
+                if not cs:
+                    skipped.add(full)
+                    continue
+                k = "old" if "(구)" in full else "new"
+                for c in cs:
+                    slot = acc.setdefault(c, {}).setdefault(k, [0] * len(cls))
+                    slot[cls.index(r["CLS_NM"])] += int(round(float(v)))
+            for c, d in acc.items():
+                val[m].setdefault(c, {})[ym] = d.get("new") or d.get("old")
+            if rows or ym not in recent:                     # 최근 달이 비어 있으면(아직 발표 전) 다음에 다시 본다
+                have[m].add(ym)
+            got[m] += 1
+        if stop:
+            break
+    log("이번에 받은 달: 연령 %d · 거주지 %d%s" % (got["age"], got["res"], " (시간이 다 돼 나머지는 다음 실행에)" if stop else ""))
     months = sorted({ym for m in val for c in val[m] for ym in val[m][c] if ym >= since})
     if not months:
         sys.exit("::error::매입자 통계를 하나도 받지 못했습니다")
     out = {"asof": now.isoformat(timespec="seconds"), "months": [ym[:4] + "-" + ym[4:] for ym in months],
-           "age_cls": TABLES["age"][1], "res_cls": TABLES["res"][1]}
+           "age_cls": TABLES["age"][1], "res_cls": TABLES["res"][1],
+           "done": {m: sorted(x for x in have[m] if x >= since) for m in have}, "complete": not stop and all(set(want) <= have[m] | recent for m in have)}
     for m in val:
         enc = {}
         for c, d in sorted(val[m].items()):
@@ -144,11 +165,11 @@ def main():
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     leaf = [c for c in out["age"] if len(c) == 5]
-    log("저장: 달 %d (%s~%s) · 연령 지역 %d(시군구 %d) · 거주지 지역 %d" % (len(months), out["months"][0], out["months"][-1], len(out["age"]), len(leaf), len(out["res"])))
+    log("저장: 달 %d (%s~%s) · 연령 지역 %d(시군구 %d) · 거주지 지역 %d · %.0f초" % (len(months), out["months"][0], out["months"][-1], len(out["age"]), len(leaf), len(out["res"]), time.time() - t0))
     for c in ("00", "11230", "22060", "31014"):
         a = out["age"].get(c)
         if a:
-            log("  ", c, out["months"][-1], "연령", unpack(a).get(len(months) - 1), "거주지", unpack(out["res"].get(c, [0])).get(len(months) - 1))
+            log("  ", c, out["months"][-1], "연령", unpack(a).get(len(months) - 1 - a[0] + a[0]), "거주지", unpack(out["res"].get(c, [0])).get(len(months) - 1))
     if skipped:
         log("맞출 지도 코드가 없는 지역 %d곳: %s" % (len(skipped), ", ".join(sorted(skipped)[:30])))
 
