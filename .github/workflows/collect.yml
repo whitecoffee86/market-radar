@@ -68,6 +68,7 @@ jobs:
           python collect/test_unsold.py
           python collect/test_rates.py
           python collect/test_news.py
+          python collect/test_policy.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -105,6 +106,11 @@ jobs:
         if: ${{ !inputs.probe }}
         continue-on-error: true
         run: python collect/news.py
+      - name: 정부 부동산 정책 발표 (정책브리핑 보도자료)
+        # 하루 세 번(05:17·11:17·17:17) 모두 돈다. 실패해도 지난 파일을 그대로 두고 다음 단계로 간다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        run: python collect/policy_feed.py
       - name: 단지 좌표 (카카오 주소 검색)
         if: ${{ !inputs.probe }}
         env:
