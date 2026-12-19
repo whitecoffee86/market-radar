@@ -252,6 +252,8 @@ def main():
         except Exception:
             old = []
     cut = (end - timedelta(days=KEEP_DAYS)).isoformat()
+    ko = [r for r in kept if r["o"] != GNEWS_DEPT]
+    old = [r for r in old if not (r.get("o") == GNEWS_DEPT and (MEDIA.search(r.get("t", "")) or any(similar(r.get("t", ""), x["t"]) for x in ko)))]
     by = {r["id"]: r for r in old if r.get("d", "") >= cut}
     for r in kept:
         by[r["id"]] = r
