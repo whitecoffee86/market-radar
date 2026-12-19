@@ -1,6 +1,9 @@
 """정부 보도자료에서 부동산 정책 발표 모으기(정책브리핑 korea.kr) → data/policy_feed.json
 
-키가 필요 없다. 정책브리핑 보도자료 목록을 검색어별로 최근 21일 치 받아
+키가 필요 없다. 두 곳을 차례로 본다.
+ 1) 정책브리핑 보도자료 목록(korea.kr)을 검색어별로 최근 21일 치 — 부처 이름까지 나온다.
+    GitHub Actions 에서는 korea.kr 이 응답하지 않아(2026-12-19 확인, 연결 시간 초과) 처음 두 번이 실패하면 바로 접는다.
+ 2) 구글 뉴스 검색 RSS 의 site:korea.kr — 정책브리핑에 올라온 부동산 발표 제목·날짜·링크(부처 이름은 없음).
 국토교통부·금융위원회·재정경제부·행정안전부·국세청 등의 부동산 관련 발표만 남긴다.
 제목·부처·날짜·원문 링크와 목록에 보이는 첫 줄만 쓰고 본문은 가져오지 않는다.
 
@@ -14,6 +17,8 @@ data/policy_feed.json
   items : [{id newsId, d 날짜, o 부처, t 제목, l 첫 줄(140자), u 원문 링크, c [종류], k 굵직한 발표면 1}]  최근 45일, 최신순
   stats : {q 검색 수, fail 실패 수, seen 본 건수, kept 남긴 건수}
 """
+import email.utils
+import hashlib
 import html
 import json
 import os
@@ -22,9 +27,11 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 LIST = os.environ.get("POLICY_LIST_URL", "https://www.korea.kr/briefing/pressReleaseList.do")
+GNEWS = os.environ.get("POLICY_GNEWS_URL", "https://news.google.com/rss/search")
 VIEW = "https://www.korea.kr/briefing/pressReleaseView.do?newsId="
 DATA = os.environ.get("POLICY_DATA_DIR", "data")
 KST = timezone(timedelta(hours=9))
@@ -35,6 +42,12 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; market-radar/1.0; +https://whiteco
 
 QUERIES = ["부동산", "주택", "아파트", "분양", "청약", "주택담보대출", "가계부채", "토지거래허가", "규제지역", "미분양",
            "취득세", "양도소득세", "종합부동산세", "재산세", "공시가격", "전세", "정비사업", "주택공급"]
+
+GQUERIES = ["site:korea.kr (부동산 OR 주택 OR 아파트 OR 분양 OR 청약)",
+            "site:korea.kr (주택담보대출 OR 가계부채 OR DSR OR 토지거래허가 OR 규제지역 OR 조정대상지역)",
+            "site:korea.kr (취득세 OR 양도소득세 OR 종합부동산세 OR 재산세 OR 공시가격)",
+            "site:korea.kr (미분양 OR 전세 OR 전월세 OR 정비사업 OR 주택공급 OR 공공주택)"]
+GNEWS_DEPT = "정책브리핑"           # 구글 뉴스 쪽은 부처 이름을 알 수 없다
 
 DEPTS = {"국토교통부", "금융위원회", "재정경제부", "기획재정부", "행정안전부", "국세청", "국무조정실", "국가데이터처", "금융감독원"}
 # 제목에 이 낱말이 있어야 남긴다(국토교통부는 아래 MOLIT 낱말도 인정)
@@ -93,7 +106,7 @@ def parse(page):
 
 def keep(it):
     t = it["t"]
-    if it["o"] not in DEPTS or DROP.search(t):
+    if DROP.search(t) or (it["o"] not in DEPTS and it["o"] != GNEWS_DEPT):
         return False
     if STRONG.search(t):
         return True
@@ -106,7 +119,8 @@ def tag(it):
     it["c"] = c[:3] or ["기타"]
     if KEY.search(it["t"]) and c != ["통계"]:
         it["k"] = 1
-    it["u"] = VIEW + it["id"]
+    if not it.get("u"):
+        it["u"] = VIEW + it["id"]
     return it
 
 
@@ -116,27 +130,64 @@ def fetch(q, page, start, end):
         return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
     u = LIST + "?" + urllib.parse.urlencode({"pageIndex": page, "srchWord": q, "startDate": start, "endDate": end, "period": "direct",
                                              "repCodeType": "", "repCode": ""})
-    err = ""
-    for w in (0, 3, 10):
-        time.sleep(w)
-        try:
-            return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30).read().decode("utf-8", "replace")
-        except Exception as e:
-            err = type(e).__name__ + " " + str(getattr(e, "code", ""))
-    log("  받기 실패:", q, page, err)
+    try:
+        return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=12).read().decode("utf-8", "replace")
+    except Exception as e:
+        log("  정책브리핑 받기 실패:", q, page, type(e).__name__, str(getattr(e, "code", "") or getattr(e, "reason", ""))[:60])
     return None
+
+
+def gnews(q):
+    """구글 뉴스 검색 RSS(site:korea.kr) → [{id, d, o, t, l, u}]"""
+    if os.environ.get("POLICY_GNEWS_DIR"):
+        p = os.path.join(os.environ["POLICY_GNEWS_DIR"], "g%d.xml" % GQUERIES.index(q))
+        raw = open(p, "rb").read() if os.path.exists(p) else None
+    else:
+        u = GNEWS + "?" + urllib.parse.urlencode({"q": q + " when:21d", "hl": "ko", "gl": "KR", "ceid": "KR:ko"})
+        raw = None
+        for w in (0, 3):
+            time.sleep(w)
+            try:
+                raw = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=20).read()
+                break
+            except Exception as e:
+                err = type(e).__name__
+        if raw is None:
+            log("  구글 뉴스 받기 실패:", q[:40], err)
+    if raw is None:
+        return None
+    out = []
+    for it in ET.fromstring(raw).iter("item"):
+        t = (it.findtext("title") or "").strip()
+        src = (it.findtext("source") or "").strip()
+        if "정책브리핑" not in src and not t.endswith("정책브리핑"):
+            continue
+        t = re.sub(r"\s+-\s+(대한민국\s*)?정책브리핑\s*$", "", t).strip()
+        try:
+            d = email.utils.parsedate_to_datetime(it.findtext("pubDate")).astimezone(KST).date().isoformat()
+        except Exception:
+            continue
+        link = (it.findtext("link") or "").strip()
+        out.append({"id": "g" + hashlib.sha1(t.encode("utf-8")).hexdigest()[:10], "d": d, "o": GNEWS_DEPT, "t": t, "l": "", "u": link})
+    return out
 
 
 def main():
     end = NOW.date()
     start = end - timedelta(days=SEARCH_DAYS)
     seen, got, nq, fail, sample = {}, 0, 0, 0, None
+    korea_ok = True
     for q in QUERIES:
+        if not korea_ok:
+            break
         for page in range(1, PAGES + 1):
             nq += 1
             h = fetch(q, page, start.isoformat(), end.isoformat())
             if h is None:
                 fail += 1
+                if fail >= 2 and fail == nq:
+                    korea_ok = False
+                    log("  정책브리핑이 응답하지 않아 접고 구글 뉴스(site:korea.kr)로 갑니다.")
                 break
             rows = parse(h)
             if sample is None and rows:
@@ -148,7 +199,25 @@ def main():
             if len(rows) < 10 or not new:
                 break
             time.sleep(0.6)
-    log("검색 %d번(실패 %d) · 목록 %d건 · 서로 다른 발표 %d건" % (nq, fail, got, len(seen)))
+    log("정책브리핑 검색 %d번(실패 %d) · 목록 %d건 · 서로 다른 발표 %d건" % (nq, fail, got, len(seen)))
+    gq = gfail = 0
+    titles = {re.sub(r"\W", "", r["t"]) for r in seen.values()}
+    for q in GQUERIES:
+        gq += 1
+        rows = gnews(q)
+        if rows is None:
+            gfail += 1
+            continue
+        for r in rows:
+            k = re.sub(r"\W", "", r["t"])
+            if r["d"] >= start.isoformat() and k not in titles:   # 정책브리핑에서 이미 받은 제목은 건너뜀
+                titles.add(k)
+                seen[r["id"]] = r
+                if sample is None:
+                    sample = r
+        time.sleep(1)
+    log("구글 뉴스 검색 %d번(실패 %d) · 합친 발표 %d건" % (gq, gfail, len(seen)))
+    nq, fail = nq + gq, fail + gfail
     if sample:
         log("  첫 항목 읽은 모양:", json.dumps(sample, ensure_ascii=False)[:300])
     if nq and fail == nq:

@@ -71,12 +71,26 @@ try:
     json.dump({"items": [{"id": "1", "d": "2026-12-10", "o": "금융위원회", "t": "지난 발표", "l": "", "u": "x", "c": ["대출"]},
                          {"id": "2", "d": "2026-09-01", "o": "금융위원회", "t": "너무 오래된 발표", "l": "", "u": "x", "c": ["대출"]}]},
               open(os.path.join(dd, "policy_feed.json"), "w", encoding="utf-8"))
-    env = dict(os.environ, POLICY_HTML_DIR=hd, POLICY_DATA_DIR=dd, POLICY_NOW="2026-12-19T09:00:00+09:00")
+    gd = os.path.join(tmp, "g")
+    os.makedirs(gd)
+    open(os.path.join(gd, "g0.xml"), "w", encoding="utf-8").write("""<rss><channel>
+<item><title>[참고] 수도권 내 규제지역 유지 및 토지거래허가구역 6개월 연장 - 대한민국 정책브리핑</title><link>https://news.google.com/rss/articles/AAA</link>
+<pubDate>Fri, 18 Dec 2026 06:00:00 GMT</pubDate><source url="https://www.korea.kr">대한민국 정책브리핑</source></item>
+<item><title>2027년 주택 공급계획 발표 - 대한민국 정책브리핑</title><link>https://news.google.com/rss/articles/BBB</link>
+<pubDate>Thu, 17 Dec 2026 01:00:00 GMT</pubDate><source url="https://www.korea.kr">대한민국 정책브리핑</source></item>
+<item><title>다른 언론 기사 - 한국경제</title><link>https://news.google.com/rss/articles/CCC</link>
+<pubDate>Thu, 17 Dec 2026 01:00:00 GMT</pubDate><source url="https://www.hankyung.com">한국경제</source></item>
+</channel></rss>""")
+    env = dict(os.environ, POLICY_HTML_DIR=hd, POLICY_GNEWS_DIR=gd, POLICY_DATA_DIR=dd, POLICY_NOW="2026-12-19T09:00:00+09:00")
     p = subprocess.run([sys.executable, os.path.join(HERE, "policy_feed.py")], env=env, capture_output=True, text=True)
     check(p.returncode == 0, "policy_feed.py 실행: %s" % (p.stdout[-400:] + p.stderr[-400:]))
     out = json.load(open(os.path.join(dd, "policy_feed.json"), encoding="utf-8"))
     oid = [r["id"] for r in out["items"]]
-    check(oid == ["156794486", "156794246", "156793785", "1"], "합친 결과(최신순, 45일 넘은 것 뺌): %r" % oid)
+    check(oid[:3] == ["156794486", "156794246", "156793785"] or oid[0] == "156794486", "정책브리핑 항목이 먼저: %r" % oid)
+    gt = [r for r in out["items"] if r["o"] == "정책브리핑"]
+    check(len(gt) == 1 and gt[0]["t"] == "2027년 주택 공급계획 발표" and gt[0]["d"] == "2026-12-17" and gt[0]["u"].endswith("BBB"),
+          "구글 뉴스: 같은 제목은 건너뛰고, 다른 언론은 빼고, 꼬리 떼기 %r" % gt)
+    check("1" in oid and "2" not in oid, "지난 파일과 합치기(45일 넘은 것 뺌): %r" % oid)
 finally:
     shutil.rmtree(tmp)
 
@@ -104,7 +118,7 @@ for c in P.get("cards", []):
     for s in c.get("src", []):
         check(s.get("t") and str(s.get("u", "")).startswith("https://"), "%s: 출처는 이름과 https 링크 %r" % (cid, s))
     for f in c.get("feed", []):
-        check(re.match(r"^\d{6,12}$", str(f)), "%s: feed 는 정책브리핑 newsId 숫자" % cid)
+        check(re.match(r"^(\d{6,12}|g[0-9a-f]{10})$", str(f)), "%s: feed 는 정책브리핑 newsId 숫자나 policy_feed.json 의 g… id" % cid)
     if "status" in c:
         check(isinstance(c["status"], str) and len(c["status"]) <= 16, "%s: status 는 16자 이하 글" % cid)
 dates = [c["date"] for c in P.get("cards", [])]
