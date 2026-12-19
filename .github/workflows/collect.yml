@@ -2,7 +2,7 @@ name: 매일 수집
 
 on:
   schedule:
-    - cron: "17 20 * * *"        # 매일 05:17 (한국 시간): 청약홈 + 실거래 최근 3개월 + 과거 달 채우기
+    - cron: "17 17 * * *"        # 매일 02:17 (한국 시간 — GitHub 예약이 몇 시간씩 늦어 출근 전에 끝나도록 당김): 청약홈 + 실거래 최근 3개월 + 과거 달 채우기
     - cron: "17 2,8 * * *"       # 11:17, 17:17: 실거래의 아직 안 받은 과거 달만 채운다(다 채우면 바로 끝남)
   workflow_dispatch:
     inputs:
@@ -127,6 +127,14 @@ jobs:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           GEO_CALLS: ${{ inputs.geo_calls }}
         run: python collect/geocode.py
+      - name: 분양 단지 좌표 (카카오 주소·키워드 검색)
+        # 지도 '청약' 층의 단지 표시용. 새 단지만 찾는다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+        run: python collect/cy_geo.py
       - name: 바뀐 데이터 저장
         id: save
         if: ${{ !inputs.probe }}
