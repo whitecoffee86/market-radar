@@ -90,7 +90,20 @@ def bb(b):
 
 
 # ── 노선 이름 ───────────────────────────────────────────────────────────────
-SKIP_TRAIN = re.compile(r"무궁화|새마을|누리로|ITX-마음|관광|화물|O-train|V-train|S-train|해랑")
+SKIP_TRAIN = re.compile(r"무궁화|새마을|누리로|ITX[- ]?마음|관광|화물|O-train|V-train|S-train|해랑")
+
+
+def tidy_line(lab):
+    """같은 노선의 갈래(급행·계통·지선·방향·셔틀·직통/일반)를 하나로 묶는다."""
+    if not lab:
+        return lab
+    lab = re.sub(r"\s*\([^)]*방향\)", "", lab)
+    lab = re.sub(r"\s+(급행|셔틀|.+계통|.+지선)$", "", lab)
+    if "공항철도" in lab and "자기부상" not in lab:
+        return "공항철도"
+    if re.search(r"ITX[- ]?마음", lab):
+        return None
+    return lab.strip()
 PREFIX = [("수도권 전철 ", ""), ("서울 지하철 ", ""), ("서울 도시철도 ", ""), ("부산 도시철도 ", "부산 "), ("부산 지하철 ", "부산 "),
           ("대구 도시철도 ", "대구 "), ("광주 도시철도 ", "광주 "), ("대전 도시철도 ", "대전 "), ("인천 도시철도 ", "인천 "),
           ("인천 지하철 ", "인천 ")]
@@ -122,7 +135,7 @@ def line_label(t):
     head = head.replace("·", "")
     if head == "AREX":
         head = "공항철도"
-    return head
+    return tidy_line(head)
 
 
 def norm(nm):
@@ -219,7 +232,17 @@ def fetch_stations():
     return build_stations(els)
 
 
-MART = re.compile(r"이마트|홈플러스|롯데마트|코스트코|트레이더스|하나로마트|메가마트|탑마트|홈플러스익스프레스")
+MART = re.compile(r"이마트|홈플러스|롯데마트|코스트코|트레이더스|하나로마트|하나로클럽|메가마트")
+NOT_BIG = re.compile(r"이마트\s*24|에브리데이|익스프레스|노브랜드|슈퍼|편의점")
+
+
+def big_mart(nm):
+    """대형마트만 (하나로마트는 '클럽'만, 이마트24·익스프레스·에브리데이 같은 작은 가게는 뺀다)"""
+    if NOT_BIG.search(nm) or not MART.search(nm):
+        return False
+    if "하나로" in nm and "클럽" not in nm:
+        return False
+    return True
 DEPT = re.compile(r"백화점|아울렛|현대|롯데|신세계|갤러리아|AK|NC|더현대|스타필드")
 
 
@@ -234,7 +257,7 @@ def mart_rows(elements):
         shop = t.get("shop", "")
         if shop == "department_store" or (shop == "mall" and DEPT.search(nm)):
             k = "D"
-        elif shop in ("supermarket", "wholesale", "mall", "hypermarket") and MART.search(nm) and "익스프레스" not in nm and "에브리데이" not in nm:
+        elif shop in ("supermarket", "wholesale", "mall", "hypermarket") and big_mart(nm):
             k = "M"
         else:
             continue
@@ -311,7 +334,7 @@ def http_get(url, timeout=60):
 
 def school_rows_api(key):
     """전국초중등학교위치표준데이터 → [[e/m/h, 이름, 경도, 위도, '']]"""
-    base = "http://api.data.go.kr/openapi/tn_pubr_public_elesch_mskul_lc_api"
+    base = "https://api.data.go.kr/openapi/tn_pubr_public_elesch_mskul_lc_api"
     rows, page = [], 1
     while page < 60:
         q = {"serviceKey": key, "pageNo": page, "numOfRows": 1000, "type": "json"}
@@ -348,7 +371,7 @@ def hospital_rows_api(key):
         page = 1
         while page < 10:
             q = {"serviceKey": key, "pageNo": page, "numOfRows": 500, "clCd": cl}
-            txt = http_get(base + "?" + urllib.parse.urlencode(q))
+            txt = http_get(base + "?" + urllib.parse.urlencode(q), timeout=120)
             if "NOT_REGISTERED" in txt or "SERVICE_ACCESS_DENIED" in txt:
                 raise NotRegistered()
             root = ET.fromstring(txt)
@@ -369,6 +392,23 @@ def hospital_rows_api(key):
     return rows
 
 
+def tidy_rows(rows):
+    out = []
+    for r in rows:
+        r = list(r)
+        if r[0] in "sr":
+            ln = []
+            for l in r[4].split("|"):
+                l = tidy_line(l)
+                if l and l not in ln:
+                    ln.append(l)
+            r[4] = "|".join(sorted(ln, key=lambda v: (LINE_ORDER.index(v) if v in LINE_ORDER else 9, len(v) > 4, v)))
+        if r[0] == "M" and not big_mart(r[1]):
+            continue
+        out.append(r)
+    return out
+
+
 # ── 모으기 ────────────────────────────────────────────────────────────────────
 def main():
     old = {}
@@ -380,7 +420,7 @@ def main():
     old_rows = old.get("rows") or []
     keep = lambda ks: [r for r in old_rows if r[0] in ks]
     src = dict(old.get("srcs") or {})
-    rows, lines = [], dict(old.get("lines") or {})
+    rows, lines = [], {tidy_line(k): v for k, v in (old.get("lines") or {}).items() if tidy_line(k)}
 
     log("역(오픈스트리트맵)")
     try:
@@ -389,7 +429,7 @@ def main():
         if len(r) < 300:
             raise RuntimeError(f"역이 {len(r)}곳뿐 — 받다 만 것으로 보고 지난 파일을 둔다")
         rows += r
-        lines.update(colours)
+        lines.update({tidy_line(k): v for k, v in colours.items() if tidy_line(k)})
         src["역"] = "오픈스트리트맵"
         log(f"  역 {len(r)}곳 · 환승 {sum(1 for x in r if '|' in x[4])}곳 · 노선 {len(colours)}개")
     except Exception as e:
@@ -451,6 +491,7 @@ def main():
         log(f"::warning::병원을 받지 못해 지난 것을 둡니다: {type(e).__name__}: {e}")
         rows += keep("H")
 
+    rows = tidy_rows(rows)
     rows.sort(key=lambda r: ("srHDMemh".index(r[0]) if r[0] in "srHDMemh" else 9, r[1]))
     used = {l for r in rows if r[0] in "sr" for l in r[4].split("|") if l}
     doc = {"v": 1, "src": "© OpenStreetMap 기여자 · 공공데이터포털", "srcs": src,
