@@ -424,6 +424,16 @@ a.ev,button.ev{cursor:pointer}a.ev:hover b,button.ev:hover b{text-decoration:und
 .dong text{font-family:var(--fb);text-anchor:middle;font-variant-numeric:tabular-nums}
 .dong .dn{font-size:12.5px;font-weight:700;fill:var(--ink)}
 .dong .dv{font-size:11px;font-weight:600;fill:var(--ink2)}
+.dng{stroke:#fff;stroke-width:1.1;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:visiblePainted}
+.dng.on{fill-opacity:.92}.dng.na{fill-opacity:.85}
+path.dng[fill="none"]{pointer-events:all;fill:transparent}
+.dng:hover{stroke:var(--ink);stroke-width:2}
+:root[data-theme="dark"] .dng{stroke:rgba(255,255,255,.55)}
+.legend .ldong{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--ink2)}
+.dtb{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.dtb th{font-size:10.5px;font-weight:600;color:var(--ink3);text-align:right;padding:4px 4px;border-bottom:1px solid var(--line)}.dtb th:first-child{text-align:left}.dtb th small{display:block;font-weight:400}
+.dtb td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}.dtb td:first-child{text-align:left;font-weight:700}.dtb td small{display:block;font-size:10.5px;font-weight:400;color:var(--ink3)}
+.dtb tr{cursor:pointer}.dtb tbody tr:hover td{background:var(--soft)}.dtb .up{color:var(--g4);font-weight:700}.dtb .dn{color:var(--g0);font-weight:700}
 @media (max-width:760px){.dong .dn{font-size:11px}.dong .dv{font-size:9.5px}.dong rect{stroke-width:1.3}}
 .cypin{cursor:pointer}.cypin:focus-visible{outline:none}
 .cypin rect{fill:var(--card);stroke-width:2.6;filter:drop-shadow(0 2px 5px rgba(0,0,0,.18))}.cypin.wait rect{stroke-dasharray:5 3;stroke-width:1.6}
@@ -611,7 +621,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   <div class="stage">
     <div class="mapwrap" id="mapwrap">
       <svg id="map" role="group" aria-label="지역별 지도">
-        <g id="gCtx"></g><g id="gArea"></g><g id="gOut"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPin"></g>
+        <g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPin"></g>
       </svg>
       <div class="legend glass" id="legend"></div>
       <div class="zoom glass">
@@ -655,7 +665,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
 "use strict";
 const $=s=>document.querySelector(s), NS="http://www.w3.org/2000/svg";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const app=$("#app"),svg=$("#map"),wrap=$("#mapwrap"),gCtx=$("#gCtx"),gArea=$("#gArea"),gOut=$("#gOut"),gInset=$("#gInset"),gLbl=$("#gLbl"),gPin=$("#gPin"),tip=$("#tip"),dock=$("#dock"),drawer=$("#drawer"),brief=$("#brief");
+const app=$("#app"),svg=$("#map"),wrap=$("#mapwrap"),gCtx=$("#gCtx"),gArea=$("#gArea"),gOut=$("#gOut"),gInset=$("#gInset"),gLbl=$("#gLbl"),gPin=$("#gPin"),gDong=$("#gDong"),tip=$("#tip"),dock=$("#dock"),drawer=$("#drawer"),brief=$("#brief");
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches, NARROW=matchMedia("(max-width:1099px)"), MOB=matchMedia("(max-width:760px)");
 let snap="peek",curTab="map",mapHash="";                         // 휴대폰 아래 시트: peek(살짝) · half(반) · full(전체)
 
@@ -1102,9 +1112,9 @@ function drawMap(){
   });
   if(fine())SIDO.forEach(r=>el("path",{d:r.d,class:"out"},gOut));
   if(state.sgg){const s=gArea.querySelector(".sel");s&&gArea.appendChild(s);}
-  drawLabels();
+  drawDong();drawLabels();
 }
-function recolor(){gArea.querySelectorAll(".area").forEach(n=>n.setAttribute("fill",fillOf(n.dataset.c)));drawLabels();}
+function recolor(){gArea.querySelectorAll(".area").forEach(n=>n.setAttribute("fill",fillOf(n.dataset.c)));drawDong();drawLabels();}
 const keyGo=c=>e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go(c);}};
 function drawLabels(){
   gLbl.textContent="";
@@ -1164,6 +1174,26 @@ function drawPins(){
     if(p[0]<b[0]-pad||p[0]>b[2]+pad||p[1]<b[1]-pad||p[1]>b[3]+pad)return;      // 구역에서 크게 벗어난 좌표는 잘못 찾은 것으로 보고 뺀다
     pts.push({a:a,p:p});});
   const hover=(g,html)=>{g.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML=html;placeTip(e);});g.addEventListener("pointerleave",()=>{tip.hidden=true;});};
+  const DG=dongGeo(geo);
+  if(base[2]/vb[2]<1.7&&!state.cx&&DG&&DST&&DST.g&&DST.g[geo]){             // 멀리서: 행정동마다 이름·평당가·변화
+    const m=metric(),p=state.period,sm=MOB.matches,PW=sm?80:124,PH=sm?34:42,RW=PW+4,RH=PH+4;
+    const N=Object.keys(DG.n).map(k=>({k,r:DST.g[geo][k],dx:DG.l[k][0]/u,dy:DG.l[k][1]/u})).filter(x=>x.r&&x.r[4]>0);
+    for(let it=0;it<60;it++){let mv=0;
+      for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],q=N[j],ox=RW-Math.abs(a.dx-q.dx),oy=RH-Math.abs(a.dy-q.dy);
+        if(ox>0&&oy>0){mv=1;if(ox/RW<oy/RH){const s2=(a.dx<=q.dx?-1:1)*ox/2;a.dx+=s2;q.dx-=s2;}else{const s2=(a.dy<=q.dy?-1:1)*oy/2;a.dy+=s2;q.dy-=s2;}}}
+      if(!mv)break;}
+    N.forEach(nd=>{const k=nd.k,r=nd.r,x=(m==="sale"||m==="vol")?dongVal(geo,k,m,p):null,gr=dongGrade(x);
+      const g=el("g",{class:"dong",style:"transform:translate("+(nd.dx*u).toFixed(2)+"px,"+(nd.dy*u).toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":DG.n[k]+(r[3]?" 3.3㎡당 "+r[3]+"만원":"")+". 누르면 확대"},gPin);
+      el("rect",{x:-PW/2,y:-PH/2,width:PW,height:PH,rx:sm?10:12},g);
+      const t1=el("text",{x:0,y:sm?-3:-4,class:"dn"},g);t1.textContent=DG.n[k];
+      const t2=el("text",{x:0,y:sm?10:12,class:"dv"},g);
+      if(x){el("tspan",{style:"fill:"+GC(gr)},t2).textContent="● ";el("tspan",{},t2).textContent=(x.v>0?"+":"")+x.v.toFixed(1)+"%"+(r[3]&&!sm?" · "+r[3].toLocaleString("ko-KR")+"만":"");}
+      else t2.textContent=r[3]?r[3].toLocaleString("ko-KR")+"만"+(sm?"·":" · ")+r[4]+"곳":"단지 "+r[4]+"곳";
+      const zoom=()=>{if(dragged)return;const bb=DG.b[k],w=bb[2]-bb[0],h=bb[3]-bb[1];tip.hidden=true;flyTo(fit([bb[0]-w*.15,bb[1]-h*.15,w*1.3,h*1.3]),450);};
+      g.addEventListener("click",zoom);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();zoom();}});
+      hover(g,dongTip(geo,k));});
+    return;
+  }
   if(base[2]/vb[2]<1.7&&!state.cx&&pts.length>10){                       // 멀리서: 동별로 묶어 보여 준다
     const D={};pts.forEach(x=>{const k=(x.a.u||"").split(" ")[0]||"기타";(D[k]=D[k]||[]).push(x);});
     const all={};A.apts.forEach(a=>{const k=(a.u||"").split(" ")[0]||"기타";all[k]=(all[k]||0)+1;});
@@ -1481,6 +1511,46 @@ function repTSV(c){const {R,C1}=repRows(c),nm=c==="00"?"전국":BY[c].n;
   return [["지역","구분","항목","기준","지금",C1+" 대비","전년 대비","비고","출처"].join("\t")].concat(R.map(r=>[nm,r.g.replace(/^\S+\s/,""),r.k,r.base,r.now,r.c1,r.c2,r.note,r.src].join("\t"))).join("\n");}
 function repSay(c){const {R,C1}=repRows(c),nm=c==="00"?"전국":BY[c].n;
   return "["+nm+" 시장 주요 지표 · "+kst().replace(/-/g,".")+" 기준]\n"+R.map(r=>"• "+r.k+"("+r.base+"): "+r.now+[r.c1!=="–"?(/^[+−]/.test(r.c1)?C1+" 대비 ":"")+r.c1:"",r.c2!=="–"?(/^[+−]/.test(r.c2)?"전년 대비 ":"")+r.c2:"",r.note].filter(Boolean).map((x,i)=>(i?", ":", ")+x).join("")).join("\n")+"\n(출처: 부동산원·국토부·청약홈·한국은행)";}
+/* 🏘️ 동 단위: 시군구를 열면 그 구의 행정동 경계(geo/dong/<구>.json)를 그리고, 매매·거래량 층에서는 실거래로 동을 칠한다(data/dong_stats.json) */
+const DGEO={};let DST=null,DSTING=false;
+function dongGeo(g){if(DGEO[g]!==undefined)return DGEO[g]||null;DGEO[g]=null;getJ("geo/dong/"+g+".json").then(d=>{const P=topoD(d),bb={};
+    for(const c in d.g){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;(P[c].match(/-?[\d.]+,-?[\d.]+/g)||[]).forEach(t=>{const [x,y]=t.split(",").map(Number);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;});bb[c]=[x0,y0,x1,y1];}
+    DGEO[g]={d:P,n:d.n,l:d.l,b:bb};},()=>{DGEO[g]=false;}).then(()=>{if(state.sgg===g){drawDong();drawPins();}});return null;}
+function dstLoad(){if(DST!==null||DSTING)return;DSTING=true;getJ("data/dong_stats.json").then(d=>{DST=d;},()=>{DST=false;}).then(()=>{DSTING=false;if(state.sgg){drawDong();drawPins();if(!state.cx)renderDrawer();}});}
+const DTH={s3:[-4,-1.5,1.5,4],s12:[-8,-3,3,8],v:[-30,-10,10,30]},DMIN=5;
+function dongRow(g,c){return DST&&DST.g&&DST.g[g]?DST.g[g][c]||null:null;}
+function dongVal(g,c,m,p){const r=dongRow(g,c);if(!r)return null;
+  if(m==="sale"){const y=p==="y1",v=y?r[2]:r[1],w=y?r[6]:r[5];return v==null||w<DMIN?null:{v,key:y?"s12":"s3",lab:y?"1년 전 같은 3개월 대비":"직전 3개월 대비",w};}
+  if(m==="vol"){const n=r[0],L=n.length,s=(a,b)=>n.slice(a,b).reduce((x,y)=>x+y,0),y=p==="y1",a=y?s(L-12,L):s(L-3,L),b=y?s(L-24,L-12):s(L-15,L-12);
+    return b<DMIN?null:{v:(a/b-1)*100,key:"v",lab:y?"최근 1년 ↔ 그 전 1년":"최근 3개월 ↔ 1년 전 같은 3개월",w:b,a,b};}
+  return null;}
+const dongGrade=x=>x==null?null:DTH[x.key].reduce((g,t)=>g+(x.v>=t?1:0),0);
+function drawDong(){
+  gDong.textContent="";const g=state.sgg;if(!g||state.view==="cy")return;const D=dongGeo(g);dstLoad();if(!D)return;
+  const m=metric(),p=state.period,colored=m==="sale"||m==="vol";
+  for(const c in D.d){const x=colored?dongVal(g,c,m,p):null,gr=dongGrade(x);
+    const n=el("path",{d:D.d[c],class:"dng"+(colored?(x?" on":" na"):""),fill:x?GC(gr):colored?"var(--na)":"none","data-dc":c},gDong);
+    n.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML=dongTip(g,c);placeTip(e);});
+    n.addEventListener("pointerleave",()=>{tip.hidden=true;});
+    n.addEventListener("click",()=>{if(dragged)return;const b=D.b[c],w=b[2]-b[0],h=b[3]-b[1];tip.hidden=true;flyTo(fit([b[0]-w*.15,b[1]-h*.15,w*1.3,h*1.3]),450);});}
+}
+function dongTip(g,c){const D=DGEO[g],r=dongRow(g,c),m=metric(),p=state.period;let h="<b>"+esc(D.n[c])+'</b> <span>행정동</span>';
+  if(!r)return h+"<br><span>"+(DST===null?"실거래 불러오는 중":"이 동에 묶인 아파트 실거래가 없습니다")+"</span>";
+  const n=r[0],L=n.length,s=(a,b)=>n.slice(a,b).reduce((x,y)=>x+y,0),pc=(v,w)=>v==null||w<DMIN?"표본 적음":(v>0?"+":"")+v.toFixed(1)+"%";
+  h+="<br>실거래 가격 3개월 "+pc(r[1],r[5])+" · 1년 "+pc(r[2],r[6])+"<br>최근 3개월 거래 "+s(L-3,L)+"건 (1년 전 같은 때 "+s(L-15,L-12)+"건)";
+  if(r[3])h+="<br>3.3㎡당 "+r[3].toLocaleString("ko-KR")+"만 · 단지 "+r[4]+"곳";
+  return h+"<br><span>"+(m==="sale"||m==="vol"?"동 색: 실거래 "+(dongVal(g,c,m,p)||{lab:"표본 적음"}).lab+" · ":"")+"같은 단지·면적끼리 비교 · 누르면 확대</span>";}
+function dongHtml(c){
+  if(c.length<5)return "";const D=dongGeo(c);dstLoad();
+  const head='<section class="sec" data-sec="dong"><div class="st"><h3>🏘️ 동별 실거래</h3><span class="note">행정동 · ’'+(DST&&DST.last?DST.last.slice(2,4)+"."+DST.last.slice(4):"")+"까지</span></div>";
+  if(!D||DST===null)return head+'<p class="mute">불러오는 중…</p></section>';
+  if(!DST||!DST.g[c])return head+'<p class="mute">이 구의 동별 실거래를 아직 셈하지 않았습니다.</p></section>';
+  const pc=(v,w)=>v==null||w<DMIN?'<span class="mute">–</span>':'<span class="'+(v>0?"up":v<0?"dn":"")+'">'+(v>0?"+":"")+v.toFixed(1)+"%</span>";
+  const R=Object.keys(D.n).map(k=>({k,r:DST.g[c][k]})).filter(x=>x.r).sort((a,b)=>((b.r[5]>=DMIN?b.r[1]:-1e9)-(a.r[5]>=DMIN?a.r[1]:-1e9)));
+  return head+'<table class="dtb"><thead><tr><th>동</th><th>3.3㎡당</th><th>3개월</th><th>1년</th><th>거래<small>최근 3개월</small></th></tr></thead><tbody>'+R.map(({k,r})=>{const n=r[0],L=n.length;
+    return '<tr data-dfly="'+k+'"><td>'+esc(D.n[k])+"<small>단지 "+r[4]+"곳</small></td><td>"+(r[3]?r[3].toLocaleString("ko-KR")+"만":"–")+"</td><td>"+pc(r[1],r[5])+"</td><td>"+pc(r[2],r[6])+"</td><td>"+(n[L-1]+n[L-2]+n[L-3])+"</td></tr>";}).join("")+
+    '</tbody></table><details class="inf"><summary>ⓘ 계산 방법</summary><p class="note">국토부 아파트 매매 실거래를 행정동으로 묶었습니다(단지 좌표가 들어 있는 동, 좌표가 없으면 같은 법정동 단지가 많이 들어간 동). 가격 변화는 같은 단지·같은 전용면적끼리 3.3㎡당 가운데값을 견준 뒤 거래 짝 수로 가중 평균했고, 짝이 '+DMIN+"개보다 적으면 –로 둡니다. 부동산원 지수와 계산이 달라 숫자 크기가 다를 수 있습니다. 행을 누르면 지도가 그 동으로 갑니다.</p></details></section>";
+}
 /* 🏗️ 공급: data/supply.json — 청약홈 입주 예정(공급 세대 = 일반+특별, 조합원분 빠짐)과 부동산원 시도별 인허가·착공·분양·준공 */
 let SUP=null,SUPING=false;const SUPC={};
 function supLoad(){if(SUP!==null||SUPING)return;SUPING=true;getJ("data/supply.json").then(d=>{SUP=d;},()=>{SUP=false;}).then(()=>{SUPING=false;for(const k in SUPC)delete SUPC[k];if(state.sido&&!state.cx)renderDrawer();else if(!state.sido&&state.layer!=="reg")renderBrief();if(metric()==="mv")tick();});}
@@ -1810,7 +1880,7 @@ function renderDrawer(){
   const tab=state.dtab||"sum",DT=[["sum","📍 요약"],["px","📈 가격·거래"],["sup","🏗️ 공급·분양"],["reg","🚧 규제"],["news","📰 뉴스·메모"]];
   let body="";
   if(tab==="sum")body='<section class="sec"><div class="st"><h3>📍 한눈에 보는 지표</h3><span class="chip'+(RO||volReal()?" real":"")+'">'+(RO&&volReal()&&US?"모두 실제 데이터":RO&&volReal()?"매매·전세·거래량 실제 · 미분양 예시":RO?"매매·전세 실제 · 나머지 예시":volReal()?"거래량만 실제 · 나머지 예시":"예시 숫자")+'</span></div><div class="kpis">'+kpis+'</div><p class="note" style="margin-top:8px">누르면 지도가 그 지표로 바뀝니다 · 점은 '+MONTHS[t]+"</p></section>"+whyHtml(c)+'<section class="sec"><div class="st"><h3>달라진 숫자</h3><span class="note">자동 요약</span></div><ul class="sum">'+(diff==null?"":m==="mv"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"많음":"적음")+"<small>앞으로 "+periodLabel()+" · 청약 공급 세대 기준</small></li>":m==="cy"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"높음":"낮음")+"<small>민영 아파트 1순위 접수 ÷ 일반공급 · "+periodLabel()+"</small></li>":"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국"+(natReal?"":" 평균")+"보다 "+Math.abs(diff).toFixed(dd)+"%p "+(diff>=0?"높음":"낮음")+"<small>전국"+(natReal?"":" 평균")+" "+fmtV(nat,m,p)+(m==="unsold"&&US&&usCnt("00",t)!=null?" · "+usCnt("00",t).toLocaleString("ko-KR")+"호":"")+"</small></li>")+second+"</ul></section>"+rankH+(state.repOpen?repHtml(c,true):'<div class="sec"><button class="nmore" data-repopen>📋 이 지역 보고용 숫자 펼치기</button></div>');
-  else if(tab==="px")body=chartSec("c1",(m==="rent"?"전세":"매매")+"가격지수 추이",C1.sub,'<span><i class="ln" style="background:var(--s1)"></i>'+esc(C1.name)+'</span><span><i class="ln" style="background:var(--sctx)"></i>전국</span>')+chartSec("c3","매매 거래량",volReal()?"국토부 실거래 · 계약월 · "+MONTHS[volLast()]+" 뒤는 신고 집계 중":"월별 · 단위: 건 · 예시",'<span><i style="background:var(--s1)"></i>거래량</span><span><i class="ln" style="background:var(--ink2)"></i>기간 평균</span>')+cxHtml+buyHtml(c);
+  else if(tab==="px")body=(leaf?dongHtml(c):"")+chartSec("c1",(m==="rent"?"전세":"매매")+"가격지수 추이",C1.sub,'<span><i class="ln" style="background:var(--s1)"></i>'+esc(C1.name)+'</span><span><i class="ln" style="background:var(--sctx)"></i>전국</span>')+chartSec("c3","매매 거래량",volReal()?"국토부 실거래 · 계약월 · "+MONTHS[volLast()]+" 뒤는 신고 집계 중":"월별 · 단위: 건 · 예시",'<span><i style="background:var(--s1)"></i>거래량</span><span><i class="ln" style="background:var(--ink2)"></i>기간 평균</span>')+cxHtml+buyHtml(c);
   else if(tab==="sup")body=supHtml(c)+(metric()==="cy"?"":cyRegionHtml(c))+(US&&usSer(c)?chartSec("c2","미분양 추이","국토부 · 월말 · 단위: 호"+(usSer(c).city?" · "+esc(usSer(c).city)+" 전체":""),'<span><i style="background:var(--s3)"></i>미분양</span>')
       :chartSec("c2","분양·입주·미분양","단위: 세대 · 예시",'<span><i style="background:var(--s1)"></i>분양</span><span><i style="background:var(--s2)"></i>입주</span><span><i class="ln" style="background:var(--s3)"></i>미분양</span>'))+(leaf?packHtml(c):"");
   else if(tab==="reg")body='<section class="sec"><div class="st"><h3>🚧 걸려 있는 규제</h3><span class="chip ok">실제 지정 현황 · '+REG_ASOF+"</span></div>"+regHtml+regionDeadlinesHtml(c)+"</section>";
@@ -1970,6 +2040,8 @@ function renderChrome(){
     const M=METRICS[state.layer],f=M.f[state.period],ft=state.layer==="mv"?(x=>x+"배"):M.ratio?(x=>x+":1"):(x=>{const v=x*f,a=Math.abs(v),k=a===0?0:a<.1?2:a<10?1:0;return (v>0?"+":"")+v.toFixed(k).replace(/\.0+$/,"")+"%";});
     lg.innerHTML='<div class="lt">'+esc(M.label)+" "+(state.layer==="mv"?" · 앞으로 "+periodLabel():periodLabel()+(M.ratio?" · 민영 아파트":" 변화율"))+'</div><div class="lsw">'+GCOL.map(c=>'<i style="background:'+c+'"></i>').join("")+'</div><div class="lnm">'+M.grades.map(n=>"<span>"+n+"</span>").join("")+'</div><div class="lth">'+(M.inv?M.th.slice().reverse():M.th).map(ft).map(t=>"<span>"+t+"</span>").join("")+"</div>"+
       (state.sido?"":'<div class="seg" role="group" aria-label="지도 단위">'+seg([["sido","시도"],["sgg","시군구"]],state.gran,"gran")+"</div>")+'<span class="note">'+(state.layer==="mv"?(mvReady()?"청약홈 입주예정월·공급 세대 ÷ (주민등록 인구 × 0.5%) · 기준 달부터 앞으로 "+MVWL[state.period]+" · 조합원분 빠짐 · 회색은 인구 자료 없음":SUP===false?"공급 자료를 받지 못했습니다":SUP?"주민등록 인구 자료를 받으면 색이 칠해집니다":"불러오는 중"):state.layer==="cy"?(CY.data?"청약홈 · 1순위 접수 ÷ 일반공급 · 접수 시작 달 기준 · "+CY.data.updated.slice(5,10).replace("-",".")+" 갱신 · 회색은 그 기간 분양 없음":"청약홈 자료를 불러오는 중"):state.layer==="vol"&&volReal()?"국토부 실거래 · 계약월 기준 · 신고가 끝난 "+MONTHS[volLast()]+"까지"+(state.period==="w1"?" · 주 단위가 없어 1개월로 봄":""):state.layer==="unsold"&&US?"국토부 미분양주택현황(부동산원 제공) · 월말 기준 · 최신 "+MONTHS[usLast()]+(state.period==="w1"?" · 주 단위가 없어 1개월로 봄":"")+" · 구 숫자가 없는 시는 시 전체 · 100호 미만은 100호 기준으로 계산":roReal(state.layer)?"한국부동산원 주간 아파트 가격지수 · "+roWeek(state.t)+" 주 · 옅은 색은 조사 지역이 아니라 시도 값":"숫자는 화면 확인용 예시")+"</span>";
+    if(state.sgg&&(state.layer==="sale"||state.layer==="vol")&&DGEO[state.sgg]&&DST){const k=state.layer==="vol"?"v":state.period==="y1"?"s12":"s3",T=DTH[k];
+      lg.insertAdjacentHTML("beforeend",'<span class="note ldong">🏘️ 동 색은 국토부 실거래로 따로 셈: '+(k==="v"?"거래 건수":"같은 단지·면적 가격")+" "+(k==="s12"?"1년 전 대비":k==="v"?(state.period==="y1"?"그 전 1년 대비":"1년 전 같은 3개월 대비"):"직전 3개월 대비")+" · 기준선 "+T.map(x=>(x>0?"+":"")+x+"%").join(" / ")+"</span>");}
   }
   $("#rail").innerHTML=reg?'<span class="chip ok">실제 지정 현황</span><span class="mute">'+REG_ASOF+" 확인 · 지역을 누르면 걸린 규제가 열립니다</span>"
     :'<button class="play" id="play" aria-label="'+(state.playing?"멈춤":"흐름 재생")+'">'+(state.playing?"❚❚":"▶")+'</button><div class="tl"><label for="t"><span>기준 달</span><b>'+MONTHS[state.t]+'</b></label><input id="t" type="range" min="0" max="'+tMax()+'" step="1" value="'+state.t+'" aria-label="기준 달"></div><div class="seg" role="group" aria-label="변화율 기간">'+seg(PWL[metric()]?PERIODS.map(x=>[x[0],PWL[metric()][x[0]]]):PERIODS,state.period,"period")+"</div>";
@@ -2188,6 +2260,7 @@ document.addEventListener("click",e=>{
   if(T.closest("[data-cymore]")){state.cyMore=!state.cyMore;renderDrawer();return;}
   if(T.closest("[data-supmore]")){state.supMore=!state.supMore;renderDrawer();return;}
   if(T.closest("[data-repopen]")){state.repOpen=true;renderDrawer();return;}
+  const dfl=T.closest("[data-dfly]");if(dfl&&state.sgg&&DGEO[state.sgg]){const bb=DGEO[state.sgg].b[dfl.dataset.dfly];if(bb){const w=bb[2]-bb[0],h=bb[3]-bb[1];flyTo(fit([bb[0]-w*.15,bb[1]-h*.15,w*1.3,h*1.3]),450);if(MOB.matches)setSnap("peek");}return;}
   const fdt=T.closest("[data-foldt]");if(fdt){bToggle(fdt.dataset.foldt);renderBrief();return;}
   const dtb=T.closest("[data-dtab]");if(dtb){state.dtab=dtb.dataset.dtab;renderDrawer();const tb=drawer.querySelector(".dtabs");if(tb&&drawer.scrollTop>tb.offsetTop)drawer.scrollTop=tb.offsetTop;return;}
   const rq=T.closest("[data-repq]");if(rq){state.repQ=rq.dataset.repq;if(state.sido)renderDrawer();else renderBrief();return;}
