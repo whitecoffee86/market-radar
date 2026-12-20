@@ -211,6 +211,15 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 .mapnav .nb{background:var(--ink);color:var(--card)}.mapnav .nb span{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 .mapnav .nh{background:none;color:var(--ink)}.mapnav .nh:hover{background:var(--soft)}.mapnav .nb:hover{opacity:.88}
 @media (max-width:760px){.mapnav{left:8px;padding:3px;border-radius:11px}.mapnav button{font-size:12.5px;padding:6px 9px}.mapnav .nh .t{display:none}}
+#gTile .tl{opacity:0;transition:opacity .25s}#gTile .tl.in{opacity:1}
+#map.tlight #gTile{filter:grayscale(.88) brightness(1.06) contrast(.92)}
+:root[data-theme="dark"] #map.tiles #gTile{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}
+:root[data-theme="dark"] #map.tlight #gTile{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map.tiles #gTile{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}:root:not([data-theme="light"]) #map.tlight #gTile{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+#map.tiles .area{fill-opacity:.5}#map.tiles .area.sel{fill-opacity:.38}#map.tiles .dng.on{fill-opacity:.46}#map.tiles .dng.na{fill-opacity:.18}
+#map.tiles #gCtx path{fill-opacity:.25}
+.tattr{position:absolute;z-index:3;right:calc(var(--fr) + 52px);bottom:6px;font-size:10px;color:var(--ink3);background:color-mix(in srgb,var(--card) 70%,transparent);padding:1px 6px;border-radius:6px;pointer-events:none}
+@media (max-width:760px){.tattr{right:8px;bottom:auto;top:calc(var(--stop,120px) - 18px)}}
 .zoom{position:absolute;z-index:4;bottom:16px;right:var(--fr);display:flex;flex-direction:column;border-radius:12px;overflow:hidden;transition:right .38s cubic-bezier(.2,.8,.2,1)}
 .zoom button{width:36px;height:34px;border:0;background:none;font-weight:600;font-size:15px}
 .zoom button+button{border-top:1px solid var(--line)}
@@ -626,7 +635,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   <div class="stage">
     <div class="mapwrap" id="mapwrap">
       <svg id="map" role="group" aria-label="지역별 지도">
-        <g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPin"></g>
+        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPin"></g>
       </svg>
       <div class="legend glass" id="legend"></div>
       <nav class="mapnav glass" id="mapnav" aria-label="지도 이동" hidden></nav>
@@ -634,10 +643,12 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
         <button id="zin" aria-label="지도 확대">＋</button>
         <button id="zout" aria-label="지도 축소">－</button>
         <button id="zreset" aria-label="지도 원래 크기로" title="원래 크기">⟲</button>
+        <button id="ztile" aria-label="배경 지도 바꾸기" title="배경 지도">🗺️</button>
         <button id="railbtn" aria-label="기준 달·기간 바꾸기" aria-expanded="false">🕒</button>
       </div>
       <div class="rail glass" id="rail"></div>
       <div class="tip" id="tip" hidden></div>
+      <div class="tattr" id="tattr" hidden></div>
     </div>
     <header class="dock glass" id="dock">
       <div class="brandrow">
@@ -1063,7 +1074,7 @@ function fit(fr){
   return [fr[0]+fr[2]/2-(f.x+f.w/2)*u,fr[1]+fr[3]/2-(f.y+f.h/2)*u,r.width*u,r.height*u];
 }
 const unit=()=>vb[2]/Math.max(1,svg.getBoundingClientRect().width);
-function applyVB(){svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));svg.style.setProperty("--u",unit().toFixed(4));if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
+function applyVB(){svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));svg.style.setProperty("--u",unit().toFixed(4));if(typeof tileQueue==="function")tileQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
 function flyTo(t,ms){
   cancelAnimationFrame(anim);if(typeof zoomStop==="function")zoomStop();
   if(REDUCED||!ms){vb=t.slice();applyVB();drawLabels();return;}
@@ -2226,6 +2237,48 @@ function render(fly){
 }
 function setTitle(){const A=state.cx&&TR.apt[state.sgg],cxo=A&&A.by[state.cx];document.title=(cxo?cxo.n+" · ":cur()?nameOf(cur())+" · ":"")+"부동산 시장 통합 화면";}
 function tick(){if(state.t>tMax())state.t=tMax();renderChrome();if(state.sido)renderDrawer();else renderBrief();recolor();}
+/* 🗺️ 배경 지도: 시도·시군구를 열면 실제 지도 타일(브이월드, 안 되면 OpenStreetMap)을 이 지도의 좌표에 맞춰 깔고 색은 반투명으로 얹는다.
+   이 지도는 경도·위도를 따로 늘린 좌표라, 타일 하나하나의 네 모서리를 같은 식으로 옮겨 붙이면 어긋나지 않는다. 키는 배포할 때 넣는다(도메인 잠금 키). */
+const VWK="__VWORLD_KEY__",TS0={k:"mh_tile"},gTile=$("#gTile");
+let tileMode="light",tileProv=VWK.startsWith("__")?"osm":"vw",tileOK=0,tileErr=0,tileZ=0,tileQ=0;
+try{tileMode=localStorage.getItem(TS0.k)||"light";}catch(e){}if(tileMode==="sat"&&tileProv!=="vw")tileMode="light";
+const TM_LAB={light:"연한 지도",color:"컬러 지도",sat:"위성 사진",off:"배경 지도 끔"};
+function tileURL(z,x,y){const dark=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches);
+  if(tileProv==="vw"){const ly=tileMode==="sat"?"Satellite":tileMode==="color"?"Base":dark?"midnight":"white",ext=tileMode==="sat"?"jpeg":"png";return "https://api.vworld.kr/req/wmts/1.0.0/"+VWK+"/"+ly+"/"+z+"/"+y+"/"+x+"."+ext;}
+  return "https://tile.openstreetmap.org/"+z+"/"+x+"/"+y+".png";}
+function tileShift(){const c=state.sgg||state.sido||"";return c==="37430"?[-150,90]:c.startsWith("39")?[0,-95]:[0,0];}
+const T_S=Math.cos(36.4*Math.PI/180)*180;
+function tilesOn(){return tileMode!=="off"&&state.view!=="cy"&&(!!state.sido||vb[2]<base[2]*.35);}
+function tileUpdate(){
+  const on=tilesOn();svg.classList.toggle("tiles",on);svg.classList.toggle("tlight",on&&tileMode==="light"&&tileProv==="osm");$("#tattr").hidden=!on;
+  if(!on){gTile.textContent="";return;}
+  const sh=tileShift(),W=Math.max(1,svg.getBoundingClientRect().width),ppu=W/vb[2],dpr=Math.min(2,devicePixelRatio||1);
+  const lonOf=x=>(x-sh[0])/T_S+124.5,latOf=y=>38.75-(y-sh[1])/180;
+  const lon0=lonOf(vb[0]),lon1=lonOf(vb[0]+vb[2]),lat0=latOf(vb[1]),lat1=latOf(vb[1]+vb[3]),latc=(lat0+lat1)/2;
+  const mpp=111320/180/ppu/dpr,maxZ=tileProv==="vw"?(tileMode==="sat"?19:18):19;
+  let z=Math.round(Math.log2(156543.03*Math.cos(latc*Math.PI/180)/mpp));z=Math.max(6,Math.min(maxZ,z));
+  const n=2**z,tx=lon=>Math.floor((lon+180)/360*n),ty=lat=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);};
+  const x0=tx(lon0),x1=tx(lon1),y0=ty(lat0),y1=ty(lat1);
+  if((x1-x0+1)*(y1-y0+1)>140)return;                       // 너무 많으면 이번 틀은 건너뛴다(빠르게 움직이는 중)
+  const lonT=x=>x/n*360-180,latT=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,want=new Set();
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const id=tileProv+tileMode+"/"+z+"/"+x+"/"+y;want.add(id);
+    if(gTile.querySelector('[data-t="'+id+'"]'))continue;
+    const a=(lonT(x)-124.5)*T_S+sh[0],b=(38.75-latT(y))*180+sh[1],c=(lonT(x+1)-124.5)*T_S+sh[0],d=(38.75-latT(y+1))*180+sh[1];
+    const im=el("image",{x:a.toFixed(4),y:b.toFixed(4),width:(c-a+.002).toFixed(4),height:(d-b+.002).toFixed(4),preserveAspectRatio:"none","data-t":id,"data-z":z,class:"tl"},gTile);
+    im.addEventListener("load",()=>{tileOK++;im.classList.add("in");tileClean();});
+    im.addEventListener("error",()=>{tileErr++;im.remove();if(tileProv==="vw"&&!tileOK&&tileErr>=6){tileProv="osm";gTile.textContent="";attrSet();tileUpdate();}});
+    im.setAttribute("href",tileURL(z,x,y));}
+  tileZ=z;
+  gTile.querySelectorAll(".tl").forEach(o=>{if(!want.has(o.dataset.t)){if(+o.dataset.z===z)o.remove();else o.dataset.old="1";}});
+  const old=gTile.querySelectorAll('.tl[data-old]');if(old.length>220)old.forEach(o=>o.remove());
+  [...gTile.querySelectorAll(".tl")].filter(o=>+o.dataset.z!==z).forEach(o=>gTile.insertBefore(o,gTile.firstChild));   // 다른 배율 타일은 아래로(새 타일이 덮는다)
+  attrSet();
+}
+function tileClean(){if(!gTile.querySelector('.tl:not(.in)[data-z="'+tileZ+'"]'))gTile.querySelectorAll(".tl[data-old]").forEach(o=>o.remove());}
+function attrSet(){$("#tattr").textContent=tileProv==="vw"?"배경 지도 © 브이월드(국토교통부)":"배경 지도 © OpenStreetMap 기여자";}
+function tileQueue(){clearTimeout(tileQ);tileQ=setTimeout(tileUpdate,150);}   // 움직이는 동안은 기다렸다가 멈추면 받는다
+$("#ztile").addEventListener("click",()=>{const order=tileProv==="vw"?["light","color","sat","off"]:["light","color","off"];tileMode=order[(order.indexOf(tileMode)+1)%order.length];try{localStorage.setItem(TS0.k,tileMode);}catch(e){}
+  gTile.textContent="";tileUpdate();$("#ztile").title="배경 지도: "+TM_LAB[tileMode];});
 /* ◀ 뒤로: 지역·단지 이동과 동 확대를 쌓아 두고 한 단계씩 되돌린다. 쌓인 게 없으면 한 단계 위로(단지→구→시도→전국) */
 const NAVS=[];let navSkip=false,navPend=null,navH=location.hash,navKey="";
 function navPush(){NAVS.push({h:location.hash,vb:vb.slice()});if(NAVS.length>40)NAVS.shift();mapNav();}
