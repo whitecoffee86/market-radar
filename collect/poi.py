@@ -21,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "poi" / "poi.json"
+ENT = ROOT / "poi" / "ent.json"           # 지하철 출입구(보고서 빌더의 ver8 교통 점수용, 지도에는 안 씀)
 KST = dt.timezone(dt.timedelta(hours=9))
 UA = {"User-Agent": "market-radar/1.0 (+https://github.com/whitecoffee86/market-radar)"}
 EPS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
@@ -278,6 +279,19 @@ def fetch_marts():
     return mart_rows(els)
 
 
+def fetch_entrances():
+    pts, seen = [], set()
+    for b in BOXES + EXTRA_BOXES:
+        log(f"  출입구 {bb(b)}")
+        for e in overpass(f'[out:json][timeout:180];node["railway"~"^(subway_entrance|train_station_entrance)$"]({bb(b)});out;'):
+            if e["id"] in seen or not in_south(e["lon"], e["lat"]):
+                continue
+            seen.add(e["id"])
+            pts.append([round(e["lon"], 5), round(e["lat"], 5)])
+        time.sleep(2)
+    return sorted(pts)
+
+
 SCHOOL_K = {"초등학교": "e", "중학교": "m", "고등학교": "h"}
 
 
@@ -435,6 +449,18 @@ def main():
     except Exception as e:
         log(f"::warning::역을 받지 못해 지난 것을 둡니다: {e}")
         rows += keep("sr")
+
+    log("지하철 출입구(오픈스트리트맵)")
+    try:
+        ent = fetch_entrances()
+        if len(ent) < 1000:
+            raise RuntimeError(f"{len(ent)}곳뿐")
+        ENT.parent.mkdir(parents=True, exist_ok=True)
+        ENT.write_text(json.dumps({"v": 1, "src": "© OpenStreetMap 기여자", "at": dt.datetime.now(KST).strftime("%Y-%m-%d"),
+                                   "cols": ["경도", "위도"], "pts": ent}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        log(f"  {len(ent)}곳")
+    except Exception as e:
+        log(f"::warning::출입구를 받지 못해 지난 것을 둡니다: {e}")
 
     log("백화점·대형마트(오픈스트리트맵)")
     try:
