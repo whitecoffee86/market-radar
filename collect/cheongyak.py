@@ -166,6 +166,9 @@ def base_record(d):
         "units": to_int(d.get("TOT_SUPLY_HSHLDCO")),
         "notice": to_date(d.get("RCRIT_PBLANC_DE")),
         "rcept": [to_date(d.get("RCEPT_BGNDE")), to_date(d.get("RCEPT_ENDDE"))],
+        # 특별공급 · 1순위(해당지역) · 2순위(해당지역) 접수일 — 보고서 빌더의 일정 칸에 쓴다
+        "days": [to_date(d.get("SPSPLY_RCEPT_BGNDE")), to_date(d.get("GNRL_RNK1_CRSPAREA_RCPTDE")),
+                 to_date(d.get("GNRL_RNK2_CRSPAREA_RCPTDE"))],
         "win": to_date(d.get("PRZWNER_PRESNATN_DE")),
         "contract": [to_date(d.get("CNTRCT_CNCLS_BGNDE")), to_date(d.get("CNTRCT_CNCLS_ENDDE"))],
         "movein": d.get("MVN_PREARNGE_YM"),
@@ -453,7 +456,7 @@ def main():
                 "empty 민영인데 경쟁률이 비어 있음 / na 청약홈에서 접수하지 않은 공공분양 / todo 아직 받지 못함.",
         "todo": todo, "top10": TOP10_NAMES, "builders": table,
     }
-    drop = ("cmpet", "score", "special", "addr", "zip", "developer", "win", "contract", "pbl")
+    drop = ("cmpet", "score", "special", "addr", "zip", "developer", "win", "contract", "pbl", "days")
     light = [{k: v for k, v in a.items() if k not in drop} for a in apts]
 
     def dump(doc, key_list):
