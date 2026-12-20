@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp -r index.html geo.json geo manifest.webmanifest sw.js icons policy.json _site/
+          if [ -d poi ]; then cp -r poi _site/; fi
           if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
             git fetch --quiet --depth 1 origin data
             git archive FETCH_HEAD | tar -x -C _site/data

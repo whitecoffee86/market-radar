@@ -1,0 +1,65 @@
+name: 생활시설 (역·학교·병원·대형마트)
+
+# 오픈스트리트맵(OSM)에서 지하철·철도역, 초·중·고, 병원, 대형마트·백화점을 받아 poi/ 에 둔다.
+# 자주 바뀌지 않으니 한 달에 한 번. 키가 필요 없다. 지도 데이터 © OpenStreetMap contributors (ODbL).
+on:
+  schedule:
+    - cron: "41 19 3 * *"        # 매월 4일 04:41 (한국 시간)
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "시험만 (태그 살펴보기, 저장 안 함)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: poi
+  cancel-in-progress: false
+
+jobs:
+  poi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 시험 (태그 살펴보기)
+        if: ${{ inputs.probe }}
+        run: python collect/probe_poi.py
+      - name: 시험 코드
+        if: ${{ !inputs.probe }}
+        run: python collect/test_poi.py
+      - name: 생활시설 받기
+        if: ${{ !inputs.probe }}
+        run: python collect/poi.py
+      - name: 저장 (main 브랜치 poi/)
+        id: save
+        if: ${{ !inputs.probe }}
+        run: |
+          git add poi
+          if git diff --cached --quiet; then
+            echo "바뀐 것이 없습니다."; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git -c user.name="market-radar-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "생활시설: $(TZ=Asia/Seoul date '+%F')"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: poi
+    if: ${{ needs.poi.outputs.changed == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
