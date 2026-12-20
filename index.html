@@ -218,6 +218,25 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map.tiles #gTile{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}:root:not([data-theme="light"]) #map.tlight #gTile{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}}
 #map.tiles .area{fill-opacity:.5}#map.tiles .area.sel{fill-opacity:.38}#map.tiles .dng.on{fill-opacity:.46}#map.tiles .dng.na{fill-opacity:.18}
 #map.tiles #gCtx path{fill-opacity:.25}
+/* 생활시설(역·학교·병원·마트) */
+.poi{pointer-events:auto;cursor:default}
+.poi text{font-family:var(--fb);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.poi .pc{stroke:var(--card);stroke-width:1.8;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.poi .pl{font-size:9.5px;font-weight:800;fill:#fff}
+.poi .pn{font-size:10.5px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round;dominant-baseline:hanging}
+.poi.e .pc,.poi.m .pc,.poi.h .pc{fill:#2F9E44}.poi.H .pc{fill:#E03131}.poi.D .pc,.poi.M .pc{fill:#7048E8}
+.poi.s .sb,.poi.r .sb{fill:var(--card);stroke:var(--ink2);stroke-width:1.2;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))}
+.poi.r .sb{stroke:#1C6FD1;stroke-width:1.6}
+.poi .sn{font-size:11px;font-weight:700;fill:var(--ink);text-anchor:start}
+.poi.s .sn.x{fill:var(--ink)}
+#zpoi.on{background:var(--soft);box-shadow:inset 3px 0 0 var(--s1)}
+.poim{position:absolute;z-index:6;display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;min-width:150px}
+.poim .pmh{font-size:11.5px;color:var(--ink3);padding:0 4px 2px;display:flex;justify-content:space-between;gap:8px}
+.poim button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 10px;font-size:13px;font-weight:600;color:var(--ink2);text-align:left}
+.poim button.on{border-color:var(--s1);color:var(--ink);background:color-mix(in srgb,var(--s1) 12%,var(--card))}
+.poim button i{font-style:normal;width:18px;text-align:center}
+.poim button b{margin-left:auto;font-size:11px;color:var(--ink3);font-weight:500}
+.poim .pnote{font-size:10.5px;color:var(--ink3);padding:2px 4px 0;max-width:190px;line-height:1.4}
 .tattr{position:absolute;z-index:3;right:calc(var(--fr) + 52px);bottom:6px;font-size:10px;color:var(--ink3);background:color-mix(in srgb,var(--card) 70%,transparent);padding:1px 6px;border-radius:6px;pointer-events:none}
 @media (max-width:760px){.tattr{right:8px;bottom:auto;top:calc(var(--stop,120px) - 18px)}}
 .zoom{position:absolute;z-index:4;bottom:16px;right:var(--fr);display:flex;flex-direction:column;border-radius:12px;overflow:hidden;transition:right .38s cubic-bezier(.2,.8,.2,1)}
@@ -635,7 +654,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   <div class="stage">
     <div class="mapwrap" id="mapwrap">
       <svg id="map" role="group" aria-label="지역별 지도">
-        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPin"></g>
+        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPoi"></g><g id="gPin"></g>
       </svg>
       <div class="legend glass" id="legend"></div>
       <nav class="mapnav glass" id="mapnav" aria-label="지도 이동" hidden></nav>
@@ -644,11 +663,13 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
         <button id="zout" aria-label="지도 축소">－</button>
         <button id="zreset" aria-label="지도 원래 크기로" title="원래 크기">⟲</button>
         <button id="ztile" aria-label="배경 지도 바꾸기" title="배경 지도">🗺️</button>
+        <button id="zpoi" aria-label="역·학교·병원 보기" aria-expanded="false" title="역·학교·병원">📍</button>
         <button id="railbtn" aria-label="기준 달·기간 바꾸기" aria-expanded="false">🕒</button>
       </div>
       <div class="rail glass" id="rail"></div>
       <div class="tip" id="tip" hidden></div>
       <div class="tattr" id="tattr" hidden></div>
+      <div class="poim glass" id="poim" hidden role="group" aria-label="지도에 보일 생활시설"></div>
     </div>
     <header class="dock glass" id="dock">
       <div class="brandrow">
@@ -1074,7 +1095,7 @@ function fit(fr){
   return [fr[0]+fr[2]/2-(f.x+f.w/2)*u,fr[1]+fr[3]/2-(f.y+f.h/2)*u,r.width*u,r.height*u];
 }
 const unit=()=>vb[2]/Math.max(1,svg.getBoundingClientRect().width);
-function applyVB(){svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));svg.style.setProperty("--u",unit().toFixed(4));if(typeof tileQueue==="function")tileQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
+function applyVB(){svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));svg.style.setProperty("--u",unit().toFixed(4));if(typeof tileQueue==="function")tileQueue();if(typeof poiQueue==="function")poiQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
 function flyTo(t,ms){
   cancelAnimationFrame(anim);if(typeof zoomStop==="function")zoomStop();
   if(REDUCED||!ms){vb=t.slice();applyVB();drawLabels();return;}
@@ -2279,6 +2300,59 @@ function attrSet(){$("#tattr").textContent=tileProv==="vw"?"배경 지도 © 브
 function tileQueue(){clearTimeout(tileQ);tileQ=setTimeout(tileUpdate,150);}   // 움직이는 동안은 기다렸다가 멈추면 받는다
 $("#ztile").addEventListener("click",()=>{const order=tileProv==="vw"?["light","color","sat","off"]:["light","color","off"];tileMode=order[(order.indexOf(tileMode)+1)%order.length];try{localStorage.setItem(TS0.k,tileMode);}catch(e){}
   gTile.textContent="";tileUpdate();$("#ztile").title="배경 지도: "+TM_LAB[tileMode];});
+/* 생활시설: 지하철·철도역 · 초·중·고 · 병원 · 대형마트·백화점 (poi/poi.json — 오픈스트리트맵·공공데이터, 한 달에 한 번 갱신)
+   시·구를 열면 보이고, 가까이 갈수록 학교·병원·이름까지 나온다. 📍 버튼으로 종류별 켜고 끄기. */
+const POI_G=[["st","🚇","역","sr",6],["sc","🏫","학교","emh",34],["ho","🏥","병원","H",22],["ma","🛒","마트·백화점","DM",22]];
+const POI_K={s:"지하철·전철역",r:"철도역 (KTX·SRT·ITX)",e:"초등학교",m:"중학교",h:"고등학교",H:"병원",D:"백화점",M:"대형마트"};
+const POI_L={e:"초",m:"중",h:"고",H:"✚",D:"백",M:"마"};
+let POI,poiOn="st,sc,ho",poiQ=0;try{const v=localStorage.getItem("mh_poi");if(v!=null)poiOn=v;}catch(e){}
+const gPoi=$("#gPoi"),poiHas=g=>poiOn.split(",").includes(g);
+function poiXY(lon,lat){const x=(lon-124.5)*T_S,y=(38.75-lat)*180;return lon>130.6&&lat>37.1?[x-150,y+90]:lat<34?[x,y-95]:[x,y];}
+function poiLoad(){
+  if(POI!==undefined)return POI;POI=null;
+  getJ("poi/poi.json").then(d=>{d.P=(d.rows||[]).map(r=>{const p=poiXY(r[2],r[3]);return {k:r[0],n:r[1],x:p[0],y:p[1],e:r[4]||""};});POI=d;},()=>{POI=false;}).then(()=>{poiDraw();poiMenu();});
+  return null;}
+const poiVisible=()=>!!poiOn&&state.view!=="cy"&&(!!state.sido||vb[2]<base[2]*.35);
+function poiDraw(){
+  gPoi.textContent="";const vis=poiVisible();$("#zpoi").classList.toggle("on",vis);
+  if(!vis)return;const P=poiLoad();if(!P)return;
+  const W=Math.max(1,svg.getBoundingClientRect().width),k=W/vb[2]*180/111.32,want=new Set();   // k: 화면 1km가 몇 px인지
+  POI_G.forEach(g=>{if(poiHas(g[0])&&k>=g[4])g[3].split("").forEach(x=>want.add(x));});
+  if(!want.size)return;
+  const x0=vb[0]-vb[2]*.04,x1=vb[0]+vb[2]*1.04,y0=vb[1]-vb[3]*.04,y1=vb[1]+vb[3]*1.04,ord={e:0,m:0,h:0,D:1,M:1,H:2,r:3,s:3};
+  let L=P.P.filter(o=>want.has(o.k)&&o.x>=x0&&o.x<=x1&&o.y>=y0&&o.y<=y1);
+  if(L.length>700)L=L.filter(o=>o.k==="s"||o.k==="r"||o.k==="H");
+  L.sort((a,b)=>ord[a.k]-ord[b.k]);
+  const showSt=k>=16,showNm=k>=110,LC=P.lines||{};
+  L.forEach(o=>{
+    const g=el("g",{class:"poi "+o.k,style:"transform:translate("+o.x.toFixed(2)+"px,"+o.y.toFixed(2)+"px) scale(var(--u,1))"},gPoi);
+    if(o.k==="s"||o.k==="r"){
+      const ln=o.e?o.e.split("|"):[],cols=ln.map(l=>LC[l]||"#8A919C").slice(0,4),nm=showSt?o.n:"",w=8+cols.length*9+(nm?nm.length*11+6:0);
+      el("rect",{class:"sb",x:-7,y:-9,width:Math.max(18,w),height:18,rx:9},g);
+      (cols.length?cols:["#8A919C"]).forEach((c,i)=>el("circle",{cx:2+i*9,cy:0,r:3.6,fill:c},g));
+      if(nm){const t=el("text",{class:"sn",x:2+Math.max(1,cols.length)*9,y:0},g);t.textContent=nm;}
+    }else{
+      el("circle",{class:"pc",r:o.k==="H"?8.5:7.5},g);
+      el("text",{class:"pl",y:.5},g).textContent=POI_L[o.k]||"·";
+      if(showNm||(o.k==="H"&&k>=60)){const t=el("text",{class:"pn",y:10},g);t.textContent=o.n.length>12?o.n.slice(0,11)+"…":o.n;}
+    }
+    g.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML="<b>"+esc(o.n)+"</b><br><span>"+esc(POI_K[o.k]||"")+(o.e&&(o.k==="s"||o.k==="r")?" · "+esc(o.e.split("|").join(", ")):o.e?" · "+esc(o.e):"")+"</span>";placeTip(e);});
+    g.addEventListener("pointerleave",()=>{tip.hidden=true;});
+  });
+  const at=$("#tattr");if(L.length&&P.src){if(at.hidden){at.textContent="시설 "+P.src;at.hidden=false;}else if(!at.textContent.includes("시설"))at.textContent+=" · 시설 "+P.src;}
+}
+function poiQueue(){clearTimeout(poiQ);poiQ=setTimeout(poiDraw,160);}
+function poiMenu(){
+  const m=$("#poim");if(m.hidden)return;const P=POI||{},cnt=g=>P.P?P.P.filter(o=>g[3].includes(o.k)).length:0;
+  m.innerHTML='<div class="pmh"><span>지도에 보일 시설</span></div>'+POI_G.map(g=>'<button type="button" data-poi="'+g[0]+'" class="'+(poiHas(g[0])?"on":"")+'" aria-pressed="'+poiHas(g[0])+'"><i>'+g[1]+"</i>"+g[2]+(P.P?"<b>"+cnt(g).toLocaleString("ko-KR")+"</b>":"")+"</button>").join("")
+    +'<div class="pnote">'+(POI===false?"시설 데이터를 아직 받지 못했습니다":"시·구를 열면 역이, 더 가까이 가면 학교·병원이 보입니다")+(P.at?" · "+esc(P.at)+" 기준":"")+"</div>";
+}
+function poiPlace(){const m=$("#poim"),b=$("#zpoi").getBoundingClientRect(),w=wrap.getBoundingClientRect();
+  m.style.top=Math.max(8,Math.min(b.top-w.top-6,w.height-m.offsetHeight-8))+"px";m.style.left=Math.max(8,b.left-w.left-m.offsetWidth-8)+"px";}
+$("#zpoi").addEventListener("click",e=>{e.stopPropagation();const m=$("#poim");m.hidden=!m.hidden;$("#zpoi").setAttribute("aria-expanded",String(!m.hidden));if(!m.hidden){poiLoad();poiMenu();poiPlace();}});
+$("#poim").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-poi]");if(!b)return;const g=b.dataset.poi,s=new Set(poiOn.split(",").filter(Boolean));s.has(g)?s.delete(g):s.add(g);poiOn=[...s].join(",");
+  try{localStorage.setItem("mh_poi",poiOn);}catch(x){}poiMenu();poiDraw();});
+document.addEventListener("click",e=>{const m=$("#poim");if(!m.hidden&&!e.target.closest("#poim,#zpoi")){m.hidden=true;$("#zpoi").setAttribute("aria-expanded","false");}});
 /* ◀ 뒤로: 지역·단지 이동과 동 확대를 쌓아 두고 한 단계씩 되돌린다. 쌓인 게 없으면 한 단계 위로(단지→구→시도→전국) */
 const NAVS=[];let navSkip=false,navPend=null,navH=location.hash,navKey="";
 function navPush(){NAVS.push({h:location.hash,vb:vb.slice()});if(NAVS.length>40)NAVS.shift();mapNav();}

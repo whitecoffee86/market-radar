@@ -42,6 +42,8 @@ jobs:
         run: python collect/test_poi.py
       - name: 생활시설 받기
         if: ${{ !inputs.probe }}
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: python collect/poi.py
       - name: 저장 (main 브랜치 poi/)
         id: save
