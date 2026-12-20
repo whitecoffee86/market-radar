@@ -1888,7 +1888,7 @@ function renderDrawer(){
   let html='<div class="dhead"><div class="dtop"><nav class="crumbs" aria-label="현재 위치">'+crumbs+'</nav><button class="x" data-go="" aria-label="지역 닫기">✕</button></div>'+
     '<div class="rhead"><h1 class="rname">'+esc(BY[c].n)+'</h1><span class="rbadge '+(g==null?"":GCLS[g])+'" style="background:'+GC(g)+'">'+(g==null?naShort(c,m):GEMO[g]+" "+G[g])+'</span><button class="star" id="star" aria-pressed="'+starred+'">'+(starred?"⭐ 관심 지역":"☆ 관심 등록")+'</button></div>'+
     '<p class="mute" style="margin-top:4px">'+(v==null?(pv!=null?esc(BY[sido].n)+" 전체 "+esc(M.label)+" "+periodLabel()+" "+fmtV(pv,m,p)+" · "+naWord(c,m):"자료 없음"):esc(M.label)+" "+periodLabel()+" "+fmtV(v,m,p)+" · "+(roReal(m)?roWeek(t)+" 주":m==="unsold"&&US?MONTHS[Math.min(t,usLast())]+" · "+usLine(c,p,t):MONTHS[t])+" · "+(pg===g?"직전 달과 같은 등급":"직전 달 "+G[pg]+" → "+G[g]))+(roReal(m)&&RO.src[c]?" · 부동산원: "+esc(RO.src[c]):"")+"</p>"+"</div>"+'<div class="dtabs" role="tablist" aria-label="지역 화면 나누기"><div class="dtl">'+DT.map(([k,l])=>'<button role="tab" data-dtab="'+k+'" aria-selected="'+(tab===k)+'">'+l+"</button>").join("")+'</div><button class="x sm" data-go="" aria-label="지역 닫기">✕</button></div>'+
-    '<div class="dbody" data-tab="'+tab+'">'+body+"</div>";
+    '<div class="dbody" data-panel="'+tab+'">'+body+"</div>";
   drawer.innerHTML=html;drawer.scrollTop=keep;
   const lab=[];for(let y=25;y<=26;y++)for(let mo=1;mo<=12;mo++){if(y===26&&mo>11)break;lab.push("’"+y+"."+String(mo).padStart(2,"0"));}
   const drift=annual(c,"sale")/1200,nd=SIDO.reduce((s,r)=>s+annual(r.c,"sale"),0)/SIDO.length/1200;
