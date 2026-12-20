@@ -108,4 +108,22 @@ poi.http_get = FakeGet([hosp("삼성서울병원", "상급종합"), hosp("강남
 r = poi.hospital_rows_api("KEY")
 check([x[1] for x in r] == ["삼성서울병원", "강남세브란스병원"] and r[0][4] == "상급종합", f"병원 API {r}")
 
+# 노선 경로: 같은 선로를 두 방향 관계가 함께 써도 한 번만, KTX 는 빼고, 곧은 선은 줄인다
+geo = lambda pts: [{"lat": y, "lon": x} for x, y in pts]
+els = [
+    {"type": "relation", "id": 1, "tags": {"route": "subway", "ref": "2", "name": "서울 지하철 2호선: 내선순환", "colour": "#00A23F"},
+     "members": [{"type": "way", "ref": 10, "role": ""}, {"type": "way", "ref": 11, "role": ""}, {"type": "way", "ref": 12, "role": "platform"}]},
+    {"type": "relation", "id": 2, "tags": {"route": "subway", "ref": "2", "name": "서울 지하철 2호선: 외선순환", "colour": "#00A23F"},
+     "members": [{"type": "way", "ref": 10, "role": ""}]},
+    {"type": "relation", "id": 3, "tags": {"route": "train", "name": "경부선 KTX: 서울 → 부산"}, "members": [{"type": "way", "ref": 13, "role": ""}]},
+    {"type": "way", "id": 10, "geometry": geo([(127.00, 37.50), (127.01, 37.50), (127.02, 37.50), (127.03, 37.5001)])},
+    {"type": "way", "id": 11, "geometry": geo([(127.03, 37.50), (127.03, 37.51)])},
+    {"type": "way", "id": 12, "geometry": geo([(127.0, 37.4), (127.0, 37.41)])},
+    {"type": "way", "id": 13, "geometry": geo([(126.97, 37.55), (127.0, 37.3)])},
+]
+L = poi.build_lines(els)
+check(set(L) == {"2호선"}, f"노선 {set(L)}")
+check(len(L["2호선"]["p"]) == 2 and L["2호선"]["p"][0] == [127.0, 37.5, 127.03, 37.5001], f"경로 {L['2호선']['p']}")
+check(L["2호선"]["c"] == "#00A23F", "색")
+
 print("시험 통과")

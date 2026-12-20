@@ -21,7 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "poi" / "poi.json"
-ENT = ROOT / "poi" / "ent.json"           # 지하철 출입구(보고서 빌더의 ver8 교통 점수용, 지도에는 안 씀)
+ENT = ROOT / "poi" / "ent.json"
+LINES = ROOT / "poi" / "lines.json"       # 전철·지하철 노선 경로(지도에 얇은 선으로)           # 지하철 출입구(보고서 빌더의 ver8 교통 점수용, 지도에는 안 씀)
 KST = dt.timezone(dt.timedelta(hours=9))
 UA = {"User-Agent": "market-radar/1.0 (+https://github.com/whitecoffee86/market-radar)"}
 EPS = ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
@@ -279,6 +280,77 @@ def fetch_marts():
     return mart_rows(els)
 
 
+def simplify(pts, tol):
+    """Douglas–Peucker (경도·위도를 미터로 어림해 계산)"""
+    if len(pts) < 3:
+        return pts
+    k = math.cos(math.radians(pts[0][1]))
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        ax, ay = pts[a][0] * 111320 * k, pts[a][1] * 111320
+        bx, by = pts[b][0] * 111320 * k, pts[b][1] * 111320
+        dx, dy = bx - ax, by - ay
+        L = math.hypot(dx, dy) or 1e-9
+        best, bi = -1, -1
+        for i in range(a + 1, b):
+            px, py = pts[i][0] * 111320 * k, pts[i][1] * 111320
+            d = abs(dy * px - dx * py + bx * ay - by * ax) / L
+            if d > best:
+                best, bi = d, i
+        if best > tol:
+            keep[bi] = True
+            stack += [(a, bi), (bi, b)]
+    return [p for p, f in zip(pts, keep) if f]
+
+
+def build_lines(elements, tol=28):
+    """route 관계(멤버 목록) + 선로 way(geometry) → {노선: {"c": 색, "p": [[경도,위도,…], …]}}"""
+    ways = {e["id"]: e for e in elements if e["type"] == "way" and e.get("geometry")}
+    out = {}
+    for r in (e for e in elements if e["type"] == "relation"):
+        t = r.get("tags") or {}
+        lab = line_label(t)
+        if not lab or lab in ("KTX", "SRT", "ITX-청춘"):
+            continue
+        o = out.setdefault(lab, {"c": t.get("colour") or "", "ids": set()})
+        o["c"] = o["c"] or t.get("colour") or ""
+        for m in r.get("members", []):
+            if m["type"] == "way" and m["ref"] in ways and not str(m.get("role", "")).startswith("platform"):
+                o["ids"].add(m["ref"])
+    res = {}
+    for lab, o in out.items():
+        polys = []
+        for wid in sorted(o["ids"]):
+            g = [(p["lon"], p["lat"]) for p in ways[wid]["geometry"]]
+            if not any(in_south(x, y) for x, y in g):
+                continue
+            g = simplify(g, tol)
+            if len(g) >= 2:
+                polys.append([v for x, y in g for v in (round(x, 4), round(y, 4))])
+        if polys:
+            res[lab] = {"c": o["c"] or "#8A919C", "p": polys}
+    return res
+
+
+def fetch_lines():
+    els, seen = [], set()
+    for b in BOXES + EXTRA_BOXES:
+        log(f"  노선 경로 {bb(b)}")
+        ql = (f'[out:json][timeout:180];(rel["route"~"^(subway|light_rail|monorail)$"]({bb(b)});'
+              f'rel["route"="train"]["network"~"전철|도시철도|광역|지하철"]({bb(b)}););out body;'
+              f'way(r)["railway"];out geom;')
+        for e in overpass(ql):
+            k = (e["type"], e["id"])
+            if k not in seen:
+                seen.add(k)
+                els.append(e)
+        time.sleep(2)
+    return build_lines(els)
+
+
 def fetch_entrances():
     pts, seen = [], set()
     for b in BOXES + EXTRA_BOXES:
@@ -461,6 +533,19 @@ def main():
         log(f"  {len(ent)}곳")
     except Exception as e:
         log(f"::warning::출입구를 받지 못해 지난 것을 둡니다: {e}")
+
+    log("노선 경로(오픈스트리트맵)")
+    try:
+        L = fetch_lines()
+        if len(L) < 15:
+            raise RuntimeError(f"노선 {len(L)}개뿐")
+        txt = json.dumps({"v": 1, "src": "© OpenStreetMap 기여자", "at": dt.datetime.now(KST).strftime("%Y-%m-%d"),
+                          "note": "노선 이름 → c 색, p 선 목록(경도,위도,경도,위도,…)", "lines": L}, ensure_ascii=False, separators=(",", ":"))
+        LINES.parent.mkdir(parents=True, exist_ok=True)
+        LINES.write_text(txt + "\n", encoding="utf-8")
+        log(f"  노선 {len(L)}개 · 점 {sum(len(x) // 2 for v in L.values() for x in v['p']):,}개 · {len(txt.encode()) // 1024}KB")
+    except Exception as e:
+        log(f"::warning::노선 경로를 받지 못해 지난 것을 둡니다: {e}")
 
     log("백화점·대형마트(오픈스트리트맵)")
     try:
