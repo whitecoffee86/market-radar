@@ -15,6 +15,7 @@
 키와 키가 들어간 주소는 출력하지 않는다.
 """
 import datetime as dt
+import http.client
 import json
 import os
 import re
@@ -291,8 +292,11 @@ def pick_key(row, *needles, avoid=()):
 def population(key, old):
     if not key:
         return old
-    if old and old.get("pop") and not older(old.get("checked"), 30):
+    fresh = old and old.get("pop") and not older(old.get("checked"), 30)
+    gone = [sc for sc in POP_SIDO if fresh and not any(str(k).startswith(sc) for k in old["pop"])]   # 값이 하나도 없는 시도
+    if fresh and not old.get("fail") and not gone:
         return old
+    todo = {k: v for k, v in POP_SIDO.items() if not fresh or k in (old.get("fail") or []) or k in gone}   # 지난번에 못 받은 시도만 다시
     n = now()
     ym = f"{n.year}{n.month:02d}"
     ym = month_list("200001", ym)[-3]          # 두 달 전(집계가 늦게 올라올 수 있음)
@@ -302,13 +306,23 @@ def population(key, old):
     except Exception as e:  # noqa: BLE001
         log("인구: 지도 파일이 없어 건너뜀 " + type(e).__name__)
         return old
-    pop, miss, first = {}, [], True
-    for sc, stdg in POP_SIDO.items():
+    pop, miss, first, fail = (dict(old["pop"]) if fresh else {}), [], True, []
+    if fresh:
+        ym = old.get("ym") or ym
+    for sc, stdg in todo.items():
         q = {"serviceKey": key, "stdgCd": stdg, "srchFrYm": ym, "srchToYm": ym, "lv": 2, "regSeCd": 1,
              "type": "JSON", "numOfRows": 100, "pageNo": 1}
         try:
-            r = urllib.request.urlopen(POP_URL + "?" + urllib.parse.urlencode(q), timeout=30)
-            d = json.loads(r.read().decode("utf-8", "replace"))
+            d = None
+            for k in range(3):                       # 가끔 연결이 끊긴다 — 세 번까지
+                try:
+                    r = urllib.request.urlopen(POP_URL + "?" + urllib.parse.urlencode(q), timeout=40)
+                    d = json.loads(r.read().decode("utf-8", "replace"))
+                    break
+                except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException) as e2:
+                    if isinstance(e2, urllib.error.HTTPError) or k == 2:
+                        raise
+                    time.sleep(3 + k * 3)
         except urllib.error.HTTPError as e:
             body = e.read()[:400].decode("utf-8", "replace")
             if "NOT_REGISTERED" in body or e.code in (401, 403):
@@ -319,6 +333,7 @@ def population(key, old):
             continue
         except Exception as e:  # noqa: BLE001
             log(f"인구: {sc} 응답 없음 {type(e).__name__}")
+            fail.append(sc)
             continue
         rows = items_of(d)
         if first:
@@ -350,8 +365,11 @@ def population(key, old):
     if not pop:
         log("인구: 받은 값이 없어 지난 값을 씁니다.")
         return old
-    log(f"인구 {ym} · 시군구 {len(pop)}곳" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:8]}" if miss else ""))
-    return {"checked": now().isoformat(timespec="seconds"), "ym": ym, "pop": pop}
+    log(f"인구 {ym} · 시군구 {len(pop)}곳" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:8]}" if miss else "") + (f" · 다음에 다시 받을 시도 {fail}" if fail else ""))
+    out = {"checked": (old.get("checked") if fresh else now().isoformat(timespec="seconds")), "ym": ym, "pop": pop}
+    if fail:
+        out["fail"] = fail
+    return out
 
 
 def main():
