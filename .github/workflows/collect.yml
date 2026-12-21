@@ -69,6 +69,7 @@ jobs:
           python collect/test_silv.py
           python collect/test_offi.py
           python collect/test_rone.py
+          python collect/test_demand.py
           python collect/test_unsold.py
           python collect/test_rates.py
           python collect/test_news.py
@@ -141,6 +142,12 @@ jobs:
         env:
           RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
         run: python collect/rone.py
+      - name: 부동산원 주간 아파트 매매·전세 수급지수(매수심리)
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/demand.py
       - name: 국토부 미분양주택현황 (부동산원 제공)
         if: ${{ !inputs.probe }}
         env:

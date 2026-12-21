@@ -302,6 +302,7 @@ def summarize(regions, months, today, fresh_keys):
         apts, by = {}, collections.defaultdict(list)            # by[(단지, 면적대)] = [(yyyymmdd, 만원, 층, 표시, 전용)]
         cnt = [[0, 0] for _ in months]
         ppy = [[] for _ in months]
+        nh = [0] * len(months)                                   # 달마다 신고가(그때까지의 최고가를 넘은 거래) 건수
         for p in sorted(d.glob("*.json")) if d.exists() else []:
             f = json.loads(p.read_text(encoding="utf-8"))
             year = f["year"]
@@ -333,14 +334,21 @@ def summarize(regions, months, today, fresh_keys):
             meta = apts.get(seq, ["", "", "", 0, ""])
             if len(live) >= 3:
                 prev_top = 0
-                for x in live:                                   # 계약일 순서로 보며 그때까지의 최고가를 넘은 거래
-                    if str(x[0]) >= recent_from and x[1] > prev_top and prev_top:
-                        highs.append([x[0], geo, seq, meta[0], meta[1], typ, x[4], x[2], x[1], prev_top])
+                for k, x in enumerate(live):                     # 계약일 순서로 보며 그때까지의 최고가를 넘은 거래
+                    if x[1] > prev_top and prev_top:
+                        if str(x[0]) >= recent_from:
+                            highs.append([x[0], geo, seq, meta[0], meta[1], typ, x[4], x[2], x[1], prev_top])
+                        if k >= 2:                               # 앞선 거래가 2건 넘게 있어야 신고가로 센다
+                            mi = midx.get(str(x[0] // 100))
+                            if mi is not None:
+                                nh[mi] += 1
                     prev_top = max(prev_top, x[1])
             for x in lst:
                 k = (geo, seq, x[0] % 10000, x[4], x[2], x[1], x[0] // 10000)
                 if k in fresh_keys and not x[3] & FLAG_CANCEL:
                     fresh_out.append([x[0], geo, seq, meta[0], meta[1], typ, x[4], x[2], x[1], 1 if (len(live) >= 3 and x[1] >= top[1] and not x[3] & FLAG_CANCEL) else 0])
+        for i, row in enumerate(stats[geo]):
+            row.append(nh[i])
         out = []
         for seq, types in per.items():
             types.sort(key=lambda t: -t[1])
@@ -496,7 +504,7 @@ def main():
                     "colsHigh": ["계약일", "지도 구역", "단지", "단지명", "동", "면적대", "전용㎡", "층", "만원", "직전 최고 만원"],
                     "colsNew": ["알게 된 날", "계약일", "지도 구역", "단지", "단지명", "동", "면적대", "전용㎡", "층", "만원", "최고가 여부"],
                     "high": highs, "newCount": counts, "new": todays + [x for x in old_new if x[0] != day]})
-    write_json(DATA / "trade_stats.json", {"v": 1, "months": months, "cols": ["거래 건수", "해제 건수", "3.3㎡당 중위 만원(전용 기준)"], "geo": stats})
+    write_json(DATA / "trade_stats.json", {"v": 1, "months": months, "cols": ["거래 건수", "해제 건수", "3.3㎡당 중위 만원(전용 기준)", "신고가 건수(그때까지 최고가를 넘은 거래)"], "geo": stats})
     with (DATA / "apt_index.json").open("w", encoding="utf-8") as fh:
         fh.write('{"v":1,"cols":["단지","단지명","지도 구역","동","준공","거래 건수"],"apts":[\n')
         fh.write(",\n".join(json.dumps(a, ensure_ascii=False, separators=(",", ":")) for a in sorted(index, key=lambda a: (a[2], a[1]))))
