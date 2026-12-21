@@ -531,6 +531,17 @@ svg.radpick{cursor:crosshair}
 #gRad,#gPrc{pointer-events:none}
 .wn .wnl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}.wn li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:6px;font-size:13.5px;line-height:1.55}.wn .wi{font-size:16px;line-height:1.3}.wn small{color:var(--ink3);font-size:12px}
 .wnc{display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}.wnc:hover{border-color:var(--ink3)}
+.site{cursor:pointer;pointer-events:auto}.sitep2{stroke:#6c3fd1;stroke-width:2.2;stroke-linecap:round}.sitef{fill:#7c4dff;stroke:#fff;stroke-width:1.2}.sited{fill:#6c3fd1;stroke:#fff;stroke-width:1.5}
+.siter{fill:#7c4dff;stroke:#fff;stroke-width:1.2}.sitet{font-size:11px;font-weight:800;fill:#fff;dominant-baseline:middle}.site:hover .siter,.site:hover .sitef{fill:#5b2fd0}
+#gSite{pointer-events:none}
+.sitepn .sform{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:var(--soft);margin-bottom:10px}
+.sitepn input,.sitepn textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:7px 9px}
+.sitepn .srow{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sitepn .srow label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--ink3);font-weight:600}
+.sitepn .ff .pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.slist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.slist li{display:flex;gap:6px;align-items:stretch}
+.sopen{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--ink)}.sopen:hover{border-color:#7c4dff}
+.sopen b{display:block;font-size:13px}.sopen small{display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sdel{flex:none;width:34px;border:1px solid var(--line);background:var(--soft);border-radius:10px;cursor:pointer;color:var(--ink3)}.sdel:hover{color:var(--g4);border-color:var(--g4)}
 .seg.radmode{margin-top:10px}
 .prcctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.prcctl .seg{flex:none}.prcctl .seg button{padding:5px 10px}
 .prcour{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}.prcour input{width:78px;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-weight:700}
@@ -688,7 +699,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
 
 /* 청약 성적표 (실제 데이터) */
 #layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}#layers button{padding:6px 2px}
-.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tools .tool.hot{grid-column:1/-1}
 .tool{display:flex;align-items:center;gap:8px;min-width:0;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:8px 9px;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
 .tool:hover{border-color:var(--ink3)}.tool i{font-style:normal;font-size:19px;line-height:1;flex:none}
 .tool span{display:flex;flex-direction:column;min-width:0}.tool b{font-size:13px;font-weight:800;white-space:nowrap}.tool small{font-size:10.5px;color:var(--ink3);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -929,7 +940,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   <div class="stage">
     <div class="mapwrap" id="mapwrap">
       <svg id="map" role="group" aria-label="지역별 지도">
-        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gPark"></g><g id="gRad"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPoi"></g><g id="gPin"></g><g id="gPrc"></g>
+        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gPark"></g><g id="gRad"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPoi"></g><g id="gPin"></g><g id="gPrc"></g><g id="gSite"></g>
       </svg>
       <div class="legend glass" id="legend"></div>
       <nav class="mapnav glass" id="mapnav" aria-label="지도 이동" hidden></nav>
@@ -947,7 +958,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
       <div class="tip tipf" id="tipf" hidden></div>
       <div class="tattr" id="tattr" hidden></div>
       <div class="poim glass" id="poim" hidden role="group" aria-label="지도에 보일 생활시설"></div>
-      <div class="fltp glass" id="fltp" hidden role="dialog" aria-label="단지 필터"></div>
+      <div class="fltp glass" id="fltp" hidden role="dialog" aria-label="단지 필터"></div><div class="fltp glass sitepn" id="sitep" hidden role="dialog" aria-label="내 사업지"></div>
     </div>
     <header class="dock glass" id="dock">
       <div class="brandrow">
@@ -967,6 +978,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
         <button class="tool hot" data-tool="prc"><i aria-hidden="true">💰</i><span><b>분양가 가늠</b><small>핀 찍으면 적정가</small></span></button>
         <button class="tool" data-tool="rad"><i aria-hidden="true">📐</i><span><b>반경 분석</b><small>1·2·3km 시장</small></span></button>
         <button class="tool" data-tool="cmp"><i aria-hidden="true">⚖️</i><span><b>단지 비교</b><small id="cmpstamp">최대 3곳 나란히</small></span></button>
+        <button class="tool" data-tool="site"><i aria-hidden="true">📌</i><span><b>내 사업지</b><small id="sitestamp">이 브라우저에만 저장</small></span></button>
         <button class="tool" data-view="cy"><i aria-hidden="true">🏗️</i><span><b>청약 성적표</b><small id="cystamp">불러오는 중</small></span></button>
       </div>
     </header>
@@ -1552,7 +1564,7 @@ function viewLive(){
   clearTimeout(vcT);vcT=setTimeout(()=>{if(LVB&&!down&&!zraf){applyVB();drawLabels();}},350);}   // 혹시 멈춘 채 남으면 정리
 function viewCommit(){applyVB();}
 /* --u(글씨·핀을 화면 크기 그대로 두는 배율)는 그걸 쓰는 층에만 건다: 지도 타일·지역 면까지 다시 계산하지 않게 */
-const UG=[gLbl,$("#gPoi"),gPin,$("#gPark"),$("#gRad"),$("#gPrc")];
+const UG=[gLbl,$("#gPoi"),gPin,$("#gPark"),$("#gRad"),$("#gPrc"),$("#gSite")];
 function applyVB(){if(LVB){LVB=null;svg.style.transform="";}svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));const uu=unit().toFixed(4);if(uu!==applyVB.u){applyVB.u=uu;UG.forEach(g=>g.style.setProperty("--u",uu));}if(typeof tileQueue==="function")tileQueue();if(typeof poiQueue==="function")poiQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
 function flyTo(t,ms){
   cancelAnimationFrame(anim);if(typeof zoomStop==="function")zoomStop();
@@ -1680,7 +1692,7 @@ const ppyOf=a=>{const t=aptMain(a);return t[3]/(t[0]+.5)*PY;};      // 가장 �
 const CORE=v=>{const a=v.filter(t=>!t.dr&&t.fl>3);if(a.length)return a;const b=v.filter(t=>!t.dr);return b.length?b:v;};   // 중위 계산용: 1~3층·직거래 제외(남는 거래가 없으면 단계적으로 되돌림)
 const medOf=v=>{const x=v.slice().sort((a,b)=>a-b),m=x.length>>1;return x.length?(x.length%2?x[m]:(x[m-1]+x[m])/2):0;};
 function drawPins(){
-  drawRad();gPin.textContent="";PINBOX=[];poiQueue();svg.classList.remove("close");if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
+  drawRad();drawSites();gPin.textContent="";PINBOX=[];poiQueue();svg.classList.remove("close");if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
   const A=TR.apt[geo],P=geoLoad();if(!A||!P)return;
   const u=unit(),b=BY[geo].b,pad=(b[2]-b[0]+b[3]-b[1])*.15;
   const pts=[],cySeen={};A.apts.forEach(a=>{if(rdGone(geo,a,P))return;let q=rdPos(geo,a.id,P);const rd=rdOf(geo,a.id);
@@ -2754,7 +2766,9 @@ function radOpen(lon,lat){const x=(lon-124.5)*T_S,y=(38.75-lat)*180;let c=region
   if(!c){let bd=1e9;SGG.forEach(r=>{if(!r.b)return;const d=Math.hypot((r.b[0]+r.b[2])/2-x,(r.b[1]+r.b[3])/2-y);if(d<bd){bd=d;c=r.c;}});}
   const keepPrc=RADPICK==="prc";RADPICK=false;svg.classList.remove("radpick");$("#zrad").classList.remove("on");tip.hidden=true;navPush();if(keepPrc)RADPICK="prc";
   const md=RADPICK==="prc"||prcBusy()?"prc":"rad";RADPICK=false;location.hash="r-"+c+"-a"+md+lon.toFixed(5)+","+lat.toFixed(5);}
-function radAt(e){const r=svgOrigin(),u=unit();const [lon,lat]=xyToLonLat(vb[0]+(e.clientX-r.left)*u,vb[1]+(e.clientY-r.top)*u);radOpen(lon,lat);}
+function radAt(e){const r=svgOrigin(),u=unit();const [lon,lat]=xyToLonLat(vb[0]+(e.clientX-r.left)*u,vb[1]+(e.clientY-r.top)*u);
+  if(RADPICK==="site"){pickMode(false);SITEFORM={lon,lat};siteToggle(true);setTimeout(()=>{const n=$("#sfn");if(n)n.focus();},60);return;}
+  radOpen(lon,lat);}
 function drawRad(){
   const g=$("#gRad"),gp=$("#gPrc");g.textContent="";gp.textContent="";const c=radOf();if(!c)return;const p=poiXY(c.lon,c.lat),ky=180/111.32,kx=T_S/(111.32*Math.cos(c.lat*Math.PI/180)),pm=prcBusy(),R=pm?PRC.Rused||2:state.radR||1;
   if(pm)PRC.pts.forEach(q=>{const xy=poiXY(q.lon,q.lat),t=el("g",{style:"transform:translate("+xy[0].toFixed(3)+"px,"+xy[1].toFixed(3)+"px) scale(var(--u,1))"},gp);el("circle",{r:8.5,class:"pcn"},t);el("text",{y:.5,class:"pct"},t).textContent=q.i;});
@@ -2891,7 +2905,7 @@ function renderPrice(){
   const key=c.lon.toFixed(5)+","+c.lat.toFixed(5)+"|"+band+"|"+PRC.R;if(PRC.key!==key){PRC.key=key;PRC.sel=null;PRC.more=false;}
   const crumbs='<div class="dtop"><nav class="crumbs" aria-label="현재 위치"><button data-go="">전국</button><span class="arrow">›</span><button data-go="'+sido+'">'+esc(BY[sido].n)+'</button><span class="arrow">›</span><button data-go="'+sgg+'">'+esc(BY[sgg].n)+'</button><span class="arrow">›</span><span class="here">분양가 가늠</span></nav>'+dminBtn()+'<button class="x" data-go="'+sgg+'" aria-label="분양가 가늠 닫기">✕</button></div>';
   const our=Math.round(parseFloat(String(PRC.our).replace(/[^0-9.]/g,""))*10000)||null;
-  const head='<div class="dhead">'+crumbs+'<div class="rhead"><h1 class="rname">💰 이 자리 분양가 가늠</h1><button class="pinx" data-pinx>📍 핀 지우기</button></div>'+
+  const head='<div class="dhead">'+crumbs+'<div class="rhead"><h1 class="rname">💰 '+(siteAt(c.lon,c.lat)?"📌 "+esc(siteAt(c.lon,c.lat).n):"이 자리 분양가 가늠")+'</h1>'+(siteAt(c.lon,c.lat)?"":'<button class="pinx" data-sitehere>📌 내 사업지로 저장</button>')+'<button class="pinx" data-pinx style="margin-left:6px">📍 핀 지우기</button></div>'+(siteAt(c.lon,c.lat)&&siteAt(c.lon,c.lat).memo?'<p class="mute" style="margin-top:2px">📝 '+esc(siteAt(c.lon,c.lat).memo)+"</p>":"")+''+
     '<div class="seg radmode" role="group" aria-label="분석 종류">'+seg([["rad","📐 반경 분석"],["prc","💰 분양가 가늠"]],"prc","radmode")+"</div>"+
     '<div class="prcctl"><div class="seg sm" role="group" aria-label="면적">'+seg([["59","59㎡"],["84","84㎡"]],String(band),"prcb")+'</div><div class="seg sm" role="group" aria-label="비교 범위">'+seg(PRCK,String(PRC.R),"prcr")+'</div>'+
     '<div class="seg sm" role="group" aria-label="분양가상한제">'+seg([["0","상한제 미적용"],["1","상한제 적용"]],String(PRC.cap),"prccap")+'</div><label class="prcour">우리 분양가 <input id="prcour" type="text" inputmode="decimal" autocomplete="off" placeholder="예 12.5" value="'+esc(PRC.our)+'"> 억</label></div>'+
@@ -3614,10 +3628,49 @@ document.addEventListener("click",e=>{
   const kd=e.target.closest("#fltp [data-kind]");if(kd){KIND[kd.dataset.kind]=!KIND[kd.dataset.kind];if(!KIND.a&&!KIND.o)KIND.a=true;if(KIND.o&&state.sgg)offiLoad(state.sgg);fltApply();return;}
   if(e.target.closest("#fltp [data-fltclose]")||(!e.target.closest("#fltp")&&!$("#fltp").hidden)){$("#fltp").hidden=true;}
 });
-function toolSync(){document.querySelectorAll("[data-tool]").forEach(b=>{const t=b.dataset.tool;b.classList.toggle("on",t==="prc"?(RADPICK==="prc"||prcBusy()):t==="rad"?(RADPICK===true||(radBusy()&&!prcBusy())):t==="cmp"?!$("#cmpv").hidden:false);});
+/* 📌 내 사업지: 사업지 위치·적정가·메모를 이 브라우저(localStorage)에만 둔다. 서버·저장소·공유 링크로 나가지 않는다.
+   지도에 깃발로 보이고, 누르면 그 자리 '분양가 가늠'이 우리 분양가(적정가)를 넣은 채로 열린다 */
+let SITES=[];try{SITES=JSON.parse(localStorage.getItem("mh_sites")||"[]")||[];}catch(e){SITES=[];}
+let SITESHOW=true;try{SITESHOW=localStorage.getItem("mh_siteshow")!=="0";}catch(e){}
+let SITEFORM=null;                                          // 지금 쓰는 추가 칸 {lon,lat}
+const siteSave=()=>{try{localStorage.setItem("mh_sites",JSON.stringify(SITES));localStorage.setItem("mh_siteshow",SITESHOW?"1":"0");}catch(e){}};
+const siteAt=(lon,lat)=>SITES.find(s=>kmTo({lon,lat},s.lon,s.lat)<.05);
+const eokIn=v=>{const x=parseFloat(String(v||"").replace(/[^0-9.]/g,""));return x>0?x:null;};
+function drawSites(){const g=$("#gSite");if(!g)return;g.textContent="";if(!SITESHOW||state.view==="cy")return;
+  SITES.forEach(s=>{const xy=poiXY(s.lon,s.lat),t=el("g",{class:"site",role:"button",tabindex:"0","aria-label":s.n+" 분양가 가늠 열기",style:"transform:translate("+xy[0].toFixed(3)+"px,"+xy[1].toFixed(3)+"px) scale(var(--u,1))"},g);
+    el("path",{d:"M0 0 L0 -26",class:"sitep2"},t);el("path",{d:"M0 -26 L16 -21 L0 -16 Z",class:"sitef"},t);el("circle",{r:3.2,class:"sited"},t);
+    const lb=el("g",{transform:"translate(18,-21)"},t),tx=el("text",{class:"sitet",x:6,y:.5},lb);tx.textContent=s.n.length>10?s.n.slice(0,9)+"…":s.n;
+    const w=Math.max(30,tx.getComputedTextLength?tx.getComputedTextLength()+12:s.n.length*11);lb.insertBefore(el("rect",{x:0,y:-9,width:w,height:18,rx:9,class:"siter"}),tx);
+    const open=e=>{if(e){e.stopPropagation();e.preventDefault();}if(dragged)return;siteOpen(s.id);};t.addEventListener("click",open);t.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")open(e);});});}
+function siteOpen(id){const s=SITES.find(x=>x.id===id);if(!s)return;const p=s.p84||s.p59;PRC.band=s.p84?84:s.p59?59:PRC.band;PRC.our=p?String(p):"";
+  $("#sitep").hidden=true;pickMode(false);radOpenAs("prc",s.lon,s.lat);}
+function radOpenAs(md,lon,lat){const x=(lon-124.5)*T_S,y=(38.75-lat)*180;let c=regionAt(x,y);if(!c){let bd=1e9;SGG.forEach(r=>{if(!r.b)return;const d=Math.hypot((r.b[0]+r.b[2])/2-x,(r.b[1]+r.b[3])/2-y);if(d<bd){bd=d;c=r.c;}});}
+  navPush();location.hash="r-"+c+"-a"+md+lon.toFixed(5)+","+lat.toFixed(5);}
+function sitePanel(){const m=$("#sitep");if(m.hidden)return;
+  const f=SITEFORM;
+  m.innerHTML='<div class="fh"><b>📌 내 사업지</b><button class="fx" data-siteclose aria-label="닫기">✕</button></div>'+
+    '<p class="fn" style="margin:0 0 8px">이 브라우저에만 저장돼요. 서버·공유 링크로 나가지 않고, 다른 기기나 팀원에게는 안 보여요.</p>'+
+    (f?'<div class="sform"><div class="fl">새 사업지<span>'+f.lat.toFixed(5)+", "+f.lon.toFixed(5)+'</span></div>'+
+      '<input id="sfn" type="text" placeholder="이름 (예: 양주 ○○지구)" autocomplete="off" value="'+esc(f.n||"")+'">'+
+      '<div class="srow"><label>84㎡ 적정가 <input id="sf84" type="text" inputmode="decimal" placeholder="억" value="'+esc(f.p84||"")+'"></label><label>59㎡ 적정가 <input id="sf59" type="text" inputmode="decimal" placeholder="억" value="'+esc(f.p59||"")+'"></label></div>'+
+      '<input id="sfm" type="text" placeholder="메모 (선택)" autocomplete="off" value="'+esc(f.memo||"")+'">'+
+      '<div class="ff" style="border:0;padding-top:4px"><button type="button" data-sitecancel>취소</button><button type="button" class="pri" data-siteadd>저장</button></div></div>'
+     :'<div class="fc" style="margin-bottom:8px"><button type="button" data-sitepick>📍 지도에 찍어 추가</button><button type="button" data-sitepaste>📋 여러 곳 붙여넣기</button><button type="button" data-siteshow aria-pressed="'+SITESHOW+'">'+(SITESHOW?"🙈 지도에서 숨기기":"👁️ 지도에 보이기")+'</button></div>')+
+    (state.sitePaste&&!f?'<div class="sform"><div class="fl">붙여넣기<span>한 줄에 한 곳: 이름, 위도, 경도, 84적정가, 59적정가, 메모 (엑셀 칸 그대로 붙여도 돼요)</span></div><textarea id="sfp" rows="5" placeholder="양주 ○○지구	37.785	127.045	6.2	4.8	TF 검토"></textarea><div class="ff" style="border:0;padding-top:4px"><button type="button" data-sitepaste>닫기</button><button type="button" class="pri" data-siteimport>불러오기</button></div></div>':"")+
+    (SITES.length?'<ul class="slist">'+SITES.map(s=>'<li><button class="sopen" data-siteopen="'+s.id+'"><b>📌 '+esc(s.n)+"</b><small>"+[s.p84?"84㎡ "+s.p84+"억":"",s.p59?"59㎡ "+s.p59+"억":"",s.memo||""].filter(Boolean).map(esc).join(" · ")+'</small></button><button class="sdel" data-sitedel="'+s.id+'" aria-label="'+esc(s.n)+' 지우기">✕</button></li>').join("")+"</ul>"
+      :'<p class="mute" style="font-size:12.5px">아직 저장한 사업지가 없어요. 지도에 찍어 추가하거나, 분양가 가늠 화면에서 <b>📌 내 사업지로 저장</b>을 누르세요.</p>')+
+    (SITES.length?'<p class="fn">누르면 그 자리 분양가 가늠이 적정가를 넣은 채로 열려요 · 지운 건 되돌릴 수 없어요</p>':"");
+  siteDock();}
+function siteDock(){const m=$("#sitep"),d=$("#dock").getBoundingClientRect(),w=wrap.getBoundingClientRect();
+  if(MOB.matches){const top=Math.round(d.bottom-w.top+8);m.style.top=top+"px";m.style.left="8px";const g=sheetGeo();m.style.maxHeight=Math.max(220,g.H-g.tabH-visOf("peek",g)-(w.top+top)-10)+"px";}
+  else{m.style.top=Math.round(d.bottom-w.top+8)+"px";m.style.left=Math.round(d.left-w.left)+"px";m.style.maxHeight="";}}
+function siteToggle(open){const m=$("#sitep");m.hidden=open===undefined?!m.hidden:!open;if(!m.hidden){if(MOB.matches)setSnap("peek");sitePanel();}toolSync();}
+function toolSync(){document.querySelectorAll("[data-tool]").forEach(b=>{const t=b.dataset.tool;b.classList.toggle("on",t==="prc"?(RADPICK==="prc"||prcBusy()):t==="rad"?(RADPICK===true||(radBusy()&&!prcBusy())):t==="cmp"?!$("#cmpv").hidden:t==="site"?!$("#sitep").hidden||RADPICK==="site":false);});
+  const ss=$("#sitestamp");if(ss)ss.textContent=SITES.length?SITES.length+"곳 저장됨":"이 브라우저에만 저장";
   const cs=$("#cmpstamp");if(cs)cs.textContent=CMP.length?CMP.length+"곳 담김"+(CMP.length>=2?" · 열기":""):"최대 3곳 나란히";}
-function pickMode(m){RADPICK=m;svg.classList.toggle("radpick",!!m);$("#zrad").classList.toggle("on",!!m);toolSync();}
+function pickMode(m){RADPICK=m;svg.classList.toggle("radpick",!!m);$("#zrad").classList.toggle("on",!!m&&m!=="site");toolSync();}
 function toolGo(t){                                       // 첫 화면 도구: 핀이 이미 있으면 그 자리에서 바로 바꾸고, 없으면 지도에서 자리를 고르게 한다
+  if(t==="site"){siteToggle();return;}
   if(t==="cmp"){if(CMP.length>=2)cmpOpen();else toast("⚖️ 단지를 열고 <b>비교에 담기</b>를 눌러 2곳 이상 담으면 나란히 볼 수 있어요"+(CMP.length?" (지금 "+CMP.length+"곳)":""));toolSync();return;}
   const c=radOf();if(c&&state.sgg){location.hash="r-"+state.sgg+"-a"+t+c.lon.toFixed(5)+","+c.lat.toFixed(5);return;}
   if(RADPICK===(t==="prc"?"prc":true)){pickMode(false);toast("선택을 취소했어요");return;}
@@ -3659,6 +3712,19 @@ document.addEventListener("click",e=>{
   const cmm=e.target.closest("[data-cmpmode]");if(cmm){state.cmpMode=cmm.dataset.cmpmode;cmpRender();return;}
   if(e.target.closest("#zrad")){pickMode(RADPICK?false:true);if(RADPICK)toast("📐 분석할 지점을 지도에서 누르세요 <span style='opacity:.7'>(오른쪽 클릭·길게 누르기도 돼요)</span>");return;}
   const tl=e.target.closest("[data-tool]");if(tl){toolGo(tl.dataset.tool);return;}
+  if(e.target.closest("[data-siteclose]")){siteToggle(false);SITEFORM=null;return;}
+  if(e.target.closest("[data-sitepick]")){pickMode("site");if(MOB.matches)$("#sitep").hidden=true;toast("📌 사업지 자리를 지도에서 누르세요 <span style='opacity:.75'>· Esc 취소</span>");return;}
+  if(e.target.closest("[data-sitepaste]")){state.sitePaste=!state.sitePaste;sitePanel();return;}
+  if(e.target.closest("[data-siteshow]")){SITESHOW=!SITESHOW;siteSave();sitePanel();drawSites();return;}
+  if(e.target.closest("[data-sitecancel]")){SITEFORM=null;sitePanel();return;}
+  if(e.target.closest("[data-siteadd]")){const f=SITEFORM;if(!f)return;const n=($("#sfn").value||"").trim()||"사업지 "+(SITES.length+1);
+    SITES.push({id:"s"+Date.now().toString(36),n,lon:+f.lon.toFixed(6),lat:+f.lat.toFixed(6),p84:eokIn($("#sf84").value),p59:eokIn($("#sf59").value),memo:($("#sfm").value||"").trim()});SITEFORM=null;siteSave();sitePanel();drawSites();toolSync();toast("📌 <b>"+esc(n)+"</b> 저장했어요 · 이 브라우저에만 있어요");return;}
+  if(e.target.closest("[data-siteimport]")){const L=($("#sfp").value||"").split(/\r?\n/).map(x=>x.split(/\t|,/).map(y=>y.trim())).filter(x=>x.length>=3);let k=0;
+    L.forEach(x=>{const la=parseFloat(x[1]),lo=parseFloat(x[2]);if(!(la>33&&la<39&&lo>124&&lo<132))return;SITES.push({id:"s"+Date.now().toString(36)+k,n:x[0]||"사업지",lon:lo,lat:la,p84:eokIn(x[3]),p59:eokIn(x[4]),memo:x.slice(5).join(", ")});k++;});
+    siteSave();state.sitePaste=false;sitePanel();drawSites();toolSync();toast(k?"📌 "+k+"곳 불러왔어요":"불러온 곳이 없어요 · 위도·경도 칸을 확인해 주세요");return;}
+  const sdl=e.target.closest("[data-sitedel]");if(sdl){SITES=SITES.filter(x=>x.id!==sdl.dataset.sitedel);siteSave();sitePanel();drawSites();toolSync();return;}
+  const sop=e.target.closest("[data-siteopen]");if(sop){siteOpen(sop.dataset.siteopen);return;}
+  if(e.target.closest("[data-sitehere]")){const c=radOf();if(!c)return;SITEFORM={lon:c.lon,lat:c.lat,p84:PRC.band===84?PRC.our:"",p59:PRC.band===59?PRC.our:""};siteToggle(true);setTimeout(()=>{const n=$("#sfn");if(n)n.focus();},60);return;}
   if(e.target.closest("[data-pinx]")){pinClear();return;}
   const rmd=e.target.closest("[data-radmode]");if(rmd){const c=radOf();if(c&&state.sgg)location.hash="r-"+state.sgg+"-a"+rmd.dataset.radmode+c.lon.toFixed(5)+","+c.lat.toFixed(5);return;}
   const prP=e.target.closest("[data-prccap]");if(prP){PRC.cap=+prP.dataset.prccap;renderDrawer();return;}
@@ -3754,6 +3820,7 @@ addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!$("#guide").hidden){guideClose();return;}
   if(e.key==="Escape"&&state.view==="cy"){location.hash="";return;}
   if(e.key==="Escape"&&RADPICK){pickMode(false);toast("선택을 취소했어요");return;}
+  if(e.key==="Escape"&&!$("#sitep").hidden&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)){siteToggle(false);return;}
   if(e.key==="Escape"&&radBusy()&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){pinClear();return;}
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)||document.activeElement.isContentEditable;
   if((e.key==="Escape"||e.key==="Backspace")&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&navTarget()){e.preventDefault();navBack();}
