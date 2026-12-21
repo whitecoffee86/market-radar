@@ -216,14 +216,14 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 :root[data-theme="dark"] #map.tiles #gTile .tl{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}
 :root[data-theme="dark"] #map.tlight #gTile .tl{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map.tiles #gTile .tl{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}:root:not([data-theme="light"]) #map.tlight #gTile .tl{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}}
-#map.tiles .area{fill-opacity:.5}#map.tiles .area.sel{fill-opacity:.38}#map.tiles .dng.on{fill-opacity:.46}#map.tiles .dng.na{fill-opacity:.18}
+#map.tiles .area{fill-opacity:.5}#map.tiles.close .area,#map.tiles.close .area.sel{fill-opacity:.16}#map.tiles.close .dng.on{fill-opacity:.16}#map.tiles .area.sel{fill-opacity:.38}#map.tiles .dng.on{fill-opacity:.46}#map.tiles .dng.na{fill-opacity:.18}
 #map.tiles #gCtx path{fill-opacity:.25}
 /* 생활시설(역·학교·병원·마트) */
 .poi{pointer-events:auto;cursor:default}
 .poi text{font-family:var(--fb);text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .poi .pc{stroke:var(--card);stroke-width:1.8;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .poi .pl{font-size:9.5px;font-weight:800;fill:#fff}
-.poi .pn{font-size:10.5px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round;dominant-baseline:hanging}
+.poi .pn{font-size:10.5px;font-weight:700;fill:var(--ink);text-anchor:middle;dominant-baseline:hanging}
 .poi.e .pc,.poi.m .pc,.poi.h .pc{fill:#2F9E44}.poi.H .pc{fill:#E03131}.poi.D .pc,.poi.M .pc{fill:#7048E8}
 .poi.s .sb,.poi.r .sb{fill:var(--card);stroke:var(--ink2);stroke-width:1.2;filter:drop-shadow(0 1px 3px rgba(0,0,0,.3))}
 .poi.r .sb{stroke:#1C6FD1;stroke-width:1.6}
@@ -466,7 +466,9 @@ a.ev,button.ev{cursor:pointer}a.ev:hover b,button.ev:hover b{text-decoration:und
 .pin .roof{fill:color-mix(in srgb,var(--hc) 72%,#000)}
 .pin .rf{stroke:color-mix(in srgb,var(--hc) 72%,#000);stroke-width:3;stroke-linejoin:round}
 .pin .pv{font-family:var(--fb);font-size:12.5px;font-weight:700;fill:#fff;text-anchor:middle;font-variant-numeric:tabular-nums}
-.pin .pn{font-family:var(--fb);font-size:11px;font-weight:600;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--halo);stroke-width:3px;stroke-linejoin:round}
+.pin .pn{font-family:var(--fb);font-size:11.5px;font-weight:700;fill:var(--ink);text-anchor:middle}
+.pin .pnb,.poi .pnb{fill:var(--card);stroke:var(--line,#dde2e8);stroke-width:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+.pin.on .pnb{fill:var(--ink);stroke:var(--ink)}.pin.on .pn{fill:var(--card)}
 .pin:hover .hout,.pin:focus-visible .hout{stroke:var(--ink)}
 .pin:focus-visible,.dong:focus-visible{outline:none}
 .pin.on .pv{fill:var(--card)}
@@ -638,11 +640,11 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   .search{grid-column:2;grid-row:1}
   #theme{grid-column:3;grid-row:1}
   .logo::after{left:9px;top:9px}
-  .search input{height:40px;font-size:16px;padding-right:12px}
+  .search input{height:38px;font-size:16px;padding-right:12px}
   .search::before{top:13px}.search::after{top:25px}
   #theme{width:40px;height:40px}
   #layers{grid-column:1/-1;grid-row:2}
-  #layers button{padding:7px 2px;font-size:13.5px}
+  #layers button{padding:6px 2px;font-size:13.5px}
   .brief,.drawer{position:fixed;z-index:7;left:0;right:0;top:var(--stop,45vh);bottom:var(--tabH,60px);width:auto;max-width:none;border-radius:20px 20px 0 0;border-width:1px 0 0;
     background:linear-gradient(var(--ink3),var(--ink3)) 50% 8px/40px 4px no-repeat,var(--card);-webkit-backdrop-filter:none;backdrop-filter:none;
     transform:translateY(var(--sy,40vh))!important;transition:transform .34s cubic-bezier(.2,.8,.2,1);overflow:hidden!important;overscroll-behavior:contain;box-shadow:0 -8px 28px rgba(10,20,35,.18)}
@@ -654,6 +656,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   .rname{font-size:27px}
   .app.sfull .brief,.app.sfull .drawer{overflow-y:auto!important}
   .app.sdrag .brief,.app.sdrag .drawer{transition:none}
+  .app.lgoff .legend{display:none}
   .legend{top:var(--stop,120px);left:8px;bottom:auto;width:auto;display:grid;grid-template-columns:136px auto;column-gap:10px;align-items:center;padding:7px 9px;border-radius:12px}
   .legend .lt,.legend .lth,.legend .note{display:none}
   .legend.lreg .lt{display:block;grid-column:1/-1;font-size:11px;margin-bottom:4px}
@@ -1329,7 +1332,7 @@ function lonlatXY(geo,p){                                       // geo.json 을 
 const ppyOf=a=>{const t=aptMain(a);return t[3]/(t[0]+.5)*PY;};      // 가장 최근 거래의 3.3㎡당 만원(전용 기준, 면적대 가운데값으로 어림)
 const medOf=v=>{const x=v.slice().sort((a,b)=>a-b),m=x.length>>1;return x.length?(x.length%2?x[m]:(x[m-1]+x[m])/2):0;};
 function drawPins(){
-  gPin.textContent="";PINBOX=[];poiQueue();if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
+  gPin.textContent="";PINBOX=[];poiQueue();svg.classList.remove("close");if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
   const A=TR.apt[geo],P=geoLoad();if(!A||!P)return;
   const u=unit(),b=BY[geo].b,pad=(b[2]-b[0]+b[3]-b[1])*.15;
   const pts=[],cySeen={};A.apts.forEach(a=>{if(rdGone(geo,a,P))return;let q=rdPos(geo,a.id,P);const rd=rdOf(geo,a.id);
@@ -1378,6 +1381,7 @@ function drawPins(){
       hover(g,"<b>"+esc(k)+"</b><br>단지 "+all[k]+"곳 · 3.3㎡당 "+pp.toLocaleString("ko-KR")+"만원<br><span>단지별 최근 거래의 중위값 · 전용 기준 · 누르면 확대</span>");});
     return;
   }
+  svg.classList.add("close");
   const sel=state.cx,kept=[],sm=MOB.matches,GX=sm?90:64,GY=sm?78:60,act=a=>a.t.reduce((s2,t)=>s2+t[7],0);   // 가까이서: 단지마다 집 모양. 겹치면 최근 1년 거래가 많은 단지만(휴대폰은 더 넓게 띄움)
   pts.sort((x,y)=>(y.a.id===sel)-(x.a.id===sel)||act(y.a)-act(x.a)||y.a.c-x.a.c);
   pts.forEach(x=>{const sx=x.p[0]/u,sy=x.p[1]/u,on=x.a.id===sel;
@@ -1391,7 +1395,8 @@ function drawPins(){
     el("path",{d:"M-26,-37h52v25a4,4 0 0 1 -4,4H5L0,0L-5,-8H-22a4,4 0 0 1 -4,-4Z",class:"house"},g);
     el("path",{d:"M-32,-35L0,-57L32,-35Z",class:"roof rf"},g);
     el("text",{x:0,y:-17,class:"pv"},g).textContent=cyR?(rdYm(rd[3])||"공사 중"):eokS(t[3]);
-    el("text",{x:0,y:13,class:"pn"},g).textContent=nm;
+    const nw=[...nm].reduce((w2,ch)=>w2+(/[\x00-\x7f]/.test(ch)?6.6:11.6),0)+12;el("rect",{class:"pnb",x:-nw/2,y:2,width:nw,height:17,rx:8.5},g);
+    el("text",{x:0,y:14.5,class:"pn"},g).textContent=nm;
     g.addEventListener("click",()=>{if(!dragged)go(code);});g.addEventListener("keydown",keyGo(code));
     hover(g,cyR?"<b>"+esc(rd[2])+"</b><br>🏗️ "+esc(a.n)+" 재건축 중"+(rd[3]?" · "+rdYm(rd[3])+" 입주 예정":"")+"<br><span>옛 단지 마지막 거래 "+ymdS(lastOf(a))+"</span>"
       :"<b>"+esc(a.n)+"</b><br>"+t[0]+"㎡ "+eok(t[3])+(isHigh(t)&&!old?" · "+hiWord():"")+"<br><span>"+ymdS(t[2])+" · "+t[4]+"층"+(old?" · 1년 넘게 거래 없음":"")+"</span>");
@@ -2409,7 +2414,9 @@ function renderCy(){
 const sheetEl=()=>state.sido?drawer:brief;
 function sheetGeo(){const tb=$("#tabbar"),tabH=tb?tb.offsetHeight:0,top=Math.round(dock.getBoundingClientRect().bottom)+8,H=innerHeight;return {top,tabH,H,sh:Math.max(140,H-tabH-top)};}
 function peekPx(){
-  const S=sheetEl(),f=S.querySelector(state.sido?".dhead":".headline")||S.querySelector(".sec");
+  const S=sheetEl(),rh=state.sido&&S.querySelector(".dhead .rhead");
+  if(rh){const y=rh.getBoundingClientRect().bottom-S.getBoundingClientRect().top+S.scrollTop;if(y>0)return Math.max(92,Math.min(170,Math.round(y+4)));}   // 지역·단지: 이름 줄까지만 보이고 지도를 넓게
+  const f=S.querySelector(state.sido?".dhead":".headline")||S.querySelector(".sec");
   const p=f?(f.classList.contains("sec")?f.offsetTop-4:f.offsetTop+f.offsetHeight+(state.sido?2:8)):150;
   return Math.max(118,Math.min(state.sido?240:230,p));
 }
@@ -2594,7 +2601,7 @@ function poiDraw(){
     }else{
       el("circle",{class:"pc",r:o.k==="H"?8.5:7.5},g);
       el("text",{class:"pl",y:.5},g).textContent=POI_L[o.k]||"·";
-      if((showNm||(o.k==="H"&&k>=60))&&free(o.x/u-36,o.y/u+3,72,14)){const sn="emh".includes(o.k)?o.n.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(?=\S{2,}(초등|중|고등)학교$)/,"").replace(/등학교$/,"").replace(/학교$/,""):o.n,t=el("text",{class:"pn",y:10},g);t.textContent=sn.length>12?sn.slice(0,11)+"…":sn;}   // 학교는 '원촌초'처럼 짧게
+      if((showNm||(o.k==="H"&&k>=60))&&free(o.x/u-36,o.y/u+3,72,14)){const sn="emh".includes(o.k)?o.n.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(?=\S{2,}(초등|중|고등)학교$)/,"").replace(/등학교$/,"").replace(/학교$/,""):o.n,tx=sn.length>12?sn.slice(0,11)+"…":sn,tw=[...tx].reduce((w2,ch)=>w2+(/[\x00-\x7f]/.test(ch)?6:10.6),0)+10;el("rect",{class:"pnb",x:-tw/2,y:9,width:tw,height:15,rx:7.5},g);const t=el("text",{class:"pn",y:11},g);t.textContent=tx;}   // 학교는 '원촌초'처럼 짧게
     }
     g.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML="<b>"+esc(o.n)+"</b><br><span>"+esc(POI_K[o.k]||"")+(o.e&&(o.k==="s"||o.k==="r")?" · "+esc(o.e.split("|").join(", ")):o.e?" · "+esc(o.e):"")+"</span>";placeTip(e);});
     g.addEventListener("pointerleave",()=>{tip.hidden=true;});
@@ -2639,7 +2646,8 @@ function mapNav(){
   if(key!==navKey){navKey=key;
     n.innerHTML=(T?'<button class="nb" data-navback title="뒤로 (Backspace)">◀ <span>'+esc(T.lab)+"</span></button>":"")+(state.sido?'<button class="nh" data-go="" title="전국 지도로" aria-label="전국 지도로">🗺️<span class="t"> 전국</span></button>':"");}
   n.hidden=false;
-  const w=$("#mapwrap").getBoundingClientRect(),a=(MOB.matches?$("#legend"):$("#dock")).getBoundingClientRect();
+  app.classList.toggle("lgoff",MOB.matches&&!!state.sgg&&state.layer!=="inc"&&state.layer!=="reg");
+  const w=$("#mapwrap").getBoundingClientRect(),a=(MOB.matches&&!app.classList.contains("lgoff")?$("#legend"):$("#dock")).getBoundingClientRect();
   n.style.top=Math.max(8,Math.round(a.bottom-w.top+8))+"px";
 }
 function go(c){tip.hidden=true;const h=c?"r-"+c:"";if(location.hash.replace("#","")===h){route();return;}location.hash=h;}
