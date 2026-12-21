@@ -43,9 +43,10 @@ THEMES = [   # (열쇠, 제목 낱말) — 앞에 있을수록 먼저 붙는다.
     ("life", r"주차|침수|노후 ?(주택|아파트|시설|도심)|상권|공실|치안|횡단보도|보행로|통학로"),
 ]
 THEMER = [(k, re.compile(v)) for k, v in THEMES]
-WANT = re.compile(r"숙원|유치|촉구|건의|청원|신설|개통|착공|확정|예타|예비타당성|선정|추진|조기|연장|확충|건립|조성|반영|첫 ?삽|기공")
+WANT = re.compile(r"숙원|유치|촉구|건의|청원|신설|개통|착공|확정|예타|예비타당성|선정|추진|조기|연장|확충|건립|조성|반영|첫 ?삽|기공|전철화|복선화|추가 ?검토")
 WORRY = re.compile(r"반대|갈등|반발|철회|백지화|무산|지연|표류|우려|불만|민원|피해|논란|중단|좌초|취소|소송|집회|시위|규탄")
-NOISE = re.compile(r"후원|기부|봉사|나눔|성금|김장|축제 ?개막|공연 ?안내|부고|인사\b|동정|날씨|경기 ?결과|[0-9]+-[0-9]+ ?(승|패)")
+NOISE = re.compile(r"후원|기부|봉사|나눔|성금|김장|축제 ?개막|공연 ?안내|부고|인사\b|동정|날씨|경기 ?결과|[0-9]+-[0-9]+ ?(승|패)|노인 ?일자리|공공 ?일자리|일자리 ?모집|채용|참여자 ?모집")
+SOLVED = re.compile(r"해소|해결|풀었다|풀려|일단락|합의|타결")
 
 Q_WANT = "(숙원사업 OR 유치 OR 촉구 OR 연장 OR 신설 OR 착공 OR 건립)"
 Q_WORRY = "(반대 OR 갈등 OR 반발 OR 백지화 OR 지연 OR 기피시설 OR 주민 민원)"
@@ -75,7 +76,7 @@ def classify(t):
     th = [k for k, r in THEMER if r.search(t)]
     if not th or NOISE.search(t):
         return None
-    kind = "x" if WORRY.search(t) else "w" if WANT.search(t) else "i"
+    kind = "x" if WORRY.search(t) and not SOLVED.search(t) else "w" if WANT.search(t) else "i"
     return th, kind
 
 
