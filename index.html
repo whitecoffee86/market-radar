@@ -542,6 +542,14 @@ svg.radpick{cursor:crosshair}
 .sopen{flex:1;min-width:0;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--ink)}.sopen:hover{border-color:#7c4dff}
 .sopen b{display:block;font-size:13px}.sopen small{display:block;font-size:11.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sdel{flex:none;width:34px;border:1px solid var(--line);background:var(--soft);border-radius:10px;cursor:pointer;color:var(--ink3)}.sdel:hover{color:var(--g4);border-color:var(--g4)}
+.phero{margin-top:14px;border:1px solid color-mix(in srgb,var(--s2) 35%,transparent);background:color-mix(in srgb,var(--s2) 7%,var(--card));border-radius:16px;padding:14px 14px 12px}
+.phero .ph1{display:flex;flex-direction:column;gap:2px}.phero .ph1 .k{font-size:13px;font-weight:800;color:var(--s2)}.phero .ph1 b{font-size:32px;font-weight:900;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}.phero .ph1 small{font-size:12px;color:var(--ink3)}
+.psc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.psc div{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 9px;display:flex;flex-direction:column;gap:1px}
+.psc div.on{border-color:var(--s2);box-shadow:0 0 0 1px var(--s2) inset}.psc span{font-size:12px;font-weight:800}.psc b{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums}.psc small{font-size:10.5px;color:var(--ink3)}
+.pg{margin:12px 4px 4px}.pgb{position:relative;height:10px;border-radius:5px;background:var(--soft)}.pgr{position:absolute;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,var(--s3),var(--s2))}
+.pgt{position:absolute;top:-3px;width:2px;height:16px;margin-left:-1px;background:var(--ink);opacity:.55;border-radius:1px}.pgo{position:absolute;top:-6px;width:4px;height:22px;margin-left:-2px;background:var(--g4);border-radius:2px}.pgo b{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--g4);white-space:nowrap}
+.pour2{margin:10px 0 2px;font-size:13px;font-weight:700}.pour2.mute{font-weight:500}
+.pwhy{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;color:var(--ink2)}.pwhy li b:first-child{color:var(--s2);margin-right:2px}.pwhy small{display:block;color:var(--ink3);font-size:11.5px}
 .seg.radmode{margin-top:10px}
 .prcctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.prcctl .seg{flex:none}.prcctl .seg button{padding:5px 10px}
 .prcour{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2)}.prcour input{width:78px;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-weight:700}
@@ -2842,7 +2850,7 @@ function bandRows(geo,id,lo,hi,days){                 // 그 단지·면적대�
   return {rows,wait};}
 function prcPool(){                                   // 찍은 자리 둘레 8km 상자 안 단지 위치(한 번만 추림)
   const P=geoLoad(),c=radOf();if(!P||!c)return null;const key=c.lon.toFixed(5)+","+c.lat.toFixed(5);if(PRC.poolKey===key&&PRC.pool)return PRC.pool;
-  const dLat=8/111.32,dLon=8/(111.32*Math.cos(c.lat*Math.PI/180)),out=[];
+  const dLat=13/111.32,dLon=13/(111.32*Math.cos(c.lat*Math.PI/180)),out=[];
   for(const k in P){const q=P[k];if(Math.abs(q[1]-c.lat)>dLat||Math.abs(q[0]-c.lon)>dLon)continue;const i=k.indexOf("|");out.push({k,geo:k.slice(0,i),id:k.slice(i+1),lon:q[0],lat:q[1]});}
   PRC.pool=out;PRC.poolKey=key;return out;}
 function prcCands(c,R,band){                          // 반경 안 후보와 유사도(100점에서 거리 최대 40 · 연식 최대 45 · 최근 1년 거래가 적으면 최대 15 뺌)
@@ -2859,29 +2867,44 @@ function prcPrice(x,band){                            // 최근 6개월(2건이 
   if(!B.wait&&B.rows.filter(t=>!t.dr&&t.fl>3).length<2){B=bandRows(x.geo,x.id,lo,hi,365);win=12;}
   if(B.wait)return {wait:true};const c=CORE(B.rows);if(!c.length)return {n:0};
   return {med:medOf(c.map(r=>r.p)),pp:medOf(c.map(r=>r.p/(r.ar/PY))),n:c.length,all:B.rows.length,win};}
-function prcBase(c,R,band,opt){                       // 고른 단지(없으면 유사도 상위 6곳)의 유사도 가중 평균
-  let R2=R,C;if(!R){for(const r of [1,2,3,5]){R2=r;C=prcCands(c,r,band);if(C.wait||C.L.filter(x=>!(opt&&opt.skip&&opt.skip(x))).length>=6)break;}}else C=prcCands(c,R,band);
-  let L=C.L;if(opt&&opt.skip)L=L.filter(x=>!opt.skip(x));
-  const pick=opt&&opt.sel?L.filter(x=>opt.sel.has(x.k)):L.slice(0,6);
+function prcBase(c,R,band,opt){                       // 고른 단지(없으면 새 아파트 위주로 유사도 상위)의 유사도 가중 평균
+  opt=opt||{};const sk=x=>!(opt.skip&&opt.skip(x)),RS=R?[R]:[1,2,3,5];   // 새 아파트(준공 10년 → 15년 이내)가 3곳 넘게 나올 때까지 반경을 넓힌다
+  let R2=RS[0],C={wait:false,L:[]},L=[],pick=null,tier=99,cw=false,pw=false;
+  if(opt.sel){for(const r of RS){R2=r;C=prcCands(c,r,band);if(C.wait)cw=true;L=C.L.filter(sk);if(L.filter(x=>opt.sel.has(x.k)).length>=opt.sel.size)break;}pick=L.filter(x=>opt.sel.has(x.k));tier=null;}
+  else{const tiers=opt.newOnly?[10,15,99]:[99];
+    out:for(const tm of tiers)for(const r of RS){C=prcCands(c,r,band);if(C.wait)cw=true;const L0=C.L.filter(sk),T2=[];
+      for(const x of L0){if(tm<99&&(x.age==null||x.age>tm))continue;const q=prcPrice(x,band);x.pr=q;if(q.wait){pw=true;continue;}if(q.n)T2.push(x);if(T2.length>=6)break;}   // 값이 나오는 단지만 센다(못 받은 건 받으러 보내 두고 넘어간다)
+      if(T2.length>=(tm>=99?4:3)||(tm>=99&&r===RS[RS.length-1])){pick=T2;tier=tm;R2=r;L=L0;break out;}}}
+  C={wait:cw||pw};
   let wait=C.wait,sw=0,sv=0,sp=0;const used=[];
-  pick.forEach(x=>{const r=prcPrice(x,band);x.pr=r;if(r.wait){wait=true;return;}if(!r.n)return;const w=x.sc;sw+=w;sv+=w*r.med;sp+=w*r.pp;used.push(x);});
-  return {wait,R:R2,L,pick,used,B:sw?sv/sw:null,BP:sw?sp/sw:null};}
+  const b=opt&&opt.b||0,adj=x=>x.age==null?1:Math.exp(-b*Math.min(x.age,25));let sn=0,spn=0;
+  pick.forEach(x=>{const r=prcPrice(x,band);x.pr=r;if(r.wait){wait=true;return;}if(!r.n)return;const w=x.sc;sw+=w;sv+=w*r.med;sp+=w*r.pp;sn+=w*r.med*adj(x);spn+=w*r.pp*adj(x);x.adj=adj(x);used.push(x);});
+  return {wait,R:R2,L,pick,used,tier,B:sw?sv/sw:null,BP:sw?sp/sw:null,BN:sw?sn/sw:null,BPN:sw?spn/sw:null};}
+function prcSlope(c,band){                            // 연식 1년에 값이 얼마나 빠지나(로그 기울기): 찍은 자리 3km(모자라면 5km) 단지들의 최근 1년 3.3㎡당과 연식으로
+  const key=c.lon.toFixed(4)+","+c.lat.toFixed(4)+"|"+band;if(PRC.slK===key&&PRC.sl)return PRC.sl;let wait=false,o=null;
+  for(const R of [3,5]){const C=prcCands(c,R,band);if(C.wait){wait=true;break;}const P=[];
+    C.L.slice(0,80).forEach(x=>{if(x.age==null||x.age>15)return;const r=prcPrice(x,band);if(r.wait){wait=true;return;}if(r.n)P.push({x:x.age,y:Math.log(r.pp),w:Math.min(r.n,10)});});
+    if(P.length>=6){const sw=P.reduce((t,p)=>t+p.w,0),mx=P.reduce((t,p)=>t+p.w*p.x,0)/sw,my=P.reduce((t,p)=>t+p.w*p.y,0)/sw,vx=P.reduce((t,p)=>t+p.w*(p.x-mx)**2,0)/sw;
+      if(vx>=6){const b0=P.reduce((t,p)=>t+p.w*(p.x-mx)*(p.y-my),0)/sw/vx;o={b:Math.max(-.03,Math.min(0,b0)),raw:b0,n:P.length,R};break;}}}
+  if(!o)o={b:-.015,raw:null,n:0,R:5,def:true};if(!wait){PRC.sl=o;PRC.slK=key;}o.wait=wait;return o;}
 function prcIdx(geo,notice){                          // 공고 주 → 최근 주 부동산원 매매지수 변화(시점 보정). 조사 지역이 아니면 시도
   if(!RO||!RO.sale)return null;const a=RO.sale[geo]||RO.sale[String(geo).slice(0,2)];if(!a)return null;
   let w=-1;for(let i=0;i<RO.weeks.length;i++){if(RO.weeks[i]<=notice)w=i;else break;}let e=a.length-1;while(e>=0&&a[e]==null)e--;
   return w<0||a[w]==null||e<0?null:a[e]/a[w];}
-function prcEvid(c,band){                             // 5km 안 최근 3년 민영 첫 분양: 분양가(오늘 값으로 환산) ÷ 그 자리 유사 단지 시세
+function prcEvid(c,band,b,RE){                        // RE km 안 최근 3년 민영 첫 분양: 분양가(오늘 값으로 환산) ÷ 그 자리 '새 아파트 환산' 시세
   const CP=cyGeoLoad(),S=silvLoad();if(!CP||!CY.data)return {wait:true,L:[]};
   const since=new Date(Date.now()-3*365*864e5).toISOString().slice(0,10),bk=band===84?"m":"s",lo=PKB[band][0],hi=PKB[band][1];let wait=false;
-  const L=CY.data.apt.filter(a=>a.kind==="민영"&&!a.minor&&CP[a.id]&&(a.notice||"")>=since&&kmTo(c,CP[a.id][0],CP[a.id][1])<=5).map(a=>{
+  const L=CY.data.apt.filter(a=>a.kind==="민영"&&!a.minor&&CP[a.id]&&(a.notice||"")>=since&&kmTo(c,CP[a.id][0],CP[a.id][1])<=(RE||5)).map(a=>{
     const q=CP[a.id],d=kmTo(c,q[0],q[1]),p=pkPrice(a,band);if(!p)return null;
     const k=prcIdx(a.geo,a.notice),pa=k?p*k:p,yr=+a.notice.slice(0,4);
-    const Bi=prcBase({lon:q[0],lat:q[1]},2,band,{skip:x=>x.d<.35&&x.a.y&&x.a.y>=yr});if(Bi.wait)wait=true;   // 그 단지 자신(입주 뒤 거래)은 뺀다
+    const Bi=prcBase({lon:q[0],lat:q[1]},0,band,{skip:x=>x.d<.35&&x.a.y&&x.a.y>=yr,b,newOnly:true});if(Bi.wait)wait=true;   // 그 단지 자신(입주 뒤 거래)은 뺀다
+    const ty=(a.types||[]).filter(t=>t.ar>=lo&&t.ar<hi&&t.supAr),sr=ty.length?ty.reduce((t,x)=>t+x.supAr/x.ar,0)/ty.length:null;   // 공급÷전용
     const sb=a.sum&&a.sum.bands&&a.sum.bands[bk],okS=a.status==="ok";
     const rate=okS?(sb&&sb.units?sb.r1/sb.units:a.sum&&a.sum.r1Rate):null,miss=okS&&sb&&sb.units?Math.max(0,sb.units-(sb.r1||0)-(sb.r2||0)):okS&&a.sum?a.sum.shortUnits||0:null;
     const sv=S&&S.cy&&S.cy[a.id]&&S.cy[a.id].t.find(t=>t[0]>=lo&&t[0]<hi);   // [면적, 분양가, 건수, 분양권 중위, 웃돈]
     const prem=sv&&sv[1]&&sv[3]?sv[4]/sv[1]:null,res=okS?(miss>0||(prem!=null&&prem<0)?"bad":"good"):null;
-    return {a,d,p,pa,k,Bi,ratio:Bi.B?pa/Bi.B:null,rate,miss,prem,premAmt:sv&&sv[3]?sv[4]:null,res};}).filter(Boolean).sort((x,y)=>y.a.notice.localeCompare(x.a.notice));
+    const rt0=Bi.BN&&Bi.used.length>=2?pa/Bi.BN:null;   // 그 자리 비교 단지가 2곳 넘을 때만, 너무 벗어난 값(60%~160% 밖)은 뺀다
+    return {a,d,p,pa,k,Bi,sr,ratio:rt0!=null&&rt0>=.6&&rt0<=1.6?rt0:null,odd:rt0!=null&&(rt0<.6||rt0>1.6),rate,miss,prem,premAmt:sv&&sv[3]?sv[4]:null,res};}).filter(Boolean).sort((x,y)=>y.a.notice.localeCompare(x.a.notice));
   return {wait,L};}
 const prcQ=(arr,f)=>{const i=(arr.length-1)*f,a=Math.floor(i),b=Math.ceil(i);return arr[a]+(arr[b]-arr[a])*(i-a);};
 const prcPct=v=>v==null?"–":Math.round(v*100)+"%";
@@ -2894,7 +2917,7 @@ function prcChart(E,rng,ourR){
   if(rng)s+='<rect x="'+X(rng.lo).toFixed(1)+'" y="'+T0+'" width="'+Math.max(2,X(rng.hi)-X(rng.lo)).toFixed(1)+'" height="'+(H-T0-B0)+'" class="pband"/><text x="'+((X(rng.lo)+X(rng.hi))/2).toFixed(1)+'" y="'+(T0+11)+'" class="pbl">가늠 범위</text>';
   for(let e=y0;e<=y1;e++){const v=Math.pow(10,e),yy=Y(v).toFixed(1);s+='<line x1="'+L0+'" x2="'+(W-R0)+'" y1="'+yy+'" y2="'+yy+'" class="gl"/><text x="'+(L0-5)+'" y="'+yy+'" class="ax" text-anchor="end" dominant-baseline="middle">'+(v<1?v:n0(v))+"</text>";}
   for(let v=Math.ceil(x0*10)/10;v<=x1+1e-9;v+=.1){const xx=X(v).toFixed(1);s+='<line x1="'+xx+'" x2="'+xx+'" y1="'+T0+'" y2="'+(H-B0)+'" class="gl v"/><text x="'+xx+'" y="'+(H-B0+14)+'" class="ax" text-anchor="middle">'+Math.round(v*100)+"%</text>";}
-  s+='<text x="'+(W-R0)+'" y="'+(H-4)+'" class="ax" text-anchor="end">분양가 ÷ 그 자리 유사 단지 시세 →</text><text x="'+L0+'" y="'+(T0-3)+'" class="ax">1순위 경쟁률(배)</text>';
+  s+='<text x="'+(W-R0)+'" y="'+(H-4)+'" class="ax" text-anchor="end">분양가 ÷ 그 자리 새 아파트 환산 시세 →</text><text x="'+L0+'" y="'+(T0-3)+'" class="ax">1순위 경쟁률(배)</text>';
   if(ourR){const xx=X(ourR).toFixed(1);s+='<line x1="'+xx+'" x2="'+xx+'" y1="'+T0+'" y2="'+(H-B0)+'" class="pour"/><text x="'+xx+'" y="'+(H-B0-5)+'" class="pourt" text-anchor="middle">우리 '+prcPct(ourR)+"</text>";}
   P.forEach(e=>{const cx=X(e.ratio),cy=Y(Math.max(.1,e.rate)),cl=e.res==="good"?"ppg":e.res==="bad"?"ppb":"ppn";
     s+='<g><circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="6.5" class="'+cl+'"><title>'+esc(e.a.name)+" · "+e.a.notice.slice(0,7)+" · 시세 대비 "+prcPct(e.ratio)+" · 1순위 "+(e.rate>=100?n0(e.rate):e.rate.toFixed(e.rate>=10?1:2))+"배"+(e.miss?" · 미달 "+n0(e.miss)+"세대":"")+(e.prem!=null?" · 웃돈 "+(e.prem>=0?"+":"")+Math.round(e.prem*100)+"%":"")+"</title></circle>"+
@@ -2910,21 +2933,39 @@ function renderPrice(){
     '<div class="prcctl"><div class="seg sm" role="group" aria-label="면적">'+seg([["59","59㎡"],["84","84㎡"]],String(band),"prcb")+'</div><div class="seg sm" role="group" aria-label="비교 범위">'+seg(PRCK,String(PRC.R),"prcr")+'</div>'+
     '<div class="seg sm" role="group" aria-label="분양가상한제">'+seg([["0","상한제 미적용"],["1","상한제 적용"]],String(PRC.cap),"prccap")+'</div><label class="prcour">우리 분양가 <input id="prcour" type="text" inputmode="decimal" autocomplete="off" placeholder="예 12.5" value="'+esc(PRC.our)+'"> 억</label></div>'+
     '<p class="mute" style="margin-top:6px">'+esc(nameOf(sgg))+" 부근 · 찍은 지점과 입력한 분양가는 이 브라우저 안에서만 계산해요 · 지도에서 다시 찍으면 옮겨져요</p></div>";
-  const base=prcBase(c,PRC.R,band,{sel:PRC.sel});PRC.Rused=base.R;
+  const SL=prcSlope(c,band),base=prcBase(c,PRC.R,band,{sel:PRC.sel,b:SL.b,newOnly:true});PRC.Rused=base.R;
   if(!PRC.sel&&!base.wait)PRC.sel=new Set(base.pick.map(x=>x.k));
   if(base.wait&&!base.L.length){drawer.innerHTML=head+'<div class="dbody"><p class="mute" style="margin-top:14px">단지 위치·거래를 불러오는 중…</p></div>';PRC.pts=[];drawRad();return;}
-  const E=prcEvid(c,band),EL=E.L;
+  const goodN=E0=>E0.L.filter(e=>!!e.a.capped===!!PRC.cap&&e.res==="good"&&e.ratio).length;
+  let E=prcEvid(c,band,SL.b,5),evR=5;if(!E.wait&&goodN(E)<3){const E2=prcEvid(c,band,SL.b,10);if(goodN(E2)>goodN(E)){E=E2;evR=10;}}
+  const EL=E.L;
   const rngOf=capd=>{const S=EL.filter(e=>!!e.a.capped===capd&&e.ratio),good=S.filter(e=>e.res==="good").map(e=>e.ratio).sort((a,b)=>a-b),bad=S.filter(e=>e.res==="bad").map(e=>e.ratio).sort((a,b)=>a-b);
-    if(!base.B||good.length<2)return {n:S.length,ng:good.length};let lo=prcQ(good,.25),mid=prcQ(good,.5),hi=prcQ(good,.75);const cap=bad.length?bad[0]-.01:null;if(cap!=null&&hi>cap){hi=Math.max(lo,cap);mid=Math.min(mid,hi);}return {lo,mid,hi,cap,ng:good.length,nb:bad.length,n:S.length};};
+    if(!base.BN||good.length<2)return {n:S.length,ng:good.length};const few=good.length<4;let lo=few?good[0]:prcQ(good,.25),mid=prcQ(good,.5),hi=few?good[good.length-1]:prcQ(good,.75),ls=few?"min":"p25",ms="med",hs=few?"max":"p75";
+    const cap=bad.length?bad[0]-.01:null,cut=cap!=null&&hi>cap;if(cut){hi=cap;hs="cap";if(mid>hi*.97){mid=hi*.97;ms="cap3";}}   // 미달·마피 난 수준은 넘지 않게
+    if(lo<mid*.92){lo=mid*.92;ls="m8";}if(hi>mid*1.08){hi=mid*1.08;hs="p8";}   // 세 칸은 적정 ±8% 안에서 고른다(한두 곳 튀는 값에 끌려가지 않게)
+    if(lo>mid*.95){lo=mid*.95;ls="m5";}const h3=Math.min(mid*1.03,cap!=null?cap:9);if(hi<h3){hi=h3;hs=cap!=null&&h3===cap?"cap":"p3";}   // 세 칸이 같은 값으로 겹치지 않게
+    return {lo,mid,hi,ls,ms,hs,cap,capd:cut,good,ng:good.length,nb:bad.length,n:S.length};};
   const RN=[rngOf(false),rngOf(true)],RG=RN[PRC.cap],rng=RG.lo!=null?RG:null,RO2=RN[1-PRC.cap];
-  const ourR=our&&base.B?our/base.B:null,B=base.B,bl=band+"㎡";
+  const B=base.BN,ourR=our&&B?our/B:null,bl=band+"㎡";
+  const srs=EL.map(e=>e.sr).filter(Boolean),sr=srs.length?medOf(srs):1.33,arRep=band===84?84.9:59.9,ppySup=v=>v/(arRep*sr/PY);   // 분양가 3.3㎡당은 공급면적 기준
   const used=base.used,sel=PRC.sel||new Set(base.pick.map(x=>x.k));
   PRC.pts=base.L.filter(x=>sel.has(x.k)).map((x,i)=>({lon:x.lon,lat:x.lat,i:i+1}));
   let h=head+'<div class="dbody">';
-  h+='<div class="kpis" style="margin-top:14px">'+
-    '<div class="kpi"><span class="k">🏘️ 인근 유사 단지 시세</span><span class="n">'+(B?eok(Math.round(B/100)*100):"–")+'</span><span class="g">전용 '+bl+" · "+used.length+"곳 유사도 가중"+(base.BP?" · 3.3㎡당 "+n0(base.BP)+"만":"")+"</span></div>"+
-    '<div class="kpi"><span class="k">💡 가늠 범위</span><span class="n">'+(rng&&B?eok(Math.round(B*rng.lo/1000)*1000)+" ~ "+eok(Math.round(B*rng.hi/1000)*1000):"–")+'</span><span class="g">'+(rng?"시세의 "+prcPct(rng.lo)+"~"+prcPct(rng.hi)+" · 다 찬 인근 "+(PRC.cap?"상한제 ":"비상한제 ")+"분양 "+rng.ng+"곳 근거":"인근 "+(PRC.cap?"상한제":"비상한제")+" 분양 중 다 찬 곳이 "+(RG.ng||0)+"곳뿐이라 범위를 못 냈어요")+"</span></div>"+
-    '<div class="kpi"><span class="k">🎯 우리 분양가</span><span class="n">'+(ourR?prcPct(ourR):"–")+'</span><span class="g">'+(ourR?"시세 대비 · "+(rng?ourR<rng.lo?"범위보다 낮음(흥행 쪽)":ourR>rng.hi?(rng.cap!=null&&ourR>rng.cap?"미달·마피 난 분양보다 높음":"범위보다 높음"):"범위 안":"")+"":"위에 분양가를 넣으면 시세 대비를 보여줘요")+"</span></div></div>";
+  const sc3=rng?[["🛡️ 안전","완판 우선 · 낮게",rng.lo],["💡 적정","가운데",rng.mid],["🚀 공격","수익 우선 · 높게",rng.hi]]:[];
+  const r1000=v=>Math.round(v/1000)*1000,mainV=rng&&B?r1000(B*rng.mid):null;
+  let gauge="";if(rng&&B){const vals=[rng.lo,rng.hi].concat(ourR?[ourR]:[]),x0=Math.min(...vals)-.03,x1=Math.max(...vals)+.03,X=v=>((v-x0)/(x1-x0)*100).toFixed(1);
+    gauge='<div class="pg"><div class="pgb"><i class="pgr" style="left:'+X(rng.lo)+'%;width:'+(X(rng.hi)-X(rng.lo))+'%"></i>'+sc3.map(z=>'<span class="pgt" style="left:'+X(z[2])+'%"></span>').join("")+(ourR?'<span class="pgo" style="left:'+X(ourR)+'%"><b>우리</b></span>':"")+"</div></div>";}
+  const ourTxt=ourR&&rng?(ourR<rng.lo-.005?"안전보다도 낮아요 · 흥행엔 유리하지만 남는 게 적을 수 있어요":ourR>(rng.cap!=null?Math.min(rng.hi,rng.cap+.01):rng.hi)+.005?(rng.cap!=null&&ourR>rng.cap?"근처에서 미달·마피 난 분양보다 높아요 · 흥행 위험":"공격보다 높아요 · 근처에서 다 찬 분양보다 비싸요"):"안전~공격 사이예요 · 적정보다 "+(ourR>=rng.mid?"+":"−")+Math.abs((ourR/rng.mid-1)*100).toFixed(1)+"%"):"";
+  h+='<div class="phero">'+
+    (rng&&B?'<div class="ph1"><span class="k">💡 이 자리 '+bl+' 적정 분양가</span><b>'+eok(mainV)+'</b><small>3.3㎡당 '+n0(Math.round(ppySup(mainV)/10)*10)+'만 · 공급면적 기준(공급÷전용 '+sr.toFixed(2)+')</small></div>'+
+      '<div class="psc">'+sc3.map(z=>'<div class="'+(z[0].includes("적정")?"on":"")+'"><span>'+z[0]+'</span><b>'+eok(r1000(B*z[2]))+'</b><small>'+z[1]+" · 환산 시세의 "+prcPct(z[2])+"</small></div>").join("")+"</div>"+gauge+
+      (our?'<p class="pour2">🎯 우리 '+eok(our)+" · "+ourTxt+"</p>":'<p class="pour2 mute">위에 우리 분양가를 넣으면 이 줄에서 어디쯤인지 보여줘요</p>')
+     :'<div class="ph1"><span class="k">🏘️ 이 자리 '+bl+' 새 아파트 환산 시세</span><b>'+(B?eok(Math.round(B/1000)*1000):"–")+'</b><small>'+(E.wait?"근처 분양 자료를 불러오는 중…":"근처 "+evR+"km에서 최근 3년 다 찬 "+(PRC.cap?"상한제":"비상한제")+" 분양이 "+(RG.ng||0)+"곳뿐이라 적정가는 못 냈어요. 아래 근처 분양 표를 참고해 주세요.")+"</small></div>")+
+    '<ol class="pwhy">'+
+      '<li><b>①</b> 비교 단지 '+used.length+"곳"+(base.tier&&base.tier<99?"(준공 "+base.tier+"년 이내)":"")+" 최근 시세 "+(base.B?eok(Math.round(base.B/1000)*1000):"–")+" → <b>새 아파트 값으로 환산 "+(B?eok(Math.round(B/1000)*1000):"–")+"</b><small>"+(SL.n?"준공 15년 이내 근처 "+SL.n+"곳으로 보니 연식 1년에 약 "+Math.abs(SL.b*100).toFixed(1)+"%씩 낮아져요"+(SL.raw!=null&&SL.raw>0?" (오래된 곳이 오히려 비싸 보정 안 함)":""):"근처 새 아파트가 적어 연식 1년에 1.5%로 어림했어요")+"</small></li>"+
+      (rng?'<li><b>②</b> 근처 '+evR+"km에서 최근 3년 1·2순위에 다 찬 "+(PRC.cap?"상한제":"비상한제")+" 분양 <b>"+rng.ng+"곳</b>은 그 자리 환산 시세의 <b>"+prcPct(Math.min(...EL.filter(e=>!!e.a.capped===!!PRC.cap&&e.res==="good"&&e.ratio).map(e=>e.ratio)))+"~"+prcPct(Math.max(...EL.filter(e=>!!e.a.capped===!!PRC.cap&&e.res==="good"&&e.ratio).map(e=>e.ratio)))+"</b>에 나왔어요"+(rng.cap!=null?"<small>미달·마피 난 곳은 "+prcPct(rng.cap+.01)+"부터"+(rng.capd?"라 그 아래로 눌렀어요":"예요")+"</small>":"")+"</li>"+
+        '<li><b>③</b> 적정은 '+{med:"다 찬 곳의 가운데",cap3:"미달 난 수준보다 3% 낮게"}[rng.ms]+"("+prcPct(rng.mid)+"), 안전은 "+{min:"가장 낮게 나온 곳",p25:"아래쪽 25%",m5:"적정보다 5% 낮게",m8:"적정보다 8% 낮게"}[rng.ls]+"("+prcPct(rng.lo)+"), 공격은 "+{max:"가장 높게 나온 곳",p75:"위쪽 25%",cap:"미달 난 곳 바로 아래",p3:"적정보다 3% 높게",p8:"적정보다 8% 높게"}[rng.hs]+"("+prcPct(rng.hi)+")로 잡았어요</li>":"")+
+    "</ol></div>";
   // 비교 단지
   const L=base.L,n=PRC.more?Math.min(L.length,30):Math.min(L.length,10);
   h+='<section class="sec"><div class="st"><h3>🏘️ 비교 단지</h3><span class="mute">유사도 순 · 반경 '+base.R+"km · 체크한 단지만 시세에 넣어요</span></div>";
@@ -2937,22 +2978,22 @@ function renderPrice(){
     :'<p class="mute">반경 안에 최근 1년 '+bl+" 거래가 있는 단지가 없어요. 비교 범위를 넓혀 보세요.</p>";
   h+="</section>";
   // 인근 분양 근거
-  h+='<section class="sec"><div class="st"><h3>📝 인근 분양은 시세 대비 얼마에 나왔나</h3><span class="mute">5km 안 · 최근 3년 민영 · '+bl+"</span></div>";
+  h+='<section class="sec"><div class="st"><h3>📝 근처 분양은 얼마에 나왔나</h3><span class="mute">'+evR+"km 안 · 최근 3년 민영 · "+bl+"</span></div>";
   if(E.wait&&!EL.length)h+='<p class="mute">청약 자료를 불러오는 중…</p>';
   else if(!EL.length)h+='<p class="mute">5km 안에 최근 3년 '+bl+" 민영 분양이 없어요. 시세 기준선만 참고해 주세요.</p>";
   else{h+=(RO2.lo!=null?'<p class="pkhead">참고: '+(PRC.cap?"상한제 미적용":"상한제 적용")+" 분양은 시세의 <b>"+prcPct(RO2.lo)+"~"+prcPct(RO2.hi)+"</b>에 나와 다 찼어요("+RO2.ng+"곳).</p>":"")+prcChart(EL.filter(e=>!!e.a.capped===!!PRC.cap),rng,ourR)+'<div class="plg"><span><i class="ppg"></i>1·2순위에서 다 참</span><span><i class="ppb"></i>미달 또는 웃돈 마이너스</span><span><i class="ppn"></i>접수 전</span><span class="mute">그래프는 '+(PRC.cap?"상한제 적용":"상한제 미적용")+" 분양만</span></div>";
-    h+='<table class="tr prct pev"><thead><tr><th>단지</th><th>분양가</th><th>그 자리 시세</th><th>시세 대비</th><th>결과</th></tr></thead><tbody>'+EL.slice(0,10).map(e=>{
+    h+='<table class="tr prct pev"><thead><tr><th>단지</th><th>분양가</th><th>그 자리 환산 시세</th><th>환산 시세 대비</th><th>결과</th></tr></thead><tbody>'+EL.slice(0,10).map(e=>{
       const a=e.a,res=a.status!=="ok"?'<span class="mute">접수 전</span>':'1순위 <b>'+(e.rate==null?"–":e.rate>=100?n0(e.rate):e.rate.toFixed(e.rate>=10?1:2))+"배</b>"+(e.miss?'<small class="dn">미달 '+n0(e.miss)+"세대</small>":"<small>다 참</small>")+(e.prem!=null?'<small class="'+(e.prem>=0?"up":"dn")+'">웃돈 '+(e.prem>=0?"+":"−")+eok(Math.abs(e.premAmt))+" ("+(e.prem>=0?"+":"")+Math.round(e.prem*100)+"%)</small>":"");
       return "<tr><td>"+'<a href="'+cyHref(a)+'">'+esc(a.name)+"</a>"+(a.capped?' <span class="cy10">상한제</span>':"")+"<small>"+esc(a.notice.slice(2,7).replace("-","."))+" 공고 · "+e.d.toFixed(1)+"km</small></td>"+
-        "<td><b>"+eok(Math.round(e.p/100)*100)+"</b>"+(e.k&&Math.abs(e.k-1)>=.005?"<small>오늘 값 "+eok(Math.round(e.pa/100)*100)+"</small>":"")+"</td><td>"+(e.Bi.B?eok(Math.round(e.Bi.B/100)*100)+"<small>"+e.Bi.used.length+"곳"+(e.Bi.used.some(x=>x.age!=null)?" · 평균 "+Math.round(medOf(e.Bi.used.filter(x=>x.age!=null).map(x=>x.age)))+"년 차":"")+"</small>":e.Bi.wait?'<span class="mute">…</span>':"–")+"</td><td><b>"+prcPct(e.ratio)+"</b></td><td>"+res+"</td></tr>";}).join("")+"</tbody></table>";}
+        "<td><b>"+eok(Math.round(e.p/100)*100)+"</b>"+(e.k&&Math.abs(e.k-1)>=.005?"<small>오늘 값 "+eok(Math.round(e.pa/100)*100)+"</small>":"")+"</td><td>"+(e.Bi.B?eok(Math.round(e.Bi.B/100)*100)+"<small>"+e.Bi.used.length+"곳"+(e.Bi.used.some(x=>x.age!=null)?" · 평균 "+Math.round(medOf(e.Bi.used.filter(x=>x.age!=null).map(x=>x.age)))+"년 차":"")+"</small>":e.Bi.wait?'<span class="mute">…</span>':"–")+"</td><td><b>"+(e.ratio?prcPct(e.ratio):e.odd?'<span class="mute" title="그 자리 비교 단지와 너무 차이 나 근거에서 뺐어요">뺌</span>':"–")+"</b></td><td>"+res+"</td></tr>";}).join("")+"</tbody></table>";}
   h+="</section>";
   h+='<p class="note" style="margin:10px 0 4px">'+(base.wait||E.wait?"일부 자료를 불러오는 중이라 숫자가 조금 바뀔 수 있어요. ":"")+
-    "시세는 비교 단지마다 최근 6개월(2건이 안 되면 12개월) 전용 "+PKB[band][0]+"~"+(PKB[band][1]-1)+"㎡ 실거래에서 1~3층·직거래를 뺀 중위를 내고, 유사도(100점에서 거리 최대 40 · 연식 최대 45 · 최근 거래가 적으면 최대 15를 뺌)로 가중 평균했어요. "+
-    "인근 분양의 분양가는 주택형별 최고가를 공급 세대로 평균하고, 공고 때부터 지금까지 부동산원 매매지수 변화로 오늘 값으로 환산한 뒤 그 단지 둘레 2km 유사 단지 시세와 견줬어요. "+
-    "가늠 범위는 고른 조건(상한제 적용/미적용)과 같은 인근 분양 중 1·2순위에서 다 찬 곳들의 '시세 대비'를 아래 25%~위 25%로 잡고, 미달·마피 난 분양이 있으면 그보다 낮게 눌렀어요. 공개 자료로 낸 참고값이며 회사 기준과는 별개예요. 분양가상한제 지역은 상한 금액이 따로 정해져요.</p>";
+    "비교 단지는 준공 10년 이내(모자라면 15년) 새 아파트를 가까운 순으로 3곳 넘게 나올 때까지 반경을 넓혀 골라요. 시세는 단지마다 최근 6개월(2건이 안 되면 12개월) 전용 "+PKB[band][0]+"~"+(PKB[band][1]-1)+"㎡ 실거래에서 1~3층·직거래를 뺀 중위를 내고, 근처 단지들의 연식별 시세 기울기로 새 아파트 값으로 환산한 뒤 유사도(거리·연식·거래 수)로 가중 평균했어요. "+
+    "근처 분양의 분양가는 주택형별 최고가를 공급 세대로 평균하고, 공고 때부터 지금까지 부동산원 매매지수 변화로 오늘 값으로 바꾼 뒤 그 단지 둘레 2km의 같은 방식 환산 시세와 견줬어요. "+
+    "적정·안전·공격은 고른 조건(상한제 적용/미적용)과 같은 근처 분양 중 1·2순위에서 다 찬 곳들의 '환산 시세 대비'로 잡고(4곳 이상이면 가운데·아래 25%·위 25%, 그보다 적으면 가운데·가장 낮은 곳·가장 높은 곳), 미달·마피 난 분양이 있으면 공격을 그보다 낮게 눌렀어요. 공개 자료로 낸 참고값이며 회사 기준과는 별개예요. 분양가상한제 지역은 상한 금액이 따로 정해져요.</p>";
   h+='<p style="margin:8px 0 2px"><button class="copy" data-prccopy>📋 표 복사</button></p></div>';
   // 복사용
-  const T=["이 자리 분양가 가늠 · 전용 "+bl+" · "+new Date().toISOString().slice(0,10),"인근 유사 단지 시세(만원)\t"+(B?Math.round(B):"")+"\t3.3㎡당(만원)\t"+(base.BP?Math.round(base.BP):""),
+  const T=["이 자리 분양가 가늠 · 전용 "+bl+" · "+new Date().toISOString().slice(0,10),"적정 분양가(만원)\t"+(mainV||"")+"\t3.3㎡당(공급, 만원)\t"+(mainV?Math.round(ppySup(mainV)):""),"안전 / 공격(만원)\t"+(rng&&B?r1000(B*rng.lo)+" / "+r1000(B*rng.hi):""),"비교 단지 시세(만원)\t"+(base.B?Math.round(base.B):"")+"\t새 아파트 환산(만원)\t"+(B?Math.round(B):"")+"\t연식 1년당\t"+(SL.b*100).toFixed(2)+"%",
     "상한제\t"+(PRC.cap?"적용":"미적용"),"가늠 범위(만원)\t"+(rng&&B?Math.round(B*rng.lo)+"~"+Math.round(B*rng.hi):"근거 부족")+"\t시세 대비\t"+(rng?prcPct(rng.lo)+"~"+prcPct(rng.hi):""),our?"우리 분양가(만원)\t"+our+"\t시세 대비\t"+prcPct(ourR):"","","비교 단지\t동\t준공\t거리(km)\t유사도\t최근 중위(만원)\t건수\t3.3㎡당(만원)"].filter(x=>x!=="");
   L.filter(x=>sel.has(x.k)).forEach(x=>{const r=x.pr||{};T.push([x.a.n,x.a.u||"",x.a.y||"",x.d.toFixed(1),x.sc,r.n?Math.round(r.med):"",r.n||"",r.n?Math.round(r.pp):""].join("\t"));});
   if(EL.length){T.push("","인근 분양(5km·최근 3년)\t상한제\t공고\t분양가(만원)\t오늘 값(만원)\t그 자리 시세(만원)\t시세 대비\t1순위 경쟁률\t미달 세대\t웃돈");
