@@ -50,6 +50,7 @@ BUDGET_MIN = float(os.environ.get("TR_BUDGET_MIN") or 40)
 WORKERS = int(os.environ.get("TR_WORKERS") or 4)
 TIMEOUT = 13               # 정상 응답은 길어야 7초, 멈춘 응답은 10초 뒤 끊긴다
 MODE = os.environ.get("TR_MODE") or "full"
+API_NAME = "아파트 매매 실거래가 상세 자료"    # 오류 안내에 쓰는 활용신청 이름(전월세 수집기가 바꿔 쓴다)
 ROWS = int(os.environ.get("TR_ROWS") or 1000)
 WAITS = [float(x) for x in (os.environ.get("TR_WAITS") or "1,3,8").split(",")]   # 실패했을 때 다시 부르기 전에 쉬는 초
 RECENT = 3                 # 매번 다시 받는 최근 달 수
@@ -123,7 +124,7 @@ def call(key, lawd, ym, page):
             root = ET.fromstring(buf.decode("utf-8", "replace"))
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
-                raise SystemExit(f"::error::실거래 API 인증 거부({e.code}). 키와 '아파트 매매 실거래가 상세 자료' 활용신청을 확인하세요.")
+                raise SystemExit(f"::error::실거래 API 인증 거부({e.code}). 키와 '{API_NAME}' 활용신청을 확인하세요.")
             if e.code == 429:
                 halt("limit")
             why = f"HTTP {e.code}"
@@ -141,7 +142,7 @@ def call(key, lawd, ym, page):
         if code == "22" or "LIMITED_NUMBER" in msg:
             halt("limit")
         if code in ("30", "31", "32", "20") or "SERVICE_KEY" in msg or "SERVICE_ACCESS_DENIED" in msg:
-            raise SystemExit(f"::error::실거래 API가 키를 받지 않습니다(결과코드 {code} {msg}). 활용신청 승인 여부를 확인하세요.")
+            raise SystemExit(f"::error::실거래 API가 키를 받지 않습니다(결과코드 {code} {msg}). '{API_NAME}' 활용신청 승인 여부를 확인하세요.")
         if code == "03" or "NODATA" in msg:          # 자료 없음
             with lock:
                 fail_streak = 0

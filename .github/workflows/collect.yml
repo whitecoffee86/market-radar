@@ -64,6 +64,7 @@ jobs:
         run: |
           python collect/test_cheongyak.py && python collect/test_addr_geo.py
           python collect/test_trades.py
+          python collect/test_rents.py
           python collect/test_rone.py
           python collect/test_unsold.py
           python collect/test_rates.py
@@ -94,6 +95,15 @@ jobs:
           TR_MODE: ${{ env.MODE }}
           TR_CALLS: ${{ inputs.calls }}
         run: python collect/trades.py
+      - name: 국토부 아파트 전월세 실거래가
+        # 최근 13개월만 굴려 가며 들고 있다. 활용신청 전이면 오류를 남기고 다음 단계로 간다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          RENT_MODE: ${{ env.MODE }}
+        run: python collect/rents.py
       - name: 부동산원 주간 아파트 매매·전세 가격지수
         if: ${{ !inputs.probe }}
         env:

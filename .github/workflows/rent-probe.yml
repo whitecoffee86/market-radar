@@ -1,0 +1,19 @@
+name: 전월세 API 확인
+# 전월세 실거래 API가 키를 받는지 한 번만 불러 본다. 저장하지 않는다.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 한 번 불러 보기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python collect/probe_rent.py
