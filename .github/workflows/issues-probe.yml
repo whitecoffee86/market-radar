@@ -1,0 +1,26 @@
+name: 동네 이슈 시험
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "시군구 코드(쉼표로)"
+        default: "31193,31260,31091,22060,11020,25040,31240,11230"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 찾아만 보기(저장 안 함)
+        env:
+          ISSUES_DRY: "1"
+          ISSUES_ONLY: ${{ inputs.only }}
+        run: python collect/issues.py
