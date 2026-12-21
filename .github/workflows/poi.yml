@@ -22,7 +22,7 @@ concurrency:
 jobs:
   poi:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 80
     outputs:
       changed: ${{ steps.save.outputs.changed }}
     steps:
