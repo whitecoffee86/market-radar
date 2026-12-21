@@ -289,6 +289,9 @@ def pick_key(row, *needles, avoid=()):
     return None
 
 
+POP_BUDGET = int(os.environ.get("POP_BUDGET") or 240)   # 인구 받기에 쓰는 최대 초
+
+
 def population(key, old):
     if not key:
         return old
@@ -309,20 +312,24 @@ def population(key, old):
     pop, miss, first, fail = (dict(old["pop"]) if fresh else {}), [], True, []
     if fresh:
         ym = old.get("ym") or ym
+    t_end = time.monotonic() + POP_BUDGET
     for sc, stdg in todo.items():
+        if time.monotonic() > t_end:                 # 느린 날에 단계 전체가 시간 초과로 끊겨 아무것도 못 남기지 않도록
+            fail.append(sc)
+            continue
         q = {"serviceKey": key, "stdgCd": stdg, "srchFrYm": ym, "srchToYm": ym, "lv": 2, "regSeCd": 1,
              "type": "JSON", "numOfRows": 100, "pageNo": 1}
         try:
             d = None
-            for k in range(3):                       # 가끔 연결이 끊긴다 — 세 번까지
+            for k in range(2):                       # 가끔 연결이 끊긴다 — 두 번까지(나머지는 다음 실행에서)
                 try:
-                    r = urllib.request.urlopen(POP_URL + "?" + urllib.parse.urlencode(q), timeout=40)
+                    r = urllib.request.urlopen(POP_URL + "?" + urllib.parse.urlencode(q), timeout=25)
                     d = json.loads(r.read().decode("utf-8", "replace"))
                     break
                 except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException) as e2:
-                    if isinstance(e2, urllib.error.HTTPError) or k == 2:
+                    if isinstance(e2, urllib.error.HTTPError) or k == 1 or time.monotonic() > t_end:
                         raise
-                    time.sleep(3 + k * 3)
+                    time.sleep(3)
         except urllib.error.HTTPError as e:
             body = e.read()[:400].decode("utf-8", "replace")
             if "NOT_REGISTERED" in body or e.code in (401, 403):
