@@ -27,37 +27,16 @@ def show(tag, st, body, n=400):
     print(f"[{tag}] HTTP {st} · {len(body)}자 · {body[:n]}")
 
 
-W = "https://apis.data.go.kr/9760000/WinnerInfoInqireService2/getWinnerInfoInqire"
 P = "https://apis.data.go.kr/9760000/ElecPrmsInfoInqireService/getCnddtElecPrmsInfoInqire"
-first = None
-for sg, tc, sd in (("20260603", "4", "경기도"),):
-    q = {"sgId": sg, "sgTypecode": tc, "numOfRows": "5", "pageNo": "1", "resultType": "json"}
-    if sd:
-        q["sdName"] = sd
-    st, b = get(W, **q)
-    show(f"당선인 {sg} 종류{tc} {sd}", st, b)
-    try:
-        items = json.loads(b)["response"]["body"]["items"]["item"]
-        items = items if isinstance(items, list) else [items]
-        for it in items[:3]:
-            print("   ", it.get("huboid"), it.get("sdName"), it.get("wiwName"), it.get("sggName"), it.get("name"), it.get("jdName"))
-        first = first or (sg, tc, items[0].get("huboid"))
-    except Exception as e:
-        print("   (해석 못 함)", type(e).__name__)
-
-if first:
-    sg, tc, hid = first
-    st, b = get(P, sgId=sg, sgTypecode=tc, cnddtId=hid, numOfRows="1", pageNo="1", resultType="json")
-    show(f"공약 {hid}", st, b, 300)
-    try:
-        it = json.loads(b)["response"]["body"]["items"]["item"]
-        it = it[0] if isinstance(it, list) else it
-        print("    공약 수", it.get("prmsCnt"))
-        for i in range(1, 6):
-            print("   ", it.get(f"prmsOrd{i}"), it.get(f"prmsRealmName{i}"), "|", (it.get(f"prmsTitle{i}") or "")[:60])
-    except Exception as e:
-        print("   (해석 못 함)", type(e).__name__)
-
+st, b = get(P, sgId="20260603", sgTypecode="4", cnddtId="100000000", numOfRows="1", pageNo="1", resultType="json")
+show("공약(가짜 후보 ID로 등록 여부만)", st, b.replace("\n", " "), 400)
+for svc in ("WinnerInfoInqireService2", "WinnerInfoInqireService3", "WinnerInfoInqireService"):
+    st, b = get(f"https://apis.data.go.kr/9760000/{svc}/getWinnerInfoInqire", sgId="20260603", sgTypecode="4", sdName="경기도", numOfRows="3", pageNo="1", resultType="json")
+    show("당선인 " + svc, st, b.replace("\n", " "), 500)
+for svc, op in (("PofelcddInfoInqireService", "getPofelcddRegistSttusInfoInqire"), ("CommonCodeService", "getCommonSgCodeList")):
+    st, b = get(f"https://apis.data.go.kr/9760000/{svc}/{op}", sgId="20260603", sgTypecode="4", sdName="경기도", numOfRows="3", pageNo="1", resultType="json")
+    show(svc, st, b.replace("\n", " "), 500)
+raise SystemExit
 B = "https://apis.data.go.kr/1140100/minAnalsInfoView8/minPrcsInstInfo"
 for code in ("1140100", "1613000", "6410000"):          # 권익위 · 국토부 · 경기도
     st, b = get(B, target="pttn", searchword="주차", dateFrom="20251101", dateTo="20251130", mainSubCode=code)
