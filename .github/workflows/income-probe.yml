@@ -1,0 +1,30 @@
+name: 소득 수집 시험
+# 소득(KOSIS) 응답 모양만 확인한다. 데이터는 저장하지 않는다. 키는 출력하지 않는다.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 소득 받아 보기
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+          INCOME_OUT: /tmp/income.json
+          INCOME_PROBE: "1"
+        run: |
+          python collect/income.py
+          python - <<'PY'
+          import json
+          d = json.load(open("/tmp/income.json"))
+          for k in ("home", "work"):
+              x = d.get(k) or {}
+              r = x.get("r") or {}
+              print(k, x.get("years"), len(r), list(r.items())[:4])
+          PY

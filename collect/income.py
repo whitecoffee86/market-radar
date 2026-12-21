@@ -104,6 +104,10 @@ def build(key, old):
             if old.get(kind):
                 doc[kind] = old[kind]
             continue
+        if os.environ.get("INCOME_PROBE"):
+            for r in rows[:3]:
+                log("행 예: " + json.dumps({k: v for k, v in r.items() if k not in ("TBL_NM", "ORG_ID", "TBL_ID")}, ensure_ascii=False)[:400])
+            log("이름 예: " + ", ".join(sorted({" / ".join(str(r.get(f"C{i}_NM") or "") for i in range(1, 4)) for r in rows})[:12]))
         P, items = parse(rows)
         log(f"{kind}: 행 {len(rows)} · 항목 {items[:8]}")
         years = sorted({y for v in P.values() for y in v})[-YEARS:]
