@@ -1,0 +1,55 @@
+name: 공원 모양
+
+# 오픈스트리트맵(OSM)에서 공원(leisure=park) 경계를 받아 줄인 뒤 poi/parks/ 에 칸별로 둔다.
+# 자주 바뀌지 않으니 한 달에 한 번. 키가 필요 없다. 지도 데이터 © OpenStreetMap contributors (ODbL).
+on:
+  schedule:
+    - cron: "17 21 5 * *"        # 매월 6일 06:17 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: poi
+  cancel-in-progress: false
+
+jobs:
+  parks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 시험 코드
+        run: python collect/test_parks.py
+      - name: 공원 받기
+        run: python collect/parks.py
+      - name: 저장 (main 브랜치 poi/parks/)
+        id: save
+        run: |
+          git config user.name "market-radar-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A poi/parks
+          if git diff --cached --quiet; then
+            echo "바뀐 것이 없습니다."; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git commit -q -m "공원: $(TZ=Asia/Seoul date '+%F')"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: parks
+    if: ${{ needs.parks.outputs.changed == 'true' }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
