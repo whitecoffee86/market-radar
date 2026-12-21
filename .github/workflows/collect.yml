@@ -67,6 +67,7 @@ jobs:
           python collect/test_rents.py
           python collect/test_kapt.py
           python collect/test_silv.py
+          python collect/test_offi.py
           python collect/test_rone.py
           python collect/test_unsold.py
           python collect/test_rates.py
@@ -125,6 +126,16 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           SILV_MODE: ${{ env.MODE }}
         run: python collect/silv.py
+      - name: 국토부 오피스텔 매매 실거래가
+        # 최근 13개월. 건물마다 좌표를 한 번씩 찾아(카카오) 지도에 오피스텔 핀으로 쓴다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          OFFI_MODE: ${{ env.MODE }}
+        run: python collect/offi.py
       - name: 부동산원 주간 아파트 매매·전세 가격지수
         if: ${{ !inputs.probe }}
         env:
