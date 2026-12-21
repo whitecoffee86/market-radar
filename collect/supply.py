@@ -46,11 +46,13 @@ TABLES = {
     "sale": ("T244633134461863", "", False),            # 신규 분양세대수(월)
     "done": ("T237273130004614", "총계", False),        # 주택 준공(사용검사)실적(월계)
 }
-# 주민등록 인구 조회에 쓰는 법정동 시도 코드(10자리) — 강원·전북은 특별자치도 코드
-POP_SIDO = {"11": "1100000000", "21": "2600000000", "22": "2700000000", "23": "2800000000", "24": "2900000000",
+# 주민등록 인구 조회에 쓰는 법정동 시도 코드(10자리) — 강원·전북은 특별자치도 코드, 광주·전남은 전남광주통합특별시(12) 한 번에.
+# 세종은 시군구가 없어 시도(lv=1) 합계를 쓴다.
+POP_SIDO = {"11": "1100000000", "21": "2600000000", "22": "2700000000", "23": "2800000000", "24": "1200000000",
             "25": "3000000000", "26": "3100000000", "29": "3600000000", "31": "4100000000", "32": "5100000000",
-            "33": "4300000000", "34": "4400000000", "35": "5200000000", "36": "4600000000", "37": "4700000000",
+            "33": "4300000000", "34": "4400000000", "35": "5200000000", "36": "1200000000", "37": "4700000000",
             "38": "4800000000", "39": "5000000000"}
+POP_SIDO_ONLY = {"29": "세종특별자치시"}
 
 
 def log(m):
@@ -312,12 +314,15 @@ def population(key, old):
     pop, miss, first, fail = (dict(old["pop"]) if fresh else {}), [], True, []
     if fresh:
         ym = old.get("ym") or ym
-    t_end = time.monotonic() + POP_BUDGET
+    t_end, asked = time.monotonic() + POP_BUDGET, set()
     for sc, stdg in todo.items():
+        if stdg in asked:                            # 광주·전남은 통합특별시 한 번으로 둘 다 받는다
+            continue
+        asked.add(stdg)
         if time.monotonic() > t_end:                 # 느린 날에 단계 전체가 시간 초과로 끊겨 아무것도 못 남기지 않도록
             fail.append(sc)
             continue
-        q = {"serviceKey": key, "stdgCd": stdg, "srchFrYm": ym, "srchToYm": ym, "lv": 2, "regSeCd": 1,
+        q = {"serviceKey": key, "stdgCd": stdg, "srchFrYm": ym, "srchToYm": ym, "lv": 1 if sc in POP_SIDO_ONLY else 2, "regSeCd": 1,
              "type": "JSON", "numOfRows": 100, "pageNo": 1}
         try:
             d = None
@@ -360,6 +365,15 @@ def population(key, old):
             sido_nm, sgg_nm = (x.get(kc) or "") if kc else "", (x.get(ks) or "").strip()
             if sgg_nm:
                 got.append((sido_nm, sgg_nm, v))
+        if sc in POP_SIDO_ONLY and not got:          # 세종: 시도 합계 한 줄
+            for x in rows:
+                kp = pick_key(x, "tot", avoid=("hh",)) or pick_key(x, "ppltn") or pick_key(x, "nmpr")
+                try:
+                    got = [(POP_SIDO_ONLY[sc], "", int(str(x[kp]).replace(",", "")))] if kp else []
+                except ValueError:
+                    got = []
+                if got:
+                    break
         names = {g[1] for g in got}
         for sido_nm, sgg_nm, v in got:
             if any(n.startswith(sgg_nm + " ") for n in names):   # 구가 따로 있는 시의 합계 줄은 겹치므로 뺀다
