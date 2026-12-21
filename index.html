@@ -2991,7 +2991,9 @@ function renderPrice(){
     "비교 단지는 준공 10년 이내(모자라면 15년) 새 아파트를 가까운 순으로 3곳 넘게 나올 때까지 반경을 넓혀 골라요. 시세는 단지마다 최근 6개월(2건이 안 되면 12개월) 전용 "+PKB[band][0]+"~"+(PKB[band][1]-1)+"㎡ 실거래에서 1~3층·직거래를 뺀 중위를 내고, 근처 단지들의 연식별 시세 기울기로 새 아파트 값으로 환산한 뒤 유사도(거리·연식·거래 수)로 가중 평균했어요. "+
     "근처 분양의 분양가는 주택형별 최고가를 공급 세대로 평균하고, 공고 때부터 지금까지 부동산원 매매지수 변화로 오늘 값으로 바꾼 뒤 그 단지 둘레 2km의 같은 방식 환산 시세와 견줬어요. "+
     "적정·안전·공격은 고른 조건(상한제 적용/미적용)과 같은 근처 분양 중 1·2순위에서 다 찬 곳들의 '환산 시세 대비'로 잡고(4곳 이상이면 가운데·아래 25%·위 25%, 그보다 적으면 가운데·가장 낮은 곳·가장 높은 곳), 미달·마피 난 분양이 있으면 공격을 그보다 낮게 눌렀어요. 공개 자료로 낸 참고값이며 회사 기준과는 별개예요. 분양가상한제 지역은 상한 금액이 따로 정해져요.</p>";
-  h+='<p style="margin:8px 0 2px"><button class="copy" data-prccopy>📋 표 복사</button></p></div>';
+  {const st=siteAt(c.lon,c.lat),pre=used.slice().sort((x,y)=>x.d-y.d).slice(0,3).map(x=>x.geo+"|"+x.id);   // 시장조사 보고서 빌더 '시장 레이더' 검색 칸에 붙이는 한 줄(이 브라우저 클립보드로만)
+    PRC.bline="[레이더] "+(st?st.n.replace(/[|\n]/g," "):"SITE")+" | "+c.lat.toFixed(5)+", "+c.lon.toFixed(5)+" | "+band+" | "+Math.round((base.R||1)*1000)+" | "+pre.join(", ");}
+  h+='<p style="margin:8px 0 2px"><button class="copy" data-prccopy>📋 표 복사</button> <button class="copy" data-prcbld title="시장조사 보고서 빌더의 \'시장 레이더\' 검색 칸에 붙여 넣으면 이 자리·면적·비교 단지가 그대로 잡혀요">🧾 시장조사 빌더로</button></p></div>';
   // 복사용
   const T=["이 자리 분양가 가늠 · 전용 "+bl+" · "+new Date().toISOString().slice(0,10),"적정 분양가(만원)\t"+(mainV||"")+"\t3.3㎡당(공급, 만원)\t"+(mainV?Math.round(ppySup(mainV)):""),"안전 / 공격(만원)\t"+(rng&&B?r1000(B*rng.lo)+" / "+r1000(B*rng.hi):""),"비교 단지 시세(만원)\t"+(base.B?Math.round(base.B):"")+"\t새 아파트 환산(만원)\t"+(B?Math.round(B):"")+"\t연식 1년당\t"+(SL.b*100).toFixed(2)+"%",
     "상한제\t"+(PRC.cap?"적용":"미적용"),"가늠 범위(만원)\t"+(rng&&B?Math.round(B*rng.lo)+"~"+Math.round(B*rng.hi):"근거 부족")+"\t시세 대비\t"+(rng?prcPct(rng.lo)+"~"+prcPct(rng.hi):""),our?"우리 분양가(만원)\t"+our+"\t시세 대비\t"+prcPct(ourR):"","","비교 단지\t동\t준공\t거리(km)\t유사도\t최근 중위(만원)\t건수\t3.3㎡당(만원)"].filter(x=>x!=="");
@@ -3774,6 +3776,7 @@ document.addEventListener("click",e=>{
   const prK=e.target.closest("[data-prck]");if(prK){const k=prK.dataset.prck;if(!PRC.sel)PRC.sel=new Set();PRC.sel.has(k)?PRC.sel.delete(k):PRC.sel.add(k);const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   if(e.target.closest("[data-remore]")){state.reMore=!state.reMore;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   if(e.target.closest("[data-prcmore]")){PRC.more=!PRC.more;renderDrawer();return;}
+  const prBl=e.target.closest("[data-prcbld]");if(prBl){const done=ok=>{prBl.textContent=ok?"✅ 복사됨 · 빌더 '시장 레이더' 칸에 붙여 넣기":"복사 실패";setTimeout(()=>{prBl.textContent="🧾 시장조사 빌더로";},2600);};try{navigator.clipboard.writeText(PRC.bline||"").then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   const prC=e.target.closest("[data-prccopy]");if(prC){const done=ok=>{prC.textContent=ok?"✅ 복사됨":"복사 실패";setTimeout(()=>{prC.textContent="📋 표 복사";},1400);};try{navigator.clipboard.writeText(PRC.tsv).then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   if(e.target.closest("[data-prcpick]")){pickMode("prc");if(MOB.matches)setSnap("peek");toast("💰 분양가를 가늠할 자리를 지도에서 누르세요 <span style='opacity:.7'>(오른쪽 클릭·길게 누르기도 돼요 · Esc 취소)</span>");return;}
   const rr=e.target.closest("[data-radr]");if(rr){state.radR=+rr.dataset.radr;renderDrawer();drawRad();const f=cxFrame();if(f)flyTo(f,REDUCED?0:420);return;}
