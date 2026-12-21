@@ -1094,7 +1094,8 @@ function dmKey(code){if(!DM)return null;if(code==="00")return "전국";const sd=
   return DM.sale[sd]?sd:null;}
 const dmName=k=>k?k.split(">").pop():"";
 function dmWeek(t){const k=M0+t;let w=-1;DM.ms.forEach((m,i)=>{if(m<=k)w=i;});return w;}
-function demVal(code,t,kind){if(!DM)return null;const key=dmKey(code),a=key&&DM[kind||"sale"][key];if(!a)return null;let w=dmWeek(t);while(w>=0&&a[w]==null)w--;return w<0?null:a[w]/10;}
+function demVal(code,t,kind){if(!DM)return null;const key=dmKey(code),a=key&&DM[kind||"sale"][key];if(!a)return null;let w=dmWeek(t);
+  if(t===state.t&&typeof WKON==="function"&&WKON()){const d=RO.weeks[wkIdx()];const j=DM.weeks.indexOf(d);if(j>=0)w=j;}while(w>=0&&a[w]==null)w--;return w<0?null:a[w]/10;}
 /* 🔥 신고가 비중: trade_stats.json 의 달별 신고가 건수 ÷ 거래 건수(그때까지의 최고가를 넘은 거래, 앞선 거래 2건 이상) */
 const hiReal=()=>!!(TS&&TR.meta&&Object.values(TS.geo).some(a=>a[a.length-1]&&a[a.length-1].length>3));
 function hiVal(code,p,t){if(!hiReal())return null;const i=TS.months.indexOf(MK(Math.min(t,volLast())));if(i<0)return null;const n=p==="m3"?3:p==="y1"?12:1;let h=0,c=0;
@@ -1109,8 +1110,14 @@ function roLoad(){
     d.ms=d.weeks.map(w=>+w.slice(0,4)*12+ +w.slice(5,7)-1);RO=d;setM0(d.ms[n-1]-11);
   },()=>{RO=false;}).then(()=>{tick();});
 }
-function roVal(code,m,p,t){const a=RO[m][code],w=RO.wt[t+1];if(!a||w==null||w<0)return null;const b=w-WB[p],x=a[w],y=b<0?null:a[b];return x==null||y==null?null:(x/y-1)*100;}
-const roWeek=t=>{const w=RO&&RO.wt[t+1];return w!=null&&w>=0?RO.weeks[w].slice(2).replace(/-/g,"."):"";};
+const WKN=52;
+const WKON=()=>state.period==="w1"&&!!RO&&!!RO.weeks&&["sale","rent","dem"].includes(state.layer);
+function wkIdx(){const n=RO.weeks.length;return Math.max(1,n-WKN+(state.wi==null?WKN-1:state.wi));}
+function wkLabel(){const w=RO.weeks[wkIdx()];return w?"’"+w.slice(2,4)+"."+w.slice(5,7)+"."+w.slice(8,10)+" 주":"";}
+function wkSyncT(){const w=RO.weeks[wkIdx()];if(!w)return;const k=+w.slice(0,4)*12+ +w.slice(5,7)-1;state.t=Math.max(0,Math.min(11,k-M0));}
+function roValW(code,m){const a=RO[m][code],w=wkIdx();if(!a)return null;const x=a[w],y=a[w-1];return x==null||y==null?null:(x/y-1)*100;}
+function roVal(code,m,p,t){if(p==="w1"&&t===state.t&&WKON())return roValW(code,m);const a=RO[m][code],w=RO.wt[t+1];if(!a||w==null||w<0)return null;const b=w-WB[p],x=a[w],y=b<0?null:a[b];return x==null||y==null?null:(x/y-1)*100;}
+const roWeek=t=>{if(t===state.t&&typeof WKON==="function"&&WKON())return RO.weeks[wkIdx()].slice(2).replace(/-/g,".");const w=RO&&RO.wt[t+1];return w!=null&&w>=0?RO.weeks[w].slice(2).replace(/-/g,"."):"";};
 function roParent(code,m,p,t){if(code.length<3||!roReal(m)||val(code,m,p,t)!=null)return null;return val(code.slice(0,2),m,p,t);}   // 조사 지역이 아니면 시도 값
 const GC=g=>g==null?"var(--na)":GCOL[g];
 const naWord=(code,m)=>m==="dem"?(DM?"부동산원 수급 조사 지역이 아님":"매수심리 자료를 불러오는 중"):m==="hi"?(hiReal()?"이 기간 거래가 적어 비중을 내지 않음":"신고가 자료를 모으는 중(다음 수집부터)"):m==="inc"?(INC?"국세청 소득 자료에 없는 지역":"소득 자료를 불러오는 중"):m==="mv"?(mvReady()?"주민등록 인구를 맞추지 못함":"주민등록 인구 자료를 받는 중"):m==="cy"?"이 기간 분양 없음":RO&&RO[m]&&RO[m][code]?"이 기간 비교 값 없음":"부동산원 주간 조사 지역이 아님";
@@ -1895,6 +1902,19 @@ const cyRate=a=>cyOk(a)?a.sum.r1/a.sum.gen:null;
 const cyBld=a=>a.top10&&a.top10.length?a.top10.join("·"):((a.builder||"").split(",")[0].replace(/주식회사|\(주\)|㈜/g,"").trim()||"–");
 const cyMd=s=>s?+s.slice(5,7)+"."+ +s.slice(8,10):"";
 function cyState(a){const r=a.rcept||[],today=kst();if(cyOk(a))return "";if(a.status==="pending")return r[0]&&r[0]>today?"접수 "+cyMd(r[0]):"접수·발표 중";return "결과 없음";}
+/* 🔁 미분양 털기 추적: 청약홈에 무순위·잔여세대·임의공급을 다시 낸 현장. 규제지역 밖은 청약홈 공고 없이 팔 수 있어 빠질 수 있다 */
+function reHtml(c){
+  if(!CY.data)return "";const inC=a=>c==="00"?true:c.length===2?(a.geo?a.geo.slice(0,2)===c:a.sido===BY[c].n):a.geo===c;
+  const L=CY.data.apt.filter(a=>(a.re||[]).length&&inC(a)).map(a=>{const R=a.re.slice().sort((x,y)=>(x.notice||"").localeCompare(y.notice||""));return {a,R,last:R[R.length-1],prev:R.length>1?R[R.length-2]:null};}).sort((p,q)=>(q.last.notice||"").localeCompare(p.last.notice||""));
+  const head='<section class="sec"><div class="st"><h3>🔁 미분양 털기 추적</h3><span class="note">청약홈에 무순위·잔여세대를 다시 낸 현장</span></div>';
+  const note='<p class="note" style="margin-top:6px">세대 수는 그 공고에 다시 내놓은 세대예요. 규제지역 밖은 청약홈 공고 없이 팔 수 있어 여기 안 나오는 현장도 있어요.</p>';
+  if(!L.length)return head+'<p class="mute">이 지역에서 청약홈에 무순위·잔여세대를 다시 낸 현장이 없어요.</p>'+note+"</section>";
+  const d30=new Date(Date.now()-30*864e5).toISOString().slice(0,10),n30=L.filter(x=>(x.last.notice||"")>=d30).length,units=L.filter(x=>(x.last.notice||"")>=d30).reduce((t,x)=>t+(x.last.units||0),0);
+  const n=state.reMore?L.length:Math.min(L.length,8);
+  return head+'<p class="pkhead">다시 낸 현장 <b>'+L.length+"곳</b>"+(n30?" · 최근 30일 새 공고 <b>"+n30+"곳 "+n0(units)+"세대</b>":"")+"</p>"+
+    '<table class="tr prct"><thead><tr><th>단지</th><th>처음 공고</th><th>다시 낸 횟수</th><th>마지막 공고</th></tr></thead><tbody>'+L.slice(0,n).map(x=>{const a=x.a,dn=x.prev&&x.prev.units&&x.last.units?x.last.units-x.prev.units:null;
+      return "<tr><td><a href=\""+cyHref(a)+"\">"+esc(a.name)+"</a><small>"+esc(BY[a.geo]?nameOf(a.geo):a.sido||"")+"</small></td><td>"+cyD(a.notice)+"</td><td><b>"+x.R.length+"번</b></td><td>"+cyD(x.last.notice)+"<small>"+esc(x.last.kind||"")+(x.last.units?" · "+n0(x.last.units)+"세대":"")+(dn!=null&&dn!==0?' <span class="'+(dn<0?"dn":"up")+'">('+(dn<0?"−":"+")+n0(Math.abs(dn))+")</span>":"")+"</small></td></tr>";}).join("")+"</tbody></table>"+
+    (L.length>8?'<button class="nmore" data-remore>'+(state.reMore?"접기":"모두 보기 ("+L.length+"곳)")+"</button>":"")+note+"</section>";}
 function cyRegionHtml(c){
   const p=state.period,t=state.t,G=METRICS.cy.grades;
   const head='<section class="sec why cyr"><div class="st"><h3>🏗️ 이 지역 청약</h3><span class="note">민영 아파트 · 접수 시작 '+cyRange(p,t)+"</span></div>";
@@ -2537,6 +2557,8 @@ function wnItems(){
     out.push({ic:"🔥",h:"<b>새로 신고된 최고가 "+n0(R.high.length)+"건</b> <small>("+esc(String(R.asof||"").slice(5,10).replace("-","."))+" 수집)</small> "+H.slice(0,3).map(x=>chip(x.r[1]+"-a"+x.r[2],x.r[3]+" "+x.r[5]+"㎡ "+eok(x.r[8])+" (+"+Math.round(x.j*100)+"%)")).join("")});}
   if(CY.data){const now=Date.now(),D=CY.data.apt.filter(a=>a.status==="ok"&&a.kind==="민영"&&!a.minor&&a.rcept&&a.rcept[1]&&now-new Date(a.rcept[1])<=10*864e5&&now>=new Date(a.rcept[1])).sort((p,q)=>(q.sum&&q.sum.r1Rate||0)-(p.sum&&p.sum.r1Rate||0));   // 3) 청약 결과(최근 10일)
     if(D.length)out.push({ic:"📝",h:"<b>최근 10일 청약 결과 "+D.length+"곳</b> "+D.slice(0,4).map(a=>'<a class="wnc" href="'+cyHref(a)+'">'+esc(a.name.length>12?a.name.slice(0,11)+"…":a.name)+" "+(a.sum.r1Rate!=null?rt(a.sum.r1Rate):"–")+(a.sum.shortUnits?" · 미달 "+n0(a.sum.shortUnits)+"세대":"")+"</a>").join("")});}
+  if(CY.data){const lim=new Date(Date.now()-7*864e5).toISOString().slice(0,10),N=[];CY.data.apt.forEach(a=>(a.re||[]).forEach(r=>{if((r.notice||"")>=lim)N.push({a,r});}));   // 3-2) 무순위·잔여세대(7일)
+    if(N.length){N.sort((p,q)=>(q.r.units||0)-(p.r.units||0));out.push({ic:"🔁",h:"<b>지난 7일 무순위·잔여세대 공고 "+N.length+"건 · "+n0(N.reduce((t,x)=>t+(x.r.units||0),0))+"세대</b> "+N.slice(0,3).map(x=>'<a class="wnc" href="'+cyHref(x.a)+'">'+esc(x.a.name.length>12?x.a.name.slice(0,11)+"…":x.a.name)+" "+n0(x.r.units||0)+"세대</a>").join("")});}}
   if(US&&US.v&&US.v["00"]){const a=US.v["00"],n=a.length,m=US.months[n-1];   // 4) 미분양(월)
     if(a[n-1]!=null&&a[n-2]!=null)out.push({ic:"🏗️",h:"<b>"+(+m.slice(4))+"월 미분양</b> 전국 "+n0(a[n-1])+"호 <small>(전달보다 "+sgnP((a[n-1]/a[n-2]-1)*100,1)+")</small>"});}
   if(RT&&RT.m&&RT.m.base){const b=RT.m.base;let i=b.length-1;while(i>0&&b[i]==null)i--;let j=i;while(j>0&&b[j-1]===b[i])j--;   // 5) 기준금리가 바뀐 지 두 달 안이면
@@ -2567,7 +2589,7 @@ function renderBrief(){
   if(state.pick){const [k,g]=state.pick.split("-"),L=rows.filter(r=>(k==="cap")===r.cap&&r.g===+g).sort(hotter);
     picks='<div class="note" style="margin-top:12px">'+(k==="cap"?"수도권":"지방")+" · "+G[+g]+" "+L.length+'곳</div><div class="picks">'+L.map(r=>'<button data-go="'+r.c+'"><i class="dot" style="background:'+GCOL[r.g]+'"></i>'+esc(nameOf(r.c))+"</button>").join("")+"</div>";}
   brief.innerHTML=
-    '<div class="eyebrow">오늘의 시장 · '+esc(M.label)+" "+periodLabel()+(m==="inc"?" · "+INCKL[INCK()]:" · "+MONTHS[state.t])+(m==="dem"&&DM?' <span class="chip real">부동산원 주간 수급지수</span>':m==="hi"&&hiReal()?' <span class="chip real">국토부 실거래</span>':m==="vol"&&volReal()?' <span class="chip real">국토부 실거래</span>':m==="unsold"&&US?' <span class="chip real">국토부 미분양 · '+MONTHS[usLast()]+"</span>":m==="cy"&&CY.data?' <span class="chip real">청약홈 · 민영 아파트</span>':m==="mv"&&mvReady()?' <span class="chip real">청약홈 · 주민등록 인구</span>':m==="inc"&&INC?' <span class="chip real">국세청 연말정산</span>':roReal(m)?' <span class="chip real">부동산원 주간 · '+roWeek(state.t)+"</span>":' <span class="chip">예시 숫자</span>')+"</div>"+
+    '<div class="eyebrow">오늘의 시장 · '+esc(M.label)+" "+periodLabel()+(m==="inc"?" · "+INCKL[INCK()]:" · "+(WKON()?wkLabel():MONTHS[state.t]))+(m==="dem"&&DM?' <span class="chip real">부동산원 주간 수급지수</span>':m==="hi"&&hiReal()?' <span class="chip real">국토부 실거래</span>':m==="vol"&&volReal()?' <span class="chip real">국토부 실거래</span>':m==="unsold"&&US?' <span class="chip real">국토부 미분양 · '+MONTHS[usLast()]+"</span>":m==="cy"&&CY.data?' <span class="chip real">청약홈 · 민영 아파트</span>':m==="mv"&&mvReady()?' <span class="chip real">청약홈 · 주민등록 인구</span>':m==="inc"&&INC?' <span class="chip real">국세청 연말정산</span>':roReal(m)?' <span class="chip real">부동산원 주간 · '+roWeek(state.t)+"</span>":' <span class="chip">예시 숫자</span>')+"</div>"+
     '<h1 class="headline">전국 '+rows.length+"곳 중 <em>"+(capHot+locHot)+"곳 "+HW[m][0]+"</em> "+cold+"곳 "+HW[m][1]+" · "+lead+'</h1><p class="mute" style="margin-top:8px">'+hwNote(m)+" · 나머지 "+(rows.length-capHot-locHot-cold)+"곳은 "+G[2]+" · "+(roReal(m)?"부동산원 주간 조사 시군구 기준":"시군구 기준")+"</p>"+whyBriefHtml()+whatsNewHtml()+
     '<div class="sec"><div class="st"><h3>판정 분포</h3><span class="note">막대를 누르면 지역 목록</span></div>'+bar("cap",capN)+bar("loc",locN)+'<div class="dnames"><span>← '+G[0]+"</span><span>"+G[2]+"</span><span>"+G[4]+" →</span></div>"+picks+"</div>"+
     '<div class="sec"><div class="st"><h3>흐름이 바뀐 지역</h3><span class="note">한 달 전 판정 대비 ▲ '+up+" · ▼ "+(ch.length-up)+'</span></div><div class="rows">'+(changed.length?changed.map(r=>rowBtn(r,'<span class="val">'+G[r.pg]+' <span class="arrow">→</span> <b>'+G[r.g]+"</b></span>")).join(""):'<p class="mute">등급이 바뀐 지역이 없습니다.</p>')+"</div></div>"+
@@ -2693,7 +2715,7 @@ function renderDrawer(){
   let body="";
   if(tab==="sum")body='<section class="sec"><div class="st"><h3>📍 한눈에 보는 지표</h3><span class="chip'+(RO||volReal()?" real":"")+'">'+(RO&&volReal()&&US?"모두 실제 데이터":RO&&volReal()?"매매·전세·거래량 실제 · 미분양 예시":RO?"매매·전세 실제 · 나머지 예시":volReal()?"거래량만 실제 · 나머지 예시":"예시 숫자")+'</span></div><div class="kpis">'+kpis+'</div><p class="note" style="margin-top:8px">누르면 지도가 그 지표로 바뀝니다 · 점은 '+MONTHS[t]+"</p></section>"+whyHtml(c)+incHtml(c)+'<section class="sec"><div class="st"><h3>달라진 숫자</h3><span class="note">자동 요약</span></div><ul class="sum">'+(diff==null?"":m==="inc"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+"원, 전국 "+fmtV(nat,m,p)+"원보다 "+Math.abs(Math.round(diff)).toLocaleString("ko-KR")+"만원 "+(diff>=0?"높음":"낮음")+"<small>"+INCKL[INCK()]+" · 국세청 연말정산 "+esc(incYear())+"</small></li>":m==="dem"?"<li>매수심리(매매수급지수) "+fmtV(v,m,p)+" · "+(v>105?"사려는 쪽이 많음":v<95?"팔려는 쪽이 많음":"균형에 가까움")+"<small>"+esc(dmName(dmKey(c)))+" 값 · 전국 "+fmtV(nat,m,p)+" · 전세수급 "+fmtV(demVal(c,t,"rent"),"dem")+" · 100 = 균형</small></li>":m==="hi"?"<li>거래 중 신고가 "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"잦음":"드묾")+"<small>그때까지의 최고가를 넘은 거래 ÷ 전체 거래 · "+periodLabel()+"</small></li>":m==="mv"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"많음":"적음")+"<small>앞으로 "+periodLabel()+" · 청약 공급 세대 기준</small></li>":m==="cy"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"높음":"낮음")+"<small>민영 아파트 1순위 접수 ÷ 일반공급 · "+periodLabel()+"</small></li>":"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국"+(natReal?"":" 평균")+"보다 "+Math.abs(diff).toFixed(dd)+"%p "+(diff>=0?"높음":"낮음")+"<small>전국"+(natReal?"":" 평균")+" "+fmtV(nat,m,p)+(m==="unsold"&&US&&usCnt("00",t)!=null?" · "+usCnt("00",t).toLocaleString("ko-KR")+"호":"")+"</small></li>")+second+"</ul></section>"+rankH+(state.repOpen?repHtml(c,true):'<div class="sec"><button class="nmore" data-repopen>📋 이 지역 보고용 숫자 펼치기</button></div>');
   else if(tab==="px")body=(leaf?dongHtml(c):"")+chartSec("c1",(m==="rent"?"전세":"매매")+"가격지수 추이",C1.sub,'<span><i class="ln" style="background:var(--s1)"></i>'+esc(C1.name)+'</span><span><i class="ln" style="background:var(--sctx)"></i>전국</span>')+chartSec("c3","매매 거래량",volReal()?"국토부 실거래 · 계약월 · "+MONTHS[volLast()]+" 뒤는 신고 집계 중":"월별 · 단위: 건 · 예시",'<span><i style="background:var(--s1)"></i>거래량</span><span><i class="ln" style="background:var(--ink2)"></i>기간 평균</span>')+cxHtml+buyHtml(c);
-  else if(tab==="sup")body=tenHtml(c)+supHtml(c)+(metric()==="cy"?"":cyRegionHtml(c))+(US&&usSer(c)?chartSec("c2","미분양 추이","국토부 · 월말 · 단위: 호"+(usSer(c).city?" · "+esc(usSer(c).city)+" 전체":""),'<span><i style="background:var(--s3)"></i>미분양</span>')
+  else if(tab==="sup")body=tenHtml(c)+supHtml(c)+(metric()==="cy"?"":cyRegionHtml(c))+reHtml(c)+(US&&usSer(c)?chartSec("c2","미분양 추이","국토부 · 월말 · 단위: 호"+(usSer(c).city?" · "+esc(usSer(c).city)+" 전체":""),'<span><i style="background:var(--s3)"></i>미분양</span>')
       :chartSec("c2","분양·입주·미분양","단위: 세대 · 예시",'<span><i style="background:var(--s1)"></i>분양</span><span><i style="background:var(--s2)"></i>입주</span><span><i class="ln" style="background:var(--s3)"></i>미분양</span>'))+(leaf?packHtml(c):"");
   else if(tab==="reg")body='<section class="sec"><div class="st"><h3>🚧 걸려 있는 규제</h3><span class="chip ok">실제 지정 현황 · '+REG_ASOF+"</span></div>"+regHtml+regionDeadlinesHtml(c)+"</section>";
   else body=regionNewsHtml(c)+'<section class="sec"><div class="st"><h3>📝 내 메모</h3><span class="note">이 브라우저에 저장</span></div><textarea id="memo" placeholder="'+esc(BY[c].n)+'에 대해 적어 둘 내용">'+esc(state.memos[c]||"")+"</textarea></section>";
@@ -3143,7 +3165,7 @@ function renderChrome(){
   }
   $("#rail").innerHTML=reg?'<span class="chip ok">실제 지정 현황</span><span class="mute">'+REG_ASOF+" 확인 · 지역을 누르면 걸린 규제가 열립니다</span>"
     :state.layer==="inc"?'<span class="chip ok">💼 '+esc(incYear()||"연간")+'</span><div class="seg" role="group" aria-label="소득 기준">'+seg([["home","🏠 사는 곳"],["work","🏢 직장 위치"]],INCK(),"inck")+'</div><span class="mute">1년에 한 번(12월) 새로 나와요</span>'
-    :'<button class="play" id="play" aria-label="'+(state.playing?"멈춤":"흐름 재생")+'">'+(state.playing?"❚❚":"▶")+'</button><div class="tl"><label for="t"><span>기준 달</span><b>'+MONTHS[state.t]+'</b></label><input id="t" type="range" min="0" max="'+tMax()+'" step="1" value="'+state.t+'" aria-label="기준 달"></div><div class="seg" role="group" aria-label="변화율 기간">'+seg(PWL[metric()]?PERIODS.map(x=>[x[0],PWL[metric()][x[0]]]):PERIODS,state.period,"period")+"</div>";
+    :'<button class="play" id="play" aria-label="'+(state.playing?"멈춤":"흐름 재생")+'">'+(state.playing?"❚❚":"▶")+'</button><div class="tl">'+(WKON()?'<label for="t"><span>기준 주</span><b>'+wkLabel()+'</b></label><input id="t" type="range" min="0" max="'+(WKN-1)+'" step="1" value="'+(state.wi==null?WKN-1:state.wi)+'" aria-label="기준 주">':'<label for="t"><span>기준 달</span><b>'+MONTHS[state.t]+'</b></label><input id="t" type="range" min="0" max="'+tMax()+'" step="1" value="'+state.t+'" aria-label="기준 달">')+'</div><div class="seg" role="group" aria-label="변화율 기간">'+seg(PWL[metric()]?PERIODS.map(x=>[x[0],PWL[metric()][x[0]]]):PERIODS,state.period,"period")+"</div>";
 }
 
 
@@ -3625,7 +3647,9 @@ function route(){
 }
 addEventListener("hashchange",route);
 let timer=0;
-function setPlay(on){state.playing=on;clearInterval(timer);if(on){if(state.t>=tMax())state.t=0;else state.t++;timer=setInterval(()=>{if(state.t>=tMax()){setPlay(false);return;}state.t++;tick();},850);}tick();}
+function setPlay(on){state.playing=on;clearInterval(timer);
+  if(on&&WKON()){const L=WKN-1;state.wi=state.wi==null||state.wi>=L?0:state.wi+1;wkSyncT();timer=setInterval(()=>{if(state.wi>=L){setPlay(false);return;}state.wi++;wkSyncT();tick();},450);tick();return;}   // 1주: 한 주씩
+  if(on){if(state.t>=tMax())state.t=0;else state.t++;timer=setInterval(()=>{if(state.t>=tMax()){setPlay(false);return;}state.t++;tick();},850);}tick();}
 function setTheme(){const dark=getComputedStyle(document.documentElement).colorScheme.includes("dark");state.theme=dark?"light":"dark";document.documentElement.dataset.theme=state.theme;if(document.documentElement.dataset.sam)try{localStorage.setItem("mh_sam",state.theme);}catch(x){}syncThemeColor();saveLocal();}
 document.addEventListener("click",e=>{
   if(e.target.closest("[data-cmpadd]")){const A=TR.apt[state.sgg],a=A&&A.by[state.cx];if(a)cmpToggle(state.sgg,a.id,a.n);return;}
@@ -3641,6 +3665,7 @@ document.addEventListener("click",e=>{
   const prB=e.target.closest("[data-prcb]");if(prB){PRC.band=+prB.dataset.prcb;renderDrawer();return;}
   const prR=e.target.closest("[data-prcr]");if(prR){PRC.R=+prR.dataset.prcr;renderDrawer();drawRad();const f=cxFrame();if(f)flyTo(f,REDUCED?0:420);return;}
   const prK=e.target.closest("[data-prck]");if(prK){const k=prK.dataset.prck;if(!PRC.sel)PRC.sel=new Set();PRC.sel.has(k)?PRC.sel.delete(k):PRC.sel.add(k);const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
+  if(e.target.closest("[data-remore]")){state.reMore=!state.reMore;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   if(e.target.closest("[data-prcmore]")){PRC.more=!PRC.more;renderDrawer();return;}
   const prC=e.target.closest("[data-prccopy]");if(prC){const done=ok=>{prC.textContent=ok?"✅ 복사됨":"복사 실패";setTimeout(()=>{prC.textContent="📋 표 복사";},1400);};try{navigator.clipboard.writeText(PRC.tsv).then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   if(e.target.closest("[data-prcpick]")){pickMode("prc");if(MOB.matches)setSnap("peek");toast("💰 분양가를 가늠할 자리를 지도에서 누르세요 <span style='opacity:.7'>(오른쪽 클릭·길게 누르기도 돼요 · Esc 취소)</span>");return;}
@@ -3690,7 +3715,7 @@ document.addEventListener("click",e=>{
   const pk=T.closest("[data-pick]");if(pk){state.pick=state.pick===pk.dataset.pick?null:pk.dataset.pick;renderBrief();return;}
   const cp=T.closest("[data-copy]");if(cp){copyTable(cp.dataset.copy,cp);return;}
   const ly=T.closest("[data-layer]");if(ly){const was=fine();state.layer=ly.dataset.layer;state.pick=null;state.regFilter=null;if(state.layer==="reg"&&state.playing)setPlay(false);was!==fine()||state.sido?render(false):tick();if(was!==fine()&&!state.sido)drawMap();return;}
-  const pr=T.closest("[data-period]");if(pr){state.period=pr.dataset.period;state.pick=null;tick();return;}
+  const pr=T.closest("[data-period]");if(pr){const wasWk=WKON();state.period=pr.dataset.period;if(wasWk&&state.period!=="w1")state.t=tMax();state.pick=null;if(state.playing){state.playing=false;clearInterval(timer);}if(state.period==="w1"){state.wi=WKN-1;if(WKON())wkSyncT();}tick();return;}
   const gr=T.closest("[data-gran]");if(gr){state.gran=gr.dataset.gran;renderChrome();drawMap();return;}
   const ik=T.closest("[data-inck]");if(ik){state.incKind=ik.dataset.inck;tick();return;}
   const rg=T.closest("[data-reg]");if(rg){state.regFilter=state.regFilter===rg.dataset.reg?null:(rg.dataset.reg||null);tick();return;}
@@ -3707,6 +3732,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{const t=e.target;if(t.matches&&t.matches("[data-repc]")){state.repC=t.value;renderBrief();}});
 document.addEventListener("input",e=>{
   const T=e.target;
+  if(T.id==="t"&&WKON()){state.wi=+T.value;wkSyncT();if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=wkLabel();return;}
   if(T.id==="t"){state.t=+T.value;if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=MONTHS[state.t];return;}
   if(T.id==="cxq"){const q=T.value.trim();state.cxq={geo:state.sgg,q};if(TR.apt[state.sgg])$("#cxlist").innerHTML=cxRows(state.sgg,q);return;}
   if(T.id==="pkym"){if(/^\d{4}-\d{2}$/.test(T.value)){PK.ym=T.value;pkRefresh();}return;}
