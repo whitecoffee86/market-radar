@@ -51,7 +51,7 @@ for svc in ("AptListService4", "AptListService3"):
             except ValueError:
                 pass
 code = (first or {}).get("kaptCode") or "A10027875"
-for svc in ("AptBasisInfoServiceV5", "AptBasisInfoServiceV4"):
+for svc in ("AptBasisInfoServiceV6", "AptBasisInfoServiceV5"):
     for op in ("getAphusBassInfo", "getAphusDtlInfo"):
         nm = op + svc[-2:]
         st, b = get(f"https://apis.data.go.kr/1613000/{svc}/{nm}", kaptCode=code)
