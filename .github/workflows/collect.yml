@@ -73,6 +73,7 @@ jobs:
           python collect/test_supply.py
           python collect/test_dong_stats.py
           python collect/test_redev.py
+          python collect/test_income.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:

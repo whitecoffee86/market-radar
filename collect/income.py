@@ -64,38 +64,50 @@ def num(v):
         return None
 
 
+SIDO_FULL = {"서울": "서울특별시", "부산": "부산광역시", "대구": "대구광역시", "인천": "인천광역시", "광주": "광주광역시", "대전": "대전광역시",
+             "울산": "울산광역시", "세종": "세종특별자치시", "경기": "경기도", "강원": "강원특별자치도", "충북": "충청북도", "충남": "충청남도",
+             "전북": "전북특별자치도", "전남": "전라남도", "경북": "경상북도", "경남": "경상남도", "제주": "제주특별자치도"}
+PAY = ("B02", "B01")        # 과세대상근로소득(총급여)을 먼저, 없으면 급여총계
+
+
 def parse(rows):
-    """KOSIS 행 → {(시도, 시군구): {연도: {"n": 인원, "pay": 총급여(만원)}}}"""
-    out, items = {}, set()
+    """KOSIS 행 → {C1 코드: (시도 이름, 시군구 이름)}, {(C1, C2, 연도): {"n": 인원, "amt": 백만원}}"""
+    names, val = {}, {}
     for r in rows:
-        names = [(r.get(f"C{i}_NM") or "").strip() for i in range(1, 5)]
-        names = [n for n in names if n and n not in ("계", "합계", "전국")]
-        itm = (r.get("ITM_NM") or "").replace(" ", "")
-        unit = (r.get("UNIT_NM") or "").replace(" ", "")
-        v, yr = num(r.get("DT")), str(r.get("PRD_DE") or "")[:4]
-        items.add(f"{itm}({unit})")
+        c1, nm = str(r.get("C1") or ""), (r.get("C1_NM") or "").strip()
+        names[c1] = nm
+        v, yr, itm = num(r.get("DT")), str(r.get("PRD_DE") or "")[:4], (r.get("ITM_NM") or "")
         if v is None or not yr:
             continue
-        if not names:
-            key = ("전국", "")
-        elif len(names) == 1:
-            key = (names[0], "")
-        else:
-            key = (names[0], " ".join(names[1:]))
-        rec = out.setdefault(key, {}).setdefault(yr, {})
-        if re.search(r"인원", itm):
-            rec["n"] = v * (1000 if "천명" in unit else 1)
-        elif re.search(r"총급여", itm):
-            mul = {"백만원": 100, "억원": 10000, "천원": .1, "원": 1e-4, "만원": 1}
-            rec["pay"] = v * next((m for u, m in mul.items() if u in unit), 100)
-    return out, sorted(items)
+        rec = val.setdefault((c1, str(r.get("C2") or ""), yr), {})
+        if "인원" in itm:
+            rec["n"] = v
+        elif "금액" in itm:
+            unit = (r.get("UNIT_NM") or "").replace(" ", "")
+            rec["amt"] = v * {"백만원": 1, "천원": .001, "억원": 100}.get(unit, 1)
+    return names, val
+
+
+def avg_pay(val, c1, yr):
+    for c2 in PAY:
+        x = val.get((c1, c2, yr)) or {}
+        if x.get("n") and x.get("amt"):
+            return round(x["amt"] * 100 / x["n"]), int(x["n"])       # 백만원 → 만원
+    return None, None
 
 
 def build(key, old):
     from addr_geo import AddrGeo
     ag = AddrGeo()
+    geo = json.loads((ROOT / "geo.json").read_text(encoding="utf-8"))
+    sido_code = {g["n"]: g["c"] for g in geo if g.get("t") == "sido"}       # 지도 시도 이름은 KOSIS와 같은 약칭(서울·경기…)
+    by_sido = {}
+    for g in geo:
+        if g.get("t") != "sido":
+            by_sido.setdefault(g["c"][:2], []).append(g)
     doc = {"v": 1, "src": "국세청 근로소득 연말정산 신고현황(KOSIS 4.2.15 주소지 · 4.2.14 원천징수지)",
-           "note": "1인당 평균 총급여(만원) = 총급여 ÷ 인원 · 귀속연도 기준", "checked": now().isoformat(timespec="seconds")}
+           "note": "1인당 평균 총급여(만원) = 과세대상 근로소득(총급여) ÷ 신고 인원 · 귀속연도 기준",
+           "cols": ["연도별 1인당 평균 총급여(만원)", "마지막 해 신고 인원(명)"], "checked": now().isoformat(timespec="seconds")}
     for kind, tbl in TABLES.items():
         try:
             rows = fetch(key, tbl)
@@ -105,36 +117,39 @@ def build(key, old):
                 doc[kind] = old[kind]
             continue
         if os.environ.get("INCOME_PROBE"):
-            for r in rows[:3]:
-                log("행 예: " + json.dumps({k: v for k, v in r.items() if k not in ("TBL_NM", "ORG_ID", "TBL_ID")}, ensure_ascii=False)[:400])
-            seen = []
-            for r in rows:
-                k = (r.get("C1"), r.get("C1_NM"))
-                if k not in seen:
-                    seen.append(k)
-            log(f"지역 {len(seen)}개: " + ", ".join(f"{a}={b}" for a, b in seen[:70]))
-            log("마지막: " + ", ".join(f"{a}={b}" for a, b in seen[-30:]))
-            log("신고현황: " + ", ".join(sorted({f"{r.get('C2')}={r.get('C2_NM')}" for r in rows})))
-        P, items = parse(rows)
-        log(f"{kind}: 행 {len(rows)} · 항목 {items[:8]}")
-        years = sorted({y for v in P.values() for y in v})[-YEARS:]
+            log("행 예: " + json.dumps(rows[0], ensure_ascii=False)[:300])
+        names, val = parse(rows)
+        years = sorted({k[2] for k in val})[-YEARS:]
         reg, miss = {}, []
-        for (sd, sg), byy in P.items():
-            ser = [round(byy[y]["pay"] / byy[y]["n"]) if y in byy and byy[y].get("n") and byy[y].get("pay") else None for y in years]
+        for c1, nm in names.items():
+            ser = [avg_pay(val, c1, y)[0] for y in years]
             if not any(ser):
                 continue
-            if sd == "전국":
-                reg["00"] = ser
+            cnt = avg_pay(val, c1, years[-1])[1]
+            if c1 == "A00":
+                reg["00"] = [ser, cnt]
                 continue
-            code = ag((sd + " " + sg).strip(), None) if sg else ag(sd, None)
-            if not code:
-                miss.append(sd + " " + sg)
+            short = names.get(c1[:3], "")
+            sd, sc = SIDO_FULL.get(short, ""), sido_code.get(short)
+            if not sd or not sc:
+                continue                                         # '기타' 등
+            if len(c1) == 3:                                     # 시도
+                reg[sc] = [ser, cnt]
                 continue
-            if sg and len(code) <= 2:                   # 시군구 이름을 못 맞춰 시도로 떨어진 것은 버린다
-                miss.append(sd + " " + sg)
+            sg = re.sub(r"\(.*?\)", "", nm).strip()
+            same = [g["c"] for g in by_sido.get(sc, []) if g.get("n") == sg]
+            code = same[0] if len(same) == 1 else ag(sd + " " + sg, None)
+            if code:
+                reg[code] = [ser, cnt]
                 continue
-            reg[code] = ser
-        log(f"{kind}: 연도 {years} · 지역 {len(reg)}" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:6]}" if miss else ""))
+            kids = [g["c"] for g in by_sido.get(sc, []) if g.get("n", "").startswith(sg + " ")]
+            if kids:                                             # 구가 있는 시(고양시 등)는 지도에서 구마다 같은 값
+                for k in kids:
+                    reg[k] = [ser, cnt]
+            else:
+                miss.append(sd[:2] + " " + nm)
+        log(f"{kind}: 연도 {years[0]}~{years[-1]} · 지역 {len(reg)}" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:10]}" if miss else "")
+            + (f" · 전국 {reg['00'][0][-1]}만원" if "00" in reg else ""))
         doc[kind] = {"years": years, "r": reg}
     return doc
 
