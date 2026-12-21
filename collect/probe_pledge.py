@@ -1,8 +1,4 @@
-"""새로 승인된 API가 DATA_GO_KR_KEY로 불러지는지만 확인한다(키는 찍지 않는다).
-1) 선관위 당선인 정보 → 2026.6.3 지방선거 구·시·군의 장(4), 시·도지사(3), 교육감(11) 당선인
-2) 선관위 선거공약 정보 → 그 당선인의 공약 제목·분야
-3) 권익위 민원빅데이터 2025 → 요청 주소가 문서에만 있어 몇 가지 이름을 시험
-"""
+"""선관위 당선인 정보 + 선거공약 정보가 DATA_GO_KR_KEY로 불러지는지 확인(키는 찍지 않는다)."""
 import json
 import os
 import urllib.parse
@@ -23,21 +19,28 @@ def get(url, **q):
         return 0, type(e).__name__
 
 
-def show(tag, st, body, n=400):
-    print(f"[{tag}] HTTP {st} · {len(body)}자 · {body[:n]}")
-
-
+W = "https://apis.data.go.kr/9760000/WinnerInfoInqireService2/getWinnerInfoInqire"
 P = "https://apis.data.go.kr/9760000/ElecPrmsInfoInqireService/getCnddtElecPrmsInfoInqire"
-st, b = get(P, sgId="20260603", sgTypecode="4", cnddtId="100000000", numOfRows="1", pageNo="1", resultType="json")
-show("공약(가짜 후보 ID로 등록 여부만)", st, b.replace("\n", " "), 400)
-for svc in ("WinnerInfoInqireService2", "WinnerInfoInqireService3", "WinnerInfoInqireService"):
-    st, b = get(f"https://apis.data.go.kr/9760000/{svc}/getWinnerInfoInqire", sgId="20260603", sgTypecode="4", sdName="경기도", numOfRows="3", pageNo="1", resultType="json")
-    show("당선인 " + svc, st, b.replace("\n", " "), 500)
-for svc, op in (("PofelcddInfoInqireService", "getPofelcddRegistSttusInfoInqire"), ("CommonCodeService", "getCommonSgCodeList")):
-    st, b = get(f"https://apis.data.go.kr/9760000/{svc}/{op}", sgId="20260603", sgTypecode="4", sdName="경기도", numOfRows="3", pageNo="1", resultType="json")
-    show(svc, st, b.replace("\n", " "), 500)
-raise SystemExit
-B = "https://apis.data.go.kr/1140100/minAnalsInfoView8/minPrcsInstInfo"
-for code in ("1140100", "1613000", "6410000"):          # 권익위 · 국토부 · 경기도
-    st, b = get(B, target="pttn", searchword="주차", dateFrom="20251101", dateTo="20251130", mainSubCode=code)
-    show("민원 minPrcsInstInfo 기관 " + code, st, b.replace("\n", " "), 700)
+for tc, sd in (("4", "경기도"), ("3", ""), ("11", "")):
+    q = {"sgId": "20260603", "sgTypecode": tc, "numOfRows": "3", "pageNo": "1", "resultType": "json"}
+    if sd:
+        q["sdName"] = sd
+    st, b = get(W, **q)
+    print(f"[당선인 종류{tc} {sd}] HTTP {st} · {b[:300].replace(chr(10), ' ')}")
+    try:
+        j = json.loads(b)["response"]["body"]
+        items = j["items"]["item"]
+        items = items if isinstance(items, list) else [items]
+        print("    전체", j.get("totalCount"), "| 항목:", ", ".join(items[0].keys()))
+        for it in items[:3]:
+            print("   ", it.get("huboid"), it.get("sdName"), it.get("wiwName"), it.get("sggName"), it.get("name"), it.get("jdName"))
+        h = items[0].get("huboid")
+        st2, b2 = get(P, sgId="20260603", sgTypecode=tc, cnddtId=h, numOfRows="1", pageNo="1", resultType="json")
+        it = json.loads(b2)["response"]["body"]["items"]["item"]
+        it = it[0] if isinstance(it, list) else it
+        print(f"    공약 HTTP {st2} · 공약 수 {it.get('prmsCnt')}")
+        for i in range(1, 11):
+            if it.get(f"prmsTitle{i}"):
+                print("     ", it.get(f"prmsOrd{i}"), "|", it.get(f"prmsRealmName{i}"), "|", it.get(f"prmsTitle{i}")[:70], "|", (it.get(f"prmsCont{i}") or "")[:80].replace("\n", " "))
+    except Exception as e:
+        print("    (해석 못 함)", type(e).__name__, e)
