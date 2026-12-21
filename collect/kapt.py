@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE))
 DATA = Path(os.environ.get("KAPT_DATA_DIR") or HERE.parent / "data")
 KST = dt.timezone(dt.timedelta(hours=9))
 LIST_URL = "https://apis.data.go.kr/1613000/AptListService4/getTotalAptList4"
-BASS_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5"
+BASS_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV6/getAphusBassInfoV6"
 CALLS = int(os.environ.get("KAPT_CALLS") or 3000)
 BUDGET = float(os.environ.get("KAPT_BUDGET") or 1200)        # 초
 REFRESH_DAYS = 60

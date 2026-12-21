@@ -51,8 +51,13 @@ for svc in ("AptListService4", "AptListService3"):
             except ValueError:
                 pass
 code = (first or {}).get("kaptCode") or "A10027875"
-for svc in ("AptBasisInfoServiceV6", "AptBasisInfoServiceV5"):
+for svc in ("AptBasisInfoServiceV6",):
     for op in ("getAphusBassInfo", "getAphusDtlInfo"):
         nm = op + svc[-2:]
         st, b = get(f"https://apis.data.go.kr/1613000/{svc}/{nm}", kaptCode=code)
-        show(f"기본 {svc}/{nm} {code}", st, b[:900])
+        show(f"기본 {svc}/{nm} {code}", st, b[:200])
+        try:
+            it = json.loads(b)["response"]["body"]["item"]
+            print("   항목:", " | ".join(f"{k}={str(v)[:24]}" for k, v in it.items()))
+        except Exception as e:
+            print("   (해석 못 함)", type(e).__name__)
