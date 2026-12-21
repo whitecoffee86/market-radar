@@ -93,6 +93,8 @@ h1,h2,h3,p,ul{margin:0}
 .area.sel{stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
 .ctx{fill:var(--ctx);stroke:var(--edge);stroke-width:.8;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer;opacity:.85}
 .ctx:hover{opacity:1}
+#map [tabindex]:focus{outline:none}     /* 마우스로 잡을 때 옆 시도 모양에 생기던 큰 검은 테두리(포커스 표시)를 없앤다 */
+.ctx:focus-visible{opacity:1;stroke:var(--ink);stroke-width:2}
 .out{fill:none;stroke:var(--outline);stroke-width:1.1;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .insetbox{fill:none;stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .lbl{font-family:var(--fb);font-size:calc(var(--u,1) * 12.5px);font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--halo);stroke-width:calc(var(--u,1) * 3.2px);stroke-linejoin:round}
@@ -453,6 +455,13 @@ a.ev,button.ev{cursor:pointer}a.ev:hover b,button.ev:hover b{text-decoration:und
 .incbars .ib.on i{background:var(--s1)}
 .incbars .iv{font-size:11px;font-weight:600;color:var(--ink2,var(--ink));font-variant-numeric:tabular-nums}.incbars .ib.on .iv{color:var(--ink);font-weight:800}
 .incbars .iy{font-size:11px;color:var(--mute,#8a94a0)}
+.drawer .sec.fz>.st>h3{cursor:pointer;user-select:none;-webkit-user-select:none}
+.drawer .sec.fz>.st>h3::after{content:"";display:inline-block;width:6px;height:6px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);margin:0 2px 3px 9px;transition:transform .2s;vertical-align:middle}
+.drawer .sec.fold>.st>h3::after{transform:rotate(-45deg);margin-bottom:0}
+.drawer .sec.fold>:not(.st){display:none!important}
+.drawer .sec.fold{padding-bottom:6px}.drawer .sec.fold>.st{margin-bottom:0}
+.drawer .sec.fz>.st>h3:hover{color:var(--s1)}
+.foldall{border:1px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:12px;font-weight:600;border-radius:8px;padding:4px 9px;cursor:pointer;white-space:nowrap}
 .rdban{display:flex;gap:10px;align-items:flex-start;width:100%;margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid color-mix(in srgb,var(--s2) 45%,transparent);background:color-mix(in srgb,var(--s2) 10%,var(--card));color:var(--ink);font:inherit;font-size:14px;line-height:1.45;text-align:left;cursor:pointer;text-decoration:none}
 .rdban>span:first-child{font-size:20px;line-height:1.1}.rdban b{font-weight:800}.rdban small{display:block;margin-top:2px;font-size:12px;color:var(--mute,#8a94a0)}
 .rdban:hover{border-color:var(--s2)}
@@ -2209,6 +2218,16 @@ function c1Data(c,m){                                           // 부동산원 
   if(L.length<2)return {real:false,name:BY[c].n,sub:"자료 없음"};
   return {real:true,labels:L,own:A.map(x=>x/A[0]*100),nat:N.map(x=>x/N[0]*100),name:use===c?BY[c].n:BY[use].n+" 전체",sub:"부동산원 주간 · 달마다 마지막 주 · "+L[0]+"=100"};
 }
+/* 오른쪽 지역·단지 정보: 소제목을 누르면 그 묶음을 접었다 편다. 접어 둔 소제목은 기억해 두었다가 다음에도 접어서 보여 준다 */
+const FOLD_K="mh_fold";let FOLDS=new Set();try{FOLDS=new Set(JSON.parse(localStorage.getItem(FOLD_K)||"[]"));}catch(e){}
+const foldKey=h=>{const t=[...h.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());return (t?t.textContent:h.textContent).replace(/\s+/g," ").trim().slice(0,30);};
+function foldApply(root){root.querySelectorAll(".sec>.st>h3").forEach(h=>{const s2=h.closest(".sec");if(s2.classList.contains("fz"))return;s2.classList.add("fz");h.setAttribute("role","button");h.tabIndex=0;
+  if(FOLDS.has(foldKey(h))){s2.classList.add("fold");h.setAttribute("aria-expanded","false");}else h.setAttribute("aria-expanded","true");});}
+function foldToggle(h){const s2=h.closest(".sec"),k=foldKey(h),on=!s2.classList.contains("fold");s2.classList.toggle("fold",on);h.setAttribute("aria-expanded",String(!on));
+  on?FOLDS.add(k):FOLDS.delete(k);try{localStorage.setItem(FOLD_K,JSON.stringify([...FOLDS]));}catch(e){}
+  if(!on&&s2.querySelector(".chart,#cxchart")){const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;}}     // 접혀 있던 그래프는 펼칠 때 다시 그린다
+function foldAll(){const H=[...drawer.querySelectorAll(".sec.fz>.st>h3")],anyOpen=H.some(h=>!h.closest(".sec").classList.contains("fold"));H.forEach(h=>{const open=!h.closest(".sec").classList.contains("fold");if(anyOpen?open:!open)foldToggle(h);});}
+new MutationObserver(()=>foldApply(drawer)).observe(drawer,{childList:true,subtree:true});
 function renderDrawer(){
   const c=cur();if(!c){drawer.innerHTML="";return;}
   if(state.cx){String(state.cx).startsWith("cy")?renderCySite():renderComplex();return;}
@@ -2247,7 +2266,7 @@ function renderDrawer(){
   else body=regionNewsHtml(c)+'<section class="sec"><div class="st"><h3>📝 내 메모</h3><span class="note">이 브라우저에 저장</span></div><textarea id="memo" placeholder="'+esc(BY[c].n)+'에 대해 적어 둘 내용">'+esc(state.memos[c]||"")+"</textarea></section>";
   let html='<div class="dhead"><div class="dtop"><nav class="crumbs" aria-label="현재 위치">'+crumbs+'</nav><button class="x" data-go="" aria-label="지역 닫기">✕</button></div>'+
     '<div class="rhead"><h1 class="rname">'+esc(BY[c].n)+'</h1><span class="rbadge '+(g==null?"":GCLS[g])+'" style="background:'+GC(g)+'">'+(g==null?naShort(c,m):GEMO[g]+" "+G[g])+'</span><button class="star" id="star" aria-pressed="'+starred+'">'+(starred?"⭐ 관심 지역":"☆ 관심 등록")+'</button></div>'+
-    '<p class="mute" style="margin-top:4px">'+(v==null?(pv!=null?esc(BY[sido].n)+" 전체 "+esc(M.label)+" "+periodLabel()+" "+fmtV(pv,m,p)+" · "+naWord(c,m):"자료 없음"):esc(M.label)+" "+periodLabel()+" "+fmtV(v,m,p)+" · "+(roReal(m)?roWeek(t)+" 주":m==="unsold"&&US?MONTHS[Math.min(t,usLast())]+" · "+usLine(c,p,t):MONTHS[t])+" · "+(pg===g?"직전 달과 같은 등급":"직전 달 "+G[pg]+" → "+G[g]))+(roReal(m)&&RO.src[c]?" · 부동산원: "+esc(RO.src[c]):"")+"</p>"+"</div>"+'<div class="dtabs" role="tablist" aria-label="지역 화면 나누기"><div class="dtl">'+DT.map(([k,l])=>'<button role="tab" data-dtab="'+k+'" aria-selected="'+(tab===k)+'">'+l+"</button>").join("")+'</div><button class="x sm" data-go="" aria-label="지역 닫기">✕</button></div>'+
+    '<p class="mute" style="margin-top:4px">'+(v==null?(pv!=null?esc(BY[sido].n)+" 전체 "+esc(M.label)+" "+periodLabel()+" "+fmtV(pv,m,p)+" · "+naWord(c,m):"자료 없음"):esc(M.label)+" "+periodLabel()+" "+fmtV(v,m,p)+" · "+(roReal(m)?roWeek(t)+" 주":m==="unsold"&&US?MONTHS[Math.min(t,usLast())]+" · "+usLine(c,p,t):MONTHS[t])+" · "+(pg===g?"직전 달과 같은 등급":"직전 달 "+G[pg]+" → "+G[g]))+(roReal(m)&&RO.src[c]?" · 부동산원: "+esc(RO.src[c]):"")+"</p>"+"</div>"+'<div class="dtabs" role="tablist" aria-label="지역 화면 나누기"><div class="dtl">'+DT.map(([k,l])=>'<button role="tab" data-dtab="'+k+'" aria-selected="'+(tab===k)+'">'+l+"</button>").join("")+'</div><button class="foldall" data-foldall title="소제목을 모두 접거나 폅니다">↕ 접기</button><button class="x sm" data-go="" aria-label="지역 닫기">✕</button></div>'+
     '<div class="dbody" data-panel="'+tab+'">'+body+"</div>";
   drawer.innerHTML=html;drawer.scrollTop=keep;
   const lab=[];for(let y=25;y<=26;y++)for(let mo=1;mo<=12;mo++){if(y===26&&mo>11)break;lab.push("’"+y+"."+String(mo).padStart(2,"0"));}
@@ -2760,6 +2779,8 @@ let timer=0;
 function setPlay(on){state.playing=on;clearInterval(timer);if(on){if(state.t>=tMax())state.t=0;else state.t++;timer=setInterval(()=>{if(state.t>=tMax()){setPlay(false);return;}state.t++;tick();},850);}tick();}
 function setTheme(){const dark=getComputedStyle(document.documentElement).colorScheme.includes("dark");state.theme=dark?"light":"dark";document.documentElement.dataset.theme=state.theme;if(document.documentElement.dataset.sam)try{localStorage.setItem("mh_sam",state.theme);}catch(x){}syncThemeColor();saveLocal();}
 document.addEventListener("click",e=>{
+  const fh=e.target.closest(".drawer .sec.fz>.st>h3");if(fh&&!e.target.closest("button,a")){foldToggle(fh);return;}
+  if(e.target.closest("[data-foldall]")){foldAll();return;}
   const T=e.target,vw=T.closest("[data-view]");if(vw){location.hash=vw.dataset.view;return;}
   const tb=T.closest("[data-tab]");if(tb){tabGo(tb.dataset.tab);return;}
   const pb=T.closest("[data-pkb]");if(pb){PK.band=+pb.dataset.pkb;document.querySelectorAll("[data-pkb]").forEach(b=>b.setAttribute("aria-pressed",b===pb));pkRefresh();return;}
