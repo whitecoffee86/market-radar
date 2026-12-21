@@ -1,0 +1,62 @@
+name: 동네 이슈 모으기
+
+on:
+  schedule:
+    - cron: "41 21 * * *"        # 매일 06:41 (한국 시간): 시군구 1/7씩, 일주일에 한 바퀴
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "전국을 한 번에(처음 채울 때)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: collect                 # 매일 수집과 겹치지 않게(같은 data 브랜치를 쓴다)
+  cancel-in-progress: false
+
+jobs:
+  issues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 지난 데이터 가져오기
+        run: |
+          rm -rf data && mkdir data
+          git fetch --quiet --depth 1 origin data
+          echo "DATA_OLD=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+          git archive FETCH_HEAD | tar -x -C data
+      - name: 동네 숙원·이슈 기사 제목 (구글 뉴스 검색 RSS)
+        env:
+          ISSUES_ALL: ${{ inputs.all && '1' || '' }}
+          ISSUES_BUDGET: ${{ inputs.all && '2100' || '600' }}
+        run: python collect/issues.py
+      - name: 바뀐 데이터 저장
+        id: save
+        run: |
+          export GIT_INDEX_FILE="$RUNNER_TEMP/data.index"
+          git --work-tree=data add -A .
+          tree=$(git write-tree)
+          if [ "$tree" = "$(git rev-parse "$DATA_OLD^{tree}")" ]; then
+            echo "바뀐 데이터가 없습니다."; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          commit=$(git -c user.name="market-radar-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                   commit-tree "$tree" -m "data: 동네 이슈 $(TZ=Asia/Seoul date '+%F %H:%M')")
+          git push --quiet --force origin "$DATA_OLD:refs/heads/data-prev"
+          git push --quiet --force origin "$commit:refs/heads/data"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: issues
+    if: ${{ needs.issues.outputs.changed == 'true' }}
+    uses: ./.github/workflows/pages.yml
