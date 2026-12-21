@@ -68,8 +68,11 @@ class H(BaseHTTPRequestHandler):
         if u.path.startswith("/pop"):
             if not POP_OK[0]:
                 return self.send({"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}}, 403)
-            assert q["lv"] == "2"
-            rows = {"1100000000": [{"ctpvNm": "서울특별시", "sggNm": "강남구", "totNmprCnt": "550,000", "hhCnt": "230000"},
+            assert q["lv"] == ("1" if q["stdgCd"] == "3600000000" else "2")
+            rows = {"3600000000": [{"ctpvNm": "세종특별자치시", "sggNm": "", "totNmprCnt": "390000"}],
+                    "1200000000": [{"ctpvNm": "전남광주통합특별시", "sggNm": "광산구", "totNmprCnt": "390000"},
+                                   {"ctpvNm": "전남광주통합특별시", "sggNm": "목포시", "totNmprCnt": "210000"}],
+                    "1100000000": [{"ctpvNm": "서울특별시", "sggNm": "강남구", "totNmprCnt": "550,000", "hhCnt": "230000"},
                                    {"ctpvNm": "서울특별시", "sggNm": "종로구", "totNmprCnt": "140000", "hhCnt": "70000"}],
                     "4100000000": [{"ctpvNm": "경기도", "sggNm": "수원시", "totNmprCnt": "1190000"},
                                    {"ctpvNm": "경기도", "sggNm": "수원시 영통구", "totNmprCnt": "370000"},
@@ -144,6 +147,9 @@ pop = (d2.get("pop") or {}).get("pop") or {}
 check(pop.get("11230") == 550000 and pop.get("31014") == 370000 and pop.get("31011") == 270000, f"인구 {pop}")
 check(pop.get("31050") == 780000, f"구가 따로 있는 시는 합계 줄을 빼고 구를 더함 {pop.get('31050')}")
 check(d2["pop"]["ym"] == "202610", f"인구 기준 달 {d2['pop']['ym']}")
+check(pop.get("29010") == 390000, f"세종은 시도 합계 {pop.get('29010')}")
+check(pop.get("24050") == 390000 and pop.get("36010") == 210000, f"광주·전남은 통합특별시 한 번에 {pop.get('24050')} {pop.get('36010')}")
+check(sum(1 for c in calls if c[1].get("stdgCd") == "1200000000") == 1, "통합특별시는 한 번만 부름")
 check(len(d2["mv"]) == 4 and d2["pipe"]["months"] == p["months"], "다시 돌려도 같은 결과")
 
 if fails:
