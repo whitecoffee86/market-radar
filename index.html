@@ -903,7 +903,7 @@ const regsOf=c=>REGMAP[c]||[];
 /* ───────── 단지·실거래: 국토부 수집 결과 (data/apt · data/trades) ───────── */
 const eok=v=>{const e=Math.floor(v/10000),r=v%10000;return ((e?e+"억":"")+(r?(e?" ":"")+r.toLocaleString("ko-KR"):""))||"0";};
 const PY=3.3058, CX_SHOW=40;
-const TR={meta:null,recent:null,apt:{},yr:{}};
+const TR={meta:null,recent:null,apt:{},yr:{},rapt:{},rrow:{}};
 const getJ=u=>fetch(u,{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json();});
 const ymS=n=>{const t=String(n);return "’"+t.slice(2,4)+"."+t.slice(4,6);};
 const ymdS=n=>ymS(n)+"."+String(n).slice(6,8);
@@ -930,6 +930,28 @@ function yrLoad(geo){
   A.years.forEach(y=>{const k=geo+"/"+y;if(TR.yr[k]!==undefined)return;TR.yr[k]=null;
     getJ("data/trades/"+k+".json").then(d=>{d.ix={};d.apts.forEach((a,i)=>{d.ix[a[0]]=i;});TR.yr[k]=d;},()=>{TR.yr[k]=false;})
       .then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();else if(state.sgg&&!state.cx)pkRefresh();});});
+}
+function rentApt(geo){                                             // 단지·면적대 전세 요약(최근 6개월)
+  if(TR.rapt[geo]!==undefined)return TR.rapt[geo];TR.rapt[geo]=null;
+  getJ("data/rent_apt/"+geo+".json").then(d=>{TR.rapt[geo]=d&&d.apts&&Object.keys(d.apts).length?d:false;},()=>{TR.rapt[geo]=false;}).then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();});
+  return null;}
+function rentRows(geo){                                            // 계약 줄(최근 13개월)
+  if(TR.rrow[geo]!==undefined)return TR.rrow[geo];TR.rrow[geo]=null;
+  getJ("data/rent/"+geo+".json").then(d=>{const ix={};(d.rows||[]).forEach(r=>{const k=d.apts[r[0]][0];(ix[k]=ix[k]||[]).push(r);});TR.rrow[geo]=ix;},()=>{TR.rrow[geo]=false;}).then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();});
+  return null;}
+function rentHtml(geo,c,a,L,T){
+  const RA=rentApt(geo);if(!RA)return {kpi:"",sec:""};
+  const ra=RA.apts[c.id],rt=ra&&ra.find(x=>x[0]===a);
+  const s6=L.filter(t=>daysAgo(t.ymd)<=183).map(t=>t.p),sMed=s6.length?medOf(s6):T[3],jr=rt&&rt[2]&&sMed?rt[2]/sMed*100:null;
+  const kpi='<div class="kpi"><span class="k">🏠 전세 시세</span><span class="n">'+(rt&&rt[2]?eok(rt[2]):"–")+'</span><span class="g">'+(rt&&rt[1]?"최근 6개월 "+rt[1]+"건 중위":rt&&rt[3]?"마지막 전세 "+ymdS(rt[3])+" · "+eok(rt[4]):"최근 1년 전세 거래 없음")+"</span></div>"+
+    '<div class="kpi"><span class="k">전세가율</span><span class="n">'+(jr?Math.round(jr)+"%":"–")+'</span><span class="g">'+(jr?"전세 중위 ÷ 매매 "+(s6.length?"최근 6개월 중위":"최근 거래"):"전세나 매매가 부족")+"</span></div>";
+  const RR=rentRows(geo),rows=RR&&RR[c.id]?RR[c.id].filter(r=>Math.floor(r[2])===a).sort((x,y)=>y[1]-x[1]):[];
+  let sec='<section class="sec"><div class="st"><h3>🏠 최근 전월세</h3><span class="note">전용 '+a+"㎡대 · 최근 1년"+(rt?" · 월세 "+rt[5]+"건(6개월)":"")+"</span></div>";
+  if(RR===null)sec+='<p class="mute">불러오는 중…</p>';
+  else if(!rows.length)sec+='<p class="mute">최근 1년 동안 이 면적의 전월세 신고가 없어요.</p>';
+  else sec+='<table class="tr"><thead><tr><th>계약일</th><th>구분</th><th>보증금</th><th>월세</th><th>층</th><th>비고</th></tr></thead><tbody>'+rows.slice(0,10).map(r=>"<tr><td>"+ymdS(r[1])+"</td><td>"+(r[5]?"월세":"전세")+"</td><td>"+eok(r[4])+"</td><td>"+(r[5]?r[5].toLocaleString("ko-KR")+"만":"–")+"</td><td>"+r[3]+"층</td><td>"+(r[6]&2?"갱신권":r[6]&1?"갱신":"")+"</td></tr>").join("")+"</tbody></table>"+
+    '<p class="note" style="margin-top:6px">국토부 전월세 실거래(확정일자 신고 기준) · 이 면적 '+rows.length+"건"+(rows.length>10?" 중 최근 10건":"")+" · 동·호수는 공개되지 않아요.</p>";
+  return {kpi,sec:sec+"</section>"};
 }
 function aptTrades(geo,id){
   const A=TR.apt[geo],rows=[];let wait=0;
@@ -2232,6 +2254,7 @@ function renderComplex(){
       all.slice(0,12).map(t=>"<tr"+(t.x?' class="cancel"':"")+"><td>"+ymdS(t.ymd)+"</td><td>"+t.ar+"㎡</td><td>"+t.fl+"층</td><td>"+eok(t.p)+"</td><td>"+(t.x?"해제":t===top?'<span class="hi" style="margin:0">최고가</span>':t.dr?"직거래":"")+"</td></tr>").join("")+
       '</tbody></table><p class="note" style="margin-top:8px">'+trNote()+" 표 복사는 이 면적대의 받은 거래 전체("+all.length.toLocaleString("ko-KR")+"건)를 담습니다.</p></section>";
   }
+  const RH=tr.wait?{kpi:"",sec:""}:rentHtml(sgg,c,a,L,T);
   drawer.innerHTML='<div class="dhead">'+crumbs(c.n)+
     '<div class="rhead"><h1 class="rname">'+esc(c.n)+"</h1>"+(rdOf(sgg,c.id)?'<span class="rdtag" style="font-size:12px;padding:3px 8px">재건축 전</span>':isHigh(T)?'<span class="hi" style="font-size:12px;padding:3px 8px">'+hiWord()+"</span>":"")+trChip()+'</div><p class="mute" style="margin-top:4px">'+(c.y?c.y+"년 준공 · ":"")+esc(nameOf(sgg)+" "+c.u+" "+c.j)+(c.r?" · "+esc(c.r):"")+'</p>'+rdBanner(sgg,c)+'<p class="outs">매물·호가는 여기서 <a href="https://hogangnono.com/search?q='+encodeURIComponent(c.n)+'" target="_blank" rel="noopener">호갱노노 ↗</a><a href="https://search.naver.com/search.naver?query='+encodeURIComponent(nameOf(sgg)+" "+c.n+" 매물")+'" target="_blank" rel="noopener">네이버 ↗</a><a href="https://asil.kr/" target="_blank" rel="noopener">아실 ↗</a></p></div>'+
     '<div class="dbody"><div class="types" role="group" aria-label="전용면적" style="margin-top:14px">'+types.map(t=>'<button data-type="'+t+'" aria-pressed="'+(t===a)+'">전용 '+t+"㎡</button>").join("")+"</div>"+
@@ -2239,8 +2262,8 @@ function renderComplex(){
       '<div class="kpi"><span class="k">최근 실거래가</span><span class="n">'+eok(T[3])+'</span><span class="g">'+ymdS(T[2])+" · "+T[4]+"층</span></div>"+
       '<div class="kpi"><span class="k">최고가 대비</span><span class="n">'+(high?"최고가":gap.toFixed(1)+"%")+'</span><span class="g">'+since+" 최고 "+eok(T[5])+"</span></div>"+
       '<div class="kpi"><span class="k">3.3㎡당</span><span class="n">'+Math.round(ppy).toLocaleString("ko-KR")+'</span><span class="g">만원 · 전용 기준'+(l3.length?" · 최근 3개월":"")+"</span></div>"+
-      '<div class="kpi"><span class="k">거래 건수</span><span class="n">'+T[7]+'건</span><span class="g">최근 12개월 · 전체 '+T[1]+"건</span></div></div>"+
-    cmp+detail+"</div>";
+      '<div class="kpi"><span class="k">거래 건수</span><span class="n">'+T[7]+'건</span><span class="g">최근 12개월 · 전체 '+T[1]+"건</span></div>"+RH.kpi+"</div>"+
+    cmp+detail+RH.sec+"</div>";
   drawer.scrollTop=keep;
   const host=document.getElementById("cxchart");if(host&&L.length)tradeChart(host,L);
 }
