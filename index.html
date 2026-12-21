@@ -2857,13 +2857,13 @@ function bandRows(geo,id,lo,hi,days){                 // 그 단지·면적대�
     if(!d.rb){d.rb={};d.rows.forEach(r=>{(d.rb[r[0]]=d.rb[r[0]]||[]).push(r);});}
     const ai=d.ix[id];if(ai===undefined)return;(d.rb[ai]||[]).forEach(r=>{if(r[5]&1||r[2]<lo||r[2]>=hi)return;const ymd=y*10000+r[1];if(daysAgo(ymd)>days)return;rows.push({ymd,ar:r[2],fl:r[3],p:r[4],dr:!!(r[5]&2)});});});
   return {rows,wait};}
-function prcPool(){                                   // 찍은 자리 둘레 8km 상자 안 단지 위치(한 번만 추림)
-  const P=geoLoad(),c=radOf();if(!P||!c)return null;const key=c.lon.toFixed(5)+","+c.lat.toFixed(5);if(PRC.poolKey===key&&PRC.pool)return PRC.pool;
-  const dLat=13/111.32,dLon=13/(111.32*Math.cos(c.lat*Math.PI/180)),out=[];
-  for(const k in P){const q=P[k];if(Math.abs(q[1]-c.lat)>dLat||Math.abs(q[0]-c.lon)>dLon)continue;const i=k.indexOf("|");out.push({k,geo:k.slice(0,i),id:k.slice(i+1),lon:q[0],lat:q[1]});}
-  PRC.pool=out;PRC.poolKey=key;return out;}
+function prcPool(c0){                                 // 그 자리 둘레 단지 위치: 0.05° 칸마다 한 번만 추려 둔다(칸 가운데서 13km 상자)
+  const P=geoLoad(),c=c0||radOf();if(!P||!c)return null;const gx=Math.round(c.lon*20)/20,gy=Math.round(c.lat*20)/20,key=gx+","+gy;PRC.pools=PRC.pools||{};if(PRC.pools[key])return PRC.pools[key];
+  const dLat=13/111.32,dLon=13/(111.32*Math.cos(gy*Math.PI/180)),out=[];
+  for(const k in P){const q=P[k];if(Math.abs(q[1]-gy)>dLat||Math.abs(q[0]-gx)>dLon)continue;const i=k.indexOf("|");out.push({k,geo:k.slice(0,i),id:k.slice(i+1),lon:q[0],lat:q[1]});}
+  const ks=Object.keys(PRC.pools);if(ks.length>40)delete PRC.pools[ks[0]];PRC.pools[key]=out;return out;}
 function prcCands(c,R,band){                          // 반경 안 후보와 유사도(100점에서 거리 최대 40 · 연식 최대 45 · 최근 1년 거래가 적으면 최대 15 뺌)
-  const P=geoLoad(),pool=prcPool();if(!P||!pool)return {wait:true,L:[]};
+  const P=geoLoad(),pool=prcPool(c);if(!P||!pool)return {wait:true,L:[]};
   const lo=PKB[band][0],hi=PKB[band][1],L=[];let wait=false;
   for(const q0 of pool){const d=kmTo(c,q0.lon,q0.lat);if(d>R)continue;const geo=q0.geo,id=q0.id,k=q0.k,q=[q0.lon,q0.lat];const T=aptLoad(geo);if(T===null){wait=true;continue;}if(!T||!T.by)continue;
     const a=T.by[id];if(!a||rdGone(geo,a,P))continue;const ts=a.t.filter(t=>t[0]>=lo&&t[0]<hi&&daysAgo(t[2])<=365);if(!ts.length)continue;
@@ -2980,14 +2980,17 @@ function v8Base(x,bd){                                // 비교단지 기준가�
   return any.length?{base:Math.round(avg(any)),basis:"실거래 평균 ("+any.length+"건) · 호가 확인 필요",rule:0,n3:d3.length}:{base:null,basis:"실거래 없음 · 호가 확인 필요",rule:-1,n3:0};}
 function v8Region(sg){const G=V8.age,ks=Object.keys(G.mul),sd=String(sg).slice(0,2),nm=nameOf(sg)||"";
   if((G.seoul||[]).includes(sd)||(G.seoulNames&&new RegExp(G.seoulNames).test(nm)))return ks[0];return (G.metro||[]).includes(sd)?ks[1]:ks[2]||ks[ks.length-1];}
-function v8Calc(c,band){
-  const K=V8.pick||{},bd=V8.base.band[band],n3=V8.base.n3||3,sg=state.sgg,pt=[c.lon,c.lat];let wait=false,R=1,L=[];
-  for(const r of (K.R||[1,1.5,2])){R=r;const C=prcCands(c,r,band);if(C.wait)wait=true;L=[];
-    for(const x of C.L){const b=v8Base(x,bd);if(b.wait){wait=true;continue;}x.v8b=b;if(b.rule>=0)L.push(x);}
-    L.sort((x,y)=>(y.v8b.n3>=n3)-(x.v8b.n3>=n3)||(y.a.y||0)-(x.a.y||0)||x.d-y.d);
-    if(PRC.v8sel?L.filter(x=>PRC.v8sel.has(x.k)).length>=PRC.v8sel.size:L.filter(x=>x.v8b.rule>0).length>=(K.min||2))break;}
-  const pk=PRC.v8sel?L.filter(x=>PRC.v8sel.has(x.k)).slice(0,K.n||3):L.filter(x=>x.v8b.rule>0).slice(0,K.n||3);
-  const st=siteAt(c.lon,c.lat),S=v8Score(pt,st?st.n:"",sg,sg,true);if(S.wait)wait=true;
+function v8Calc(c,band,o){                            // o: 다른 자리 검증용(sg 시군구 · name 단지명 · skip 뺄 단지 · age 새 아파트 기준)
+  o=o||{};const K=V8.pick||{},bd=V8.base.band[band],n3=V8.base.n3||3,sg=o.sg||state.sgg,pt=[c.lon,c.lat],Rs=o.R||[1,1.5,2],mA=o.age!==undefined?o.age:K.age!==undefined?K.age:10,sel=o.sg?null:PRC.v8sel;let wait=false;
+  const pass=am=>{let R=Rs[0],L=[],ok=false;const nw=x=>am==null||(x.age!=null&&x.age<=am);
+    for(const r of Rs){R=r;const C=prcCands(c,r,band);if(C.wait)wait=true;L=[];
+      for(const x of C.L){if(o.skip&&o.skip(x))continue;const b=v8Base(x,bd);if(b.wait){wait=true;continue;}x.v8b=b;if(b.rule>=0)L.push(x);}
+      L.sort((x,y)=>(nw(y)-nw(x))||(y.v8b.n3>=n3)-(x.v8b.n3>=n3)||(y.a.y||0)-(x.a.y||0)||x.d-y.d);
+      if(sel?L.filter(x=>sel.has(x.k)).length>=sel.size:L.filter(x=>x.v8b.rule>0&&nw(x)).length>=(K.min||2)){ok=true;break;}}
+    return {R,L,ok};};
+  let P=mA!=null&&!sel?pass(mA):null;if(!P||!P.ok)P=pass(null);const R=P.R,L=P.L;   // 기본: 2km 안 준공 10년 이내를 먼저, 못 채우면 원래 규칙(지난 3년 분양으로 견줘 덜 흩어짐)
+  const pk=sel?L.filter(x=>sel.has(x.k)).slice(0,K.n||3):L.filter(x=>x.v8b.rule>0).slice(0,K.n||3);
+  const st=siteAt(c.lon,c.lat),S=v8Score(pt,o.name!=null?o.name:st?st.n:"",sg,sg,o.name==null);if(S.wait)wait=true;
   const ai=Object.values(V8.auto),tot=o=>ai.reduce((t,i)=>t+(+o[i]||0),0),region=v8Region(sg),tb=V8.age.table.map(v=>v*(V8.age.mul[region]||1)),cap=V8.age.cap||tb.length,Y=new Date().getFullYear(),dc=V8.diffCap||20,site=tot(S.s);
   const comps=pk.map(x=>{const sc=v8Score([x.lon,x.lat],x.a.n,x.geo,sg,false);if(sc.wait)wait=true;const t=tot(sc.s),diff=Math.max(-dc,Math.min(dc,site-t)),age=x.a.y?Math.max(0,Y-x.a.y):0,rate=age<=0?0:tb[Math.min(age,cap)-1],base=x.v8b.base||0;
     return {x,sc,t,diff,age,rate,base,adj:base*(1+diff/100+rate/100)};});
