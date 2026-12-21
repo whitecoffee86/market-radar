@@ -107,7 +107,14 @@ def build(key, old):
         if os.environ.get("INCOME_PROBE"):
             for r in rows[:3]:
                 log("행 예: " + json.dumps({k: v for k, v in r.items() if k not in ("TBL_NM", "ORG_ID", "TBL_ID")}, ensure_ascii=False)[:400])
-            log("이름 예: " + ", ".join(sorted({" / ".join(str(r.get(f"C{i}_NM") or "") for i in range(1, 4)) for r in rows})[:12]))
+            seen = []
+            for r in rows:
+                k = (r.get("C1"), r.get("C1_NM"))
+                if k not in seen:
+                    seen.append(k)
+            log(f"지역 {len(seen)}개: " + ", ".join(f"{a}={b}" for a, b in seen[:70]))
+            log("마지막: " + ", ".join(f"{a}={b}" for a, b in seen[-30:]))
+            log("신고현황: " + ", ".join(sorted({f"{r.get('C2')}={r.get('C2_NM')}" for r in rows})))
         P, items = parse(rows)
         log(f"{kind}: 행 {len(rows)} · 항목 {items[:8]}")
         years = sorted({y for v in P.values() for y in v})[-YEARS:]
