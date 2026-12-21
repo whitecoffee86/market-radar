@@ -104,6 +104,8 @@ jobs:
         timeout-minutes: 25
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KAPT_CALLS: "8000"
+          KAPT_BUDGET: "1260"
         run: python collect/kapt.py
       - name: 국토부 아파트 전월세 실거래가
         # 최근 13개월만 굴려 가며 들고 있다. 활용신청 전이면 오류를 남기고 다음 단계로 간다.
