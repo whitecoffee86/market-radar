@@ -1,6 +1,6 @@
 """국토부 미분양주택현황(한국부동산원 R-ONE 제공, 월별·시군구) → data/unsold.json
 
-환경변수: RONE_API_KEY(필수), UNSOLD_SINCE(기본 202201), RONE_FULL=1(처음부터), 시험용 RONE_API_URL·RONE_DATA_DIR·GEO_JSON
+환경변수: RONE_API_KEY(필수), UNSOLD_SINCE(기본 201501), RONE_FULL=1(처음부터), 시험용 RONE_API_URL·RONE_DATA_DIR·GEO_JSON
 
 data/unsold.json
   months : ["202201", ...]
@@ -18,8 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rone  # noqa: E402  (fetch, KEY, SIDO, KST, log 를 같이 쓴다)
 
 TABLE = "T237973129847263"
-VER = 2   # 저장 방식이 바뀌면 올린다 → 처음부터 다시 받음
-SINCE = os.environ.get("UNSOLD_SINCE", "").strip() or "202201"
+VER = 3   # 저장 방식·시작 달이 바뀌면 올린다 → 처음부터 다시 받음 (3: 2015년부터 10년)
+SINCE = os.environ.get("UNSOLD_SINCE", "").strip() or "201501"
 GWANGJU_GU = {"동구", "서구", "남구", "북구", "광산구"}
 # 인천 2026-07 개편: 새 구가 있는 달은 새 구(우선순위 1), 없으면 옛 구(0). 같은 순위끼리는 더한다.
 # 옛 중구 땅 일부가 제물포구로 넘어가 중구·동구를 따로 보면 숫자가 튄다 → 둘을 합친 값(개편 뒤 영종구+제물포구)으로 본다
