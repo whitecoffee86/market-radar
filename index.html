@@ -2486,7 +2486,7 @@ function poiDraw(){
     }else{
       el("circle",{class:"pc",r:o.k==="H"?8.5:7.5},g);
       el("text",{class:"pl",y:.5},g).textContent=POI_L[o.k]||"·";
-      if(showNm||(o.k==="H"&&k>=60)){const sn="emh".includes(o.k)?o.n.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(?=\S{3,})/,"").replace(/등학교$/,"").replace(/학교$/,""):o.n,t=el("text",{class:"pn",y:10},g);t.textContent=sn.length>12?sn.slice(0,11)+"…":sn;}   // 학교는 '원촌초'처럼 짧게
+      if(showNm||(o.k==="H"&&k>=60)){const sn="emh".includes(o.k)?o.n.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(?=\S{2,}(초등|중|고등)학교$)/,"").replace(/등학교$/,"").replace(/학교$/,""):o.n,t=el("text",{class:"pn",y:10},g);t.textContent=sn.length>12?sn.slice(0,11)+"…":sn;}   // 학교는 '원촌초'처럼 짧게
     }
     g.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML="<b>"+esc(o.n)+"</b><br><span>"+esc(POI_K[o.k]||"")+(o.e&&(o.k==="s"||o.k==="r")?" · "+esc(o.e.split("|").join(", ")):o.e?" · "+esc(o.e):"")+"</span>";placeTip(e);});
     g.addEventListener("pointerleave",()=>{tip.hidden=true;});
