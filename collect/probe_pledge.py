@@ -58,9 +58,7 @@ if first:
     except Exception as e:
         print("   (해석 못 함)", type(e).__name__)
 
-B = "https://apis.data.go.kr/1140100/minAnalsInfoView8"
-q = {"target": "pttn", "searchword": "주차", "dateFrom": "20251101", "dateTo": "20251130", "mainSubCode": "1140100"}
-for op in ("", "/minPttnOrgSearch", "/minPttnKeywordOrgInfo", "/getKeywordOrgInfo", "/keywordOrgInfo", "/minKeywordOrgPttnCnt",
-           "/minPttnSigunguInfo", "/minPttnLawSearch", "/getKeywordLawInfo"):
-    st, b = get(B + op, **q)
-    show("민원 " + (op or "(기본 주소)"), st, b.replace("\n", " "), 600)
+B = "https://apis.data.go.kr/1140100/minAnalsInfoView8/minPrcsInstInfo"
+for code in ("1140100", "1613000", "6410000"):          # 권익위 · 국토부 · 경기도
+    st, b = get(B, target="pttn", searchword="주차", dateFrom="20251101", dateTo="20251130", mainSubCode=code)
+    show("민원 minPrcsInstInfo 기관 " + code, st, b.replace("\n", " "), 700)
