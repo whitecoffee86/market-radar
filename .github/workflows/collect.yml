@@ -140,6 +140,14 @@ jobs:
         env:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
         run: python collect/cy_geo.py
+      - name: 시군구 소득 (국세청 근로소득 연말정산 · KOSIS)
+        # 1년에 한 번 나오는 통계라 30일에 한 번만 다시 확인한다. KOSIS_API_KEY 가 없으면 건너뛴다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+        run: python collect/income.py
       - name: 재건축·재개발로 바뀐 단지 잇기
         # 거래가 끊긴 옛 단지(신반포8)를 같은 자리 새 단지(메이플자이)나 분양 중인 새 이름(청약홈)과 잇는다. 외부 API 없음.
         if: ${{ !inputs.probe }}
