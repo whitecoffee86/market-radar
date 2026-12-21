@@ -927,7 +927,7 @@ const staleOf=a=>daysAgo(lastOf(a))>365;
 const rdYm=v=>{v=String(v||"");return v.length>=6?"’"+v.slice(2,4)+"."+v.slice(4,6):"";};
 const rdGone=(geo,a,P)=>{const r=rdOf(geo,a.id),A=TR.apt[geo];return !!(r&&r[0]==="apt"&&a.id!==state.cx&&A&&A.by&&A.by[r[1]]&&(!P||P[geo+"|"+r[1]]));};   // 새 단지 핀이 대신 서는 옛 단지
 function rdLoad(){getJ("data/apt_redev.json").then(d=>{RD=d.r||{};},()=>{RD={};}).then(()=>{RDF={};Object.keys(RD).forEach(g=>{RDF[g]={};Object.keys(RD[g]).forEach(id=>{const v=RD[g][id];if(v[0]==="apt")(RDF[g][v[1]]=RDF[g][v[1]]||[]).push(id);});});
-  if(state.sgg){drawPins();if(state.cx)renderDrawer();}});}
+  if(state.sgg){drawPins();if(state.cx)renderDrawer();}cxFlyLate();});}
 function rdBanner(geo,c){
   const r=rdOf(geo,c.id),L=(RDF[geo]||{})[c.id],A=TR.apt[geo];let h="";
   if(r&&r[0]==="apt")h+='<button class="rdban" data-go="'+esc(cxCode(geo,r[1]))+'"><span>🏗️</span><span>재건축 → <b>'+esc(r[2])+"</b>"+(r[3]?" · "+r[3]+"년 준공":"")+"<small>여기는 재건축 전 단지의 거래예요 · 새 단지 보기 ›</small></span></button>";
@@ -1263,13 +1263,13 @@ const PIN_MAX=40,eokS=v=>v>=10000?(v/10000).toFixed(v>=100000?0:1).replace(/\.0$
 /* 단지(청약 단지 포함) 주변 약 2.6km 틀. 좌표를 아직 못 받았으면 null(받은 뒤 날아간다), 이미 충분히 가까우면 false */
 function cxFrame(){
   const cx=String(state.cx||""),geo=state.sgg;if(!cx||!geo)return false;
-  const q=cx.startsWith("cy")?(CYPOS&&CYPOS[cx.slice(2)]):(TR.pos&&TR.pos[geo+"|"+cx]);
+  const rd=rdOf(geo,cx),q=cx.startsWith("cy")?(CYPOS&&CYPOS[cx.slice(2)]):((TR.pos&&TR.pos[geo+"|"+cx])||(rd&&rd[0]==="cy"&&(cyGeoLoad()||{})[rd[1]]));
   if(!q)return (cx.startsWith("cy")?CYPOS===false:TR.pos===false)?false:null;
   const p=lonlatXY(cx.startsWith("cy")&&CY.data?((CY.data.apt.find(a=>a.id===cx.slice(2))||{}).geo||geo):geo,q),w=4.2;
   if(vb[2]<=7&&p[0]>vb[0]+vb[2]*.12&&p[0]<vb[0]+vb[2]*.88&&p[1]>vb[1]+vb[3]*.12&&p[1]<vb[1]+vb[3]*.88)return false;
   return fit([p[0]-w/2,p[1]-w/2,w,w]);
 }
-function cxFlyLate(){if(route.cxFly&&route.cxFly===state.cx){route.cxFly=null;const f=cxFrame();if(f)flyTo(f,REDUCED?0:420);}}
+function cxFlyLate(){if(route.cxFly&&route.cxFly===state.cx){const f=cxFrame();if(f===null)return;route.cxFly=null;if(f)flyTo(f,REDUCED?0:420);}}   // 좌표·재건축 잇기를 기다리는 동안은 미뤄 둔다
 function geoLoad(){
   if(TR.pos!==undefined)return TR.pos;
   TR.pos=null;getJ("data/apt_geo.json").then(d=>{TR.pos=d.pos;},()=>{TR.pos=false;}).then(()=>{drawPins();if(state.sgg)renderDrawer();cxFlyLate();});
@@ -1285,7 +1285,9 @@ function drawPins(){
   gPin.textContent="";if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
   const A=TR.apt[geo],P=geoLoad();if(!A||!P)return;
   const u=unit(),b=BY[geo].b,pad=(b[2]-b[0]+b[3]-b[1])*.15;
-  const pts=[];A.apts.forEach(a=>{const q=P[geo+"|"+a.id];if(!q||rdGone(geo,a,P))return;const p=lonlatXY(geo,q);
+  const pts=[],cySeen={};A.apts.forEach(a=>{if(rdGone(geo,a,P))return;let q=P[geo+"|"+a.id];const rd=rdOf(geo,a.id);
+    if(rd&&rd[0]==="cy"){if(cySeen[rd[1]]&&a.id!==state.cx)return;cySeen[rd[1]]=1;if(!q){const C=cyGeoLoad();q=C&&C[rd[1]];}}   // 공사 중인 새 단지는 핀 하나, 옛 단지 좌표가 없으면 분양 단지 좌표
+    if(!q)return;const p=lonlatXY(geo,q);
     if(p[0]<b[0]-pad||p[0]>b[2]+pad||p[1]<b[1]-pad||p[1]>b[3]+pad)return;      // 구역에서 크게 벗어난 좌표는 잘못 찾은 것으로 보고 뺀다
     pts.push({a:a,p:p});});
   const hover=(g,html)=>{g.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML=html;placeTip(e);});g.addEventListener("pointerleave",()=>{tip.hidden=true;});};
@@ -1469,7 +1471,7 @@ function cyRegionHtml(c){
   return h;
 }
 let CYPOS=null;
-function cyGeoLoad(){if(CYPOS!==null)return CYPOS||null;CYPOS=undefined;getJ("data/cy_geo.json").then(d=>{CYPOS=d.pos||{};},()=>{CYPOS=false;}).then(()=>{if(metric()==="cy")drawPins();cxFlyLate();});return null;}
+function cyGeoLoad(){if(CYPOS!==null)return CYPOS||null;CYPOS=undefined;getJ("data/cy_geo.json").then(d=>{CYPOS=d.pos||{};},()=>{CYPOS=false;}).then(()=>{if(metric()==="cy"||state.sgg)drawPins();cxFlyLate();});return null;}
 /* 청약 층 — 계단식: 전국·시도에선 지역마다 '몇 곳 · 경쟁률 구간별 몇 곳' 배지, 시군구에선 단지 카드, 단지를 누르면 오른쪽에 정리된 카드 */
 const CYBL=["1 : 1 미만 (미달)","1~3 : 1","3~10 : 1","10~30 : 1","30 : 1 이상"];
 function cyBands(L,p){const b=[0,0,0,0,0];let w=0;L.forEach(a=>{const r=cyRate(a);if(r==null){w++;return;}b[gradeOf(r,"cy",p)]++;});return {b:b,w:w,n:L.length};}
