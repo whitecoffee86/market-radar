@@ -72,6 +72,7 @@ jobs:
           python collect/test_buyers.py
           python collect/test_supply.py
           python collect/test_dong_stats.py
+          python collect/test_redev.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -139,6 +140,12 @@ jobs:
         env:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
         run: python collect/cy_geo.py
+      - name: 재건축·재개발로 바뀐 단지 잇기
+        # 거래가 끊긴 옛 단지(신반포8)를 같은 자리 새 단지(메이플자이)나 분양 중인 새 이름(청약홈)과 잇는다. 외부 API 없음.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python collect/redev.py
       - name: 동별 실거래 (행정동)
         # 단지 좌표로 행정동(geo/dong)에 넣고 동마다 거래 건수·같은 단지 가격 변화를 셈한다. 실패해도 지난 파일을 둔다.
         if: ${{ !inputs.probe }}
