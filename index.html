@@ -212,10 +212,10 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 .mapnav .nh{background:none;color:var(--ink)}.mapnav .nh:hover{background:var(--soft)}.mapnav .nb:hover{opacity:.88}
 @media (max-width:760px){.mapnav{left:8px;padding:3px;border-radius:11px}.mapnav button{font-size:12.5px;padding:6px 9px}.mapnav .nh .t{display:none}}
 #gTile .tl{opacity:0;transition:opacity .25s}#gTile .tl.in{opacity:1}
-#map.tlight #gTile{filter:grayscale(.88) brightness(1.06) contrast(.92)}
-:root[data-theme="dark"] #map.tiles #gTile{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}
-:root[data-theme="dark"] #map.tlight #gTile{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map.tiles #gTile{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}:root:not([data-theme="light"]) #map.tlight #gTile{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}}
+#map.tlight #gTile .tl{filter:grayscale(.88) brightness(1.06) contrast(.92)}
+:root[data-theme="dark"] #map.tiles #gTile .tl{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}
+:root[data-theme="dark"] #map.tlight #gTile .tl{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #map.tiles #gTile .tl{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.9)}:root:not([data-theme="light"]) #map.tlight #gTile .tl{filter:grayscale(.9) invert(.92) hue-rotate(180deg) brightness(.85) contrast(.9)}}
 #map.tiles .area{fill-opacity:.5}#map.tiles .area.sel{fill-opacity:.38}#map.tiles .dng.on{fill-opacity:.46}#map.tiles .dng.na{fill-opacity:.18}
 #map.tiles #gCtx path{fill-opacity:.25}
 /* 생활시설(역·학교·병원·마트) */
@@ -2503,9 +2503,10 @@ function tileUpdate(){
   const lon0=lonOf(vb[0]),lon1=lonOf(vb[0]+vb[2]),lat0=latOf(vb[1]),lat1=latOf(vb[1]+vb[3]),latc=(lat0+lat1)/2;
   const mpp=111320/180/ppu/dpr,maxZ=tileProv==="vw"?(tileMode==="sat"?19:18):19;
   let z=Math.round(Math.log2(156543.03*Math.cos(latc*Math.PI/180)/mpp));z=Math.max(6,Math.min(maxZ,z));
-  const n=2**z,tx=lon=>Math.floor((lon+180)/360*n),ty=lat=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);};
-  const x0=tx(lon0),x1=tx(lon1),y0=ty(lat0),y1=ty(lat1);
-  if((x1-x0+1)*(y1-y0+1)>140)return;                       // 너무 많으면 이번 틀은 건너뛴다(빠르게 움직이는 중)
+  let n,tx,ty,x0,x1,y0,y1;
+  for(;;){n=2**z;tx=lon=>Math.floor((lon+180)/360*n);ty=lat=>{const r=lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);};
+    x0=tx(lon0);x1=tx(lon1);y0=ty(lat0);y1=ty(lat1);
+    if((x1-x0+1)*(y1-y0+1)<=140||z<=6)break;z--;}             // 큰 화면·고해상도에서 타일이 너무 많으면 한 단계 낮은 배율로(건너뛰면 빈 곳이 하얗게 남는다)
   const lonT=x=>x/n*360-180,latT=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,want=new Set();
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const id=tileProv+tileMode+"/"+z+"/"+x+"/"+y;want.add(id);
     if(gTile.querySelector('[data-t="'+id+'"]'))continue;
@@ -2515,8 +2516,12 @@ function tileUpdate(){
     im.addEventListener("error",()=>{tileErr++;im.remove();if(tileProv==="vw"&&!tileOK&&tileErr>=6){tileProv="osm";gTile.textContent="";attrSet();tileUpdate();}});
     im.setAttribute("href",tileURL(z,x,y));}
   tileZ=z;
-  gTile.querySelectorAll(".tl").forEach(o=>{if(!want.has(o.dataset.t)){if(+o.dataset.z===z)o.remove();else o.dataset.old="1";}});
-  const old=gTile.querySelectorAll('.tl[data-old]');if(old.length>220)old.forEach(o=>o.remove());
+  const mx=vb[2]*.3,my=vb[3]*.3;
+  gTile.querySelectorAll(".tl").forEach(o=>{if(want.has(o.dataset.t))return;if(+o.dataset.z===z){o.remove();return;}
+    const ox=+o.getAttribute("x"),oy=+o.getAttribute("y"),ow=+o.getAttribute("width"),oh=+o.getAttribute("height");
+    if(ox>vb[0]+vb[2]+mx||ox+ow<vb[0]-mx||oy>vb[1]+vb[3]+my||oy+oh<vb[1]-my||!o.classList.contains("in"))o.remove();   // 화면 밖·덜 받은 옛 배율 타일은 바로 치운다
+    else o.dataset.old="1";});
+  const old=gTile.querySelectorAll('.tl[data-old]');if(old.length>120)old.forEach(o=>o.remove());
   [...gTile.querySelectorAll(".tl")].filter(o=>+o.dataset.z!==z).forEach(o=>gTile.insertBefore(o,gTile.firstChild));   // 다른 배율 타일은 아래로(새 타일이 덮는다)
   attrSet();
 }
