@@ -348,6 +348,7 @@ button.wchip{cursor:pointer}button.wchip:hover{border-color:var(--ink3)}
 .pk td b{font-weight:700}
 .pk .pkhead{font-size:13.5px;margin:2px 0 8px}
 .pk tr.our td{background:color-mix(in srgb,var(--beacon) 16%,transparent)}
+.silvt .up{color:var(--g4)}.silvt .dn{color:var(--g0)}.silvt small{color:var(--ink3);font-size:11px}
 .pk .rt{font-weight:700}.pk .rt.up{color:var(--g4)}.pk .rt.dn{color:var(--g0,#3b6fd4)}
 .pk td a{color:inherit;text-decoration:none;font-weight:600}.pk td a:hover{text-decoration:underline}
 .topbox{margin-top:12px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--g4) 10%,var(--card));border:1px solid color-mix(in srgb,var(--g4) 35%,transparent);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
@@ -1637,6 +1638,17 @@ let CYF=null,CYST="";
 function cyFullLoad(){if(CYF!==null)return CYF||null;CYF=undefined;getJ("data/cheongyak_full.json").then(d=>{const o={};(d.apt||[]).forEach(a=>{o[a.id]=a;});CYF=o;},()=>{CYF=false;}).then(()=>{if(String(state.cx||"").startsWith("cy"))renderDrawer();});return null;}
 const cyTy=ty=>{const m=String(ty||"").match(/^0*(\d+)\.(\d+)([A-Z]*)/);return m?m[1]+(m[3]||""):String(ty||"");};
 const cyD=s=>s?s.slice(2,4)+"."+s.slice(5,7)+"."+s.slice(8,10):"–";
+let SILV=null;                                                     // 분양권·입주권 실거래 요약(청약 단지별 웃돈)
+function silvLoad(){if(SILV!==null)return SILV;SILV=undefined;getJ("data/silv_sum.json").then(d=>{SILV=d;},()=>{SILV=false;}).then(()=>{if(String(state.cx||"").startsWith("cy"))renderDrawer();});return null;}
+function silvHtml(a){
+  const S=silvLoad();if(!S)return "";const x=S.cy&&S.cy[a.id];
+  const head='<section class="sec"><div class="st"><h3>📈 분양권 실거래 · 웃돈</h3><span class="chip real">국토부 · '+esc(String(S.asof||"").slice(5,10).replace("-","."))+"</span></div>";
+  if(!x)return /^20(2[4-9])/.test(a.notice||"")&&a.status==="ok"?head+'<p class="mute">최근 1년 동안 이 단지의 분양권 전매 신고가 없어요. 전매 제한 기간이거나 거래가 없었을 수 있어요.</p></section>':"";
+  const pc=(p,b)=>b?(p>=0?"+":"")+(p/b*100).toFixed(1)+"%":"";
+  return head+'<table class="tr silvt"><thead><tr><th>전용</th><th>분양가</th><th>최근 6개월<br><small>분양권 중위</small></th><th>웃돈</th><th>마지막 거래</th></tr></thead><tbody>'+
+    x.t.map(t=>"<tr><td><b>"+t[0]+"㎡</b></td><td>"+(t[1]?eok(t[1]):"–")+"</td><td>"+(t[3]?eok(t[3])+"<br><small>"+t[2]+"건</small>":"–")+"</td><td>"+(t[3]&&t[1]?'<b class="'+(t[4]>=0?"up":"dn")+'">'+(t[4]>=0?"+":"−")+eok(Math.abs(t[4]))+"</b><br><small>"+pc(t[4],t[1])+"</small>":"–")+"</td><td>"+ymdS(t[5])+"<br><small>"+eok(t[6])+" · "+t[7]+"층"+(t[8]==="입"?" · 입주권":"")+"</small></td></tr>").join("")+
+    '</tbody></table><p class="note" style="margin-top:6px">분양권 거래금액(분양가+웃돈) − 같은 주택형 분양가(최고가). 웃돈은 최근 6개월 분양권 거래의 중위값이에요. 입주권(조합원 몫)은 분양가가 달라 웃돈에서 뺐어요.'+(x.names.length&&x.names[0]!==a.name?" 실거래 단지명: "+esc(x.names.join(", "))+".":"")+"</p></section>";
+}
 function renderCySite(){
   const id=state.cx.slice(2),L=CY.data&&CY.data.apt.find(x=>x.id===id),F=cyFullLoad(),a=Object.assign({},L||{},(F&&F[id])||{});
   const sgg=state.sgg,sido=state.sido,G=METRICS.cy.grades,p=state.period;
@@ -1672,6 +1684,7 @@ function renderCySite(){
       sc.map(x=>"<tr><td>"+esc(cyTy(x.ty))+"</td><td>"+(x.low==null?"–":x.low)+"</td><td>"+(x.avg==null?"–":x.avg)+"</td><td>"+(x.top==null?"–":x.top)+"</td></tr>").join("")+"</tbody></table></section>";
   }
   if((a.re||[]).length)h+='<section class="sec"><div class="st"><h3>🔁 다시 낸 공고</h3><span class="note">무순위·임의공급</span></div><ul class="cyre">'+a.re.map(x=>"<li><b>"+esc(x.kind||"")+"</b> "+cyD(x.notice)+(x.units?" · "+n0(x.units)+"세대":"")+"</li>").join("")+"</ul></section>";
+  h+=silvHtml(a);
   // 같은 지역 최근 분양
   const k0=cyMk(a)||0,near=c=>cySites(c).filter(x=>x.id!==id&&cyMk(x)!=null&&Math.abs(cyMk(x)-k0)<=18).sort((x,y)=>((y.rcept||[])[0]||"").localeCompare((x.rcept||[])[0]||""));
   let NB=a.geo?near(a.geo):[],nbL=a.geo&&BY[a.geo]?BY[a.geo].n:"";if(NB.length<3&&a.geo){NB=near(a.geo.slice(0,2));nbL=BY[a.geo.slice(0,2)]?BY[a.geo.slice(0,2)].n:"";}
