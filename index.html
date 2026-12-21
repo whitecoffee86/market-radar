@@ -482,6 +482,7 @@ a.ev,button.ev{cursor:pointer}a.ev:hover b,button.ev:hover b{text-decoration:und
 .drawer .sec.fold>:not(.st){display:none!important}
 .drawer .sec.fold{padding-bottom:6px}.drawer .sec.fold>.st{margin-bottom:0}
 .drawer .sec.fz>.st>h3:hover{color:var(--s1)}
+.kapt{margin-top:6px;font-size:13px;color:var(--ink2)}.kapt b{color:var(--ink)}.kapt .mute{font-size:11px}
 .dfold{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:12px;font-weight:700;border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap;flex:none}
 .dfold:hover{color:var(--ink);background:var(--soft)}
 .dtop .dfold+.x{margin-left:6px}
@@ -1042,7 +1043,9 @@ const idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):
 function aptLoad(geo){
   if(TR.apt[geo]!==undefined)return TR.apt[geo];
   TR.apt[geo]=null;
-  getJ("data/apt/"+geo+".json").then(d=>{d.by={};d.apts.forEach(a=>{d.by[a.id]=a;});TR.apt[geo]=d;},()=>{TR.apt[geo]=false;})
+  getJ("data/apt/"+geo+".json").then(d=>{d.by={};d.apts.forEach(a=>{d.by[a.id]=a;});TR.apt[geo]=d;
+      getJ("data/apt_kapt/"+geo+".json").then(k=>{let n=0;for(const id in (k.apts||{})){const a=d.by[id],x=k.apts[id];if(!a)continue;a.hh=x[0]||0;a.dc=x[1]||0;a.ud=x[2]||"";a.bc=x[3]||"";a.ht=x[4]||"";n++;}   // K-apt 세대수·동 수·사용승인일·시공사·난방
+        if(n&&state.sgg===geo){if(state.cx)drawerSoon();if(fltN())drawPins();if(!$("#fltp").hidden)fltPanel();}},()=>{});},()=>{TR.apt[geo]=false;})
     .then(()=>{if(state.sgg===geo){renderDrawer();setTitle();drawPins();idle(()=>{if(state.sgg===geo){yrLoad(geo);rentApt(geo);rentRows(geo);}});}else if(state.sgg&&!state.cx)pkRefresh();});   // 구를 열면 단지 거래·전월세를 미리 받아 둔다(단지 누르면 바로)
   return null;
 }
@@ -2448,7 +2451,7 @@ function renderComplex(){
   }
   const RH=tr.wait?{kpi:"",sec:""}:rentHtml(sgg,c,a,L,T);
   drawer.innerHTML='<div class="dhead">'+crumbs(c.n)+
-    '<div class="rhead"><h1 class="rname">'+esc(c.n)+"</h1>"+(rdOf(sgg,c.id)?'<span class="rdtag" style="font-size:12px;padding:3px 8px">재건축 전</span>':isHigh(T)?'<span class="hi" style="font-size:12px;padding:3px 8px">'+hiWord()+"</span>":"")+trChip()+'</div><p class="mute" style="margin-top:4px">'+(c.y?c.y+"년 준공 · ":"")+esc(nameOf(sgg)+" "+c.u+" "+c.j)+(c.r?" · "+esc(c.r):"")+'</p>'+rdBanner(sgg,c)+'<p class="outs">매물·호가는 여기서 <a href="https://hogangnono.com/search?q='+encodeURIComponent(c.n)+'" target="_blank" rel="noopener">호갱노노 ↗</a><a href="https://search.naver.com/search.naver?query='+encodeURIComponent(nameOf(sgg)+" "+c.n+" 매물")+'" target="_blank" rel="noopener">네이버 ↗</a><a href="https://asil.kr/" target="_blank" rel="noopener">아실 ↗</a></p></div>'+
+    '<div class="rhead"><h1 class="rname">'+esc(c.n)+"</h1>"+(rdOf(sgg,c.id)?'<span class="rdtag" style="font-size:12px;padding:3px 8px">재건축 전</span>':isHigh(T)?'<span class="hi" style="font-size:12px;padding:3px 8px">'+hiWord()+"</span>":"")+trChip()+'</div><p class="mute" style="margin-top:4px">'+(c.y?c.y+"년 준공 · ":"")+esc(nameOf(sgg)+" "+c.u+" "+c.j)+(c.r?" · "+esc(c.r):"")+'</p>'+(c.hh?'<p class="kapt">🏘️ <b>'+c.hh.toLocaleString("ko-KR")+"세대</b>"+(c.dc?" · "+c.dc+"개동":"")+(c.ud&&c.ud.length>=6?" · "+c.ud.slice(0,4)+"."+c.ud.slice(4,6)+" 사용승인":"")+(c.bc?" · 시공 "+esc(c.bc):"")+(c.ht?" · "+esc(c.ht):"")+' <span class="mute">K-apt</span></p>':"")+rdBanner(sgg,c)+'<p class="outs">매물·호가는 여기서 <a href="https://hogangnono.com/search?q='+encodeURIComponent(c.n)+'" target="_blank" rel="noopener">호갱노노 ↗</a><a href="https://search.naver.com/search.naver?query='+encodeURIComponent(nameOf(sgg)+" "+c.n+" 매물")+'" target="_blank" rel="noopener">네이버 ↗</a><a href="https://asil.kr/" target="_blank" rel="noopener">아실 ↗</a></p></div>'+
     '<div class="dbody"><div class="types" role="group" aria-label="전용면적" style="margin-top:14px">'+types.map(t=>'<button data-type="'+t+'" aria-pressed="'+(t===a)+'">전용 '+t+"㎡</button>").join("")+"</div>"+
     '<div class="kpis" style="margin-top:14px">'+
       '<div class="kpi"><span class="k">최근 실거래가</span><span class="n">'+eok(T[3])+'</span><span class="g">'+ymdS(T[2])+" · "+T[4]+"층</span></div>"+

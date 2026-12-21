@@ -65,6 +65,7 @@ jobs:
           python collect/test_cheongyak.py && python collect/test_addr_geo.py
           python collect/test_trades.py
           python collect/test_rents.py
+          python collect/test_kapt.py
           python collect/test_silv.py
           python collect/test_rone.py
           python collect/test_unsold.py
@@ -96,6 +97,14 @@ jobs:
           TR_MODE: ${{ env.MODE }}
           TR_CALLS: ${{ inputs.calls }}
         run: python collect/trades.py
+      - name: K-apt 세대수·동 수·사용승인일
+        # 단지 목록·기본 정보(공동주택관리정보시스템). 하루 한도가 있어 나눠 받고, 받은 데까지 실거래 단지와 잇는다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python collect/kapt.py
       - name: 국토부 아파트 전월세 실거래가
         # 최근 13개월만 굴려 가며 들고 있다. 활용신청 전이면 오류를 남기고 다음 단계로 간다.
         if: ${{ !inputs.probe }}
