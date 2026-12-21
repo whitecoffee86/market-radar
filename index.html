@@ -557,6 +557,10 @@ svg.radpick{cursor:crosshair}
 .v8l{display:flex;flex-direction:column;gap:6px;margin-top:10px}.v8i{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}.v8i.v8s{background:color-mix(in srgb,var(--s1) 5%,var(--card));border-color:color-mix(in srgb,var(--s1) 30%,transparent)}
 .v8a{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.v8a>a,.v8a>b:not(.v8adj){font-weight:800;font-size:13.5px}.v8a>small{color:var(--ink3);font-size:11.5px}.v8adj{margin-left:auto;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}.v8adj small{display:block;font-size:10.5px;font-weight:600;color:var(--ink3)}
 .v8f{font-size:12.5px;color:var(--ink2)}.v8f b{font-variant-numeric:tabular-nums}.v8f span{display:inline-block;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--s1) 9%,transparent);font-weight:700;margin:0 1px}.v8f small{display:block;color:var(--ink3);font-size:11px}.v8sc{font-size:11.5px;color:var(--ink3)}.v8sc span{white-space:nowrap}.v8n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--s1);color:#fff;font-size:11px;font-weight:800;flex:none}.v8s .v8n{background:none;font-size:14px}
+.cmpadd{margin-top:14px;display:flex;flex-direction:column;gap:6px;max-width:560px}.cmpadd label{font-weight:800;font-size:13.5px}.cmpadd .pinx{align-self:flex-start;margin-left:0}
+#cmpq{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 12px;font:inherit;font-size:14px}#cmpq:focus{outline:2px solid var(--s1);outline-offset:1px}
+.cmpql{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.cmpql button{width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:7px 8px;border-radius:9px;font:inherit;font-size:13.5px;cursor:pointer}.cmpql button:hover:not([disabled]){background:var(--hov,rgba(0,0,0,.05))}.cmpql button[disabled]{opacity:.5;cursor:default}.cmpql small{display:block;color:var(--ink3);font-size:11.5px}.cmpql .note{padding:6px 8px}
+.cmpchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .v8c{margin-top:8px;font-size:12.5px}.v8c summary,.pmk summary{cursor:pointer;color:var(--ink2);font-weight:700}.pmk{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;background:var(--card)}.pmk[open] summary{margin-bottom:2px}.pmk .phero{margin-top:8px}
 .pwhy{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;color:var(--ink2)}.pwhy li b:first-child{color:var(--s2);margin-right:2px}.pwhy small{display:block;color:var(--ink3);font-size:11.5px}
 .seg.radmode{margin-top:10px}
@@ -3016,7 +3020,7 @@ function v8Html(V,bl,our,ppySup){
       "<li><b>②</b> 보정가 = 기준가격 × (1 + 평점 차이 + 연식 보정) · 평점 차이는 ±"+(V8.diffCap||20)+"%까지, 연식은 "+esc(V.region)+" 표</li>"+
       "<li><b>③</b> 평점은 자동으로 매길 수 있는 "+ai.map(nmI).join("·")+"만 넣었어요<small>"+rest.join("·")+"은 이 자리와 비교단지가 같다고 보고 계산 · 빌더 ver8 장에서 마저 채우면 더 정확해요. 우리 단지 "+esc(nmI(V8.auto.brand))+"은 "+(V8.siteBrand||0)+"점으로 넣었어요.</small></li></ol>";}
   const cand=V.L.slice(0,12);
-  if(cand.length)h+='<details class="v8c"><summary>비교단지 바꾸기 · 반경 '+V.R+"km 후보 "+V.L.length+"곳 (3곳까지)</summary><table class=\"tr prct\"><tbody>"+cand.map(x=>{const on=V.comps.some(k=>k.x.k===x.k);
+  if(cand.length)h+='<details class="v8c"'+(PRC.v8open?" open":"")+'><summary>비교단지 바꾸기 · 반경 '+V.R+"km 후보 "+V.L.length+"곳 (3곳까지)</summary><table class=\"tr prct\"><tbody>"+cand.map(x=>{const on=V.comps.some(k=>k.x.k===x.k);
       return '<tr class="'+(on?"":"off")+'"><td><label class="pck"><input type="checkbox" data-v8ck="'+esc(x.k)+'"'+(on?" checked":"")+' aria-label="'+esc(x.a.n)+' 비교단지로"><span></span></label></td><td>'+esc(x.a.n)+"<small>"+(x.a.y?"’"+String(x.a.y).slice(2)+" · ":"")+x.d.toFixed(1)+"km</small></td><td>"+(x.v8b.base?eok(Math.round(x.v8b.base/100)*100):"–")+"<small>"+esc(x.v8b.basis)+"</small></td></tr>";}).join("")+"</tbody></table></details>";
   return h+"</div>";}
 const bd2=b=>b[0]+"~"+b[1];
@@ -3121,8 +3125,23 @@ function cmpBar(){const b=$("#cmpbar");if(!CMP.length||!$("#cmpv").hidden||state
 function cmpOpen(){const v=$("#cmpv");v.hidden=false;$("#cmpbar").hidden=true;cmpRender();toolSync();}
 function cmpClose(){$("#cmpv").hidden=true;cmpBar();toolSync();}
 function cmpSoon(){if($("#cmpv").hidden)return;clearTimeout(cmpSoon.t);cmpSoon.t=setTimeout(cmpRender,80);}
+function cmpQRows(){                                  // 비교 창 안에서 단지 이름으로 찾아 담기
+  const raw=(state.cmpQ||"").trim();if(raw.replace(/\s/g,"").length<2)return "";
+  if(TR.index===undefined){TR.index=null;getJ("data/apt_index.json").then(d=>{d.apts.forEach(a=>{a.k=(nameOf(a[2])+a[3]+a[1]).replace(/\s/g,"");});TR.index=d.apts;},()=>{TR.index=false;}).then(()=>{const L=$("#cmpqL");if(L)L.innerHTML=cmpQRows();});}
+  if(!TR.index)return '<li class="note">'+(TR.index===false?"단지 목록을 받지 못했어요":"단지를 찾는 중…")+"</li>";
+  const ks=raw.split(/\s+/),L=TR.index.filter(a=>ks.every(k=>a.k.includes(k))).sort((x,y)=>y[5]-x[5]).slice(0,8);
+  return L.length?L.map(a=>{const on=cmpHas(a[2],a[0]);return '<li><button data-cmppick="'+esc(a[2]+"|"+a[0])+'" data-n="'+esc(a[1])+'"'+(on?" disabled":"")+">🏢 "+esc(a[1])+"<small>"+esc(nameOf(a[2])+" "+a[3])+(on?" · 담음":"")+"</small></button></li>";}).join(""):'<li class="note">맞는 단지가 없어요</li>';}
+function cmpAddBox(){
+  if(CMP.length>=3)return "";const A=TR.apt[state.sgg],cur=A&&state.cx&&A.by?A.by[state.cx]:null;
+  return '<div class="cmpadd"><label for="cmpq">➕ 단지 담기 <span class="mute">('+CMP.length+"/3)</span></label>"+(cur&&!cmpHas(state.sgg,cur.id)?'<button class="pinx" data-cmpcur>지금 보는 ‘'+esc(cur.n)+"’ 담기</button>":"")+
+    '<input id="cmpq" type="search" autocomplete="off" enterkeyhint="search" placeholder="단지 이름으로 찾기 (예: 원베일리, 수지 자이)" value="'+esc(state.cmpQ||"")+'"><ul id="cmpqL" class="cmpql">'+cmpQRows()+"</ul></div>";}
 function cmpRender(){
-  const v=$("#cmpv");if(v.hidden)return;
+  const v=$("#cmpv");if(v.hidden)return;const foc=document.activeElement&&document.activeElement.id==="cmpq";
+  if(CMP.length<2){
+    v.innerHTML='<div class="shead"><div class="ttl"><h2>⚖️ 단지 비교</h2><p class="note">2~3곳을 담으면 시세·거래·전세가율·분기 흐름을 나란히 보여줘요 · 담은 목록은 이 브라우저에 기억돼요</p></div><button class="icon" data-cmpclose aria-label="닫기" title="닫기 (Esc)">✕</button></div>'+
+      '<div class="cmpbody">'+(CMP.length?'<div class="cmpchips">'+CMP.map((x,i)=>'<span class="cbi" style="--cc:'+CMPC[i]+'"><i></i>'+esc(x.n)+'<button data-cmprm="'+i+'" aria-label="'+esc(x.n)+' 빼기">✕</button></span>').join("")+"</div>":"")+cmpAddBox()+
+      '<p class="note" style="margin-top:10px">지도에서 단지를 열고 ‘⚖️ 비교에 담기’를 눌러도 돼요.</p></div>';
+    if(foc){const i=$("#cmpq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}return;}
   const D=CMP.map((x,i)=>{const A=aptLoad(x.g);if(A)yrLoad(x.g);const a=A&&A.by[x.id];return {x,i,A,a,col:CMPC[i]};});
   const wait=D.some(d=>d.A===null);
   const bands=new Set();D.forEach(d=>{if(d.a)d.a.t.forEach(t=>bands.add(t[0]>=80&&t[0]<90?84:t[0]>=55&&t[0]<65?59:null));});
@@ -3165,7 +3184,8 @@ function cmpRender(){
   v.innerHTML='<div class="shead"><div class="ttl"><h2>⚖️ 단지 비교</h2><p class="note">국토부 실거래'+(wait||R.some(r=>r&&r.tr.wait)?" · 불러오는 중…":"")+' · 중위는 1~3층·직거래 뺀 가운데 값 · ★ = 셋 중 가장 높은 값</p></div><div class="seg" role="group" aria-label="비교 면적">'+seg(opts,mode,"cmpmode")+'</div><button class="icon" data-cmpclose aria-label="닫기" title="닫기 (Esc)">✕</button></div>'+
     '<div class="cmpbody"><div class="cmpw"><table class="cmpt">'+hd+tb+"</table></div>"+
     (ch?'<section class="sec"><div class="st"><h3>📈 분기별 3.3㎡당 중위</h3><span class="mute">'+(mode==="main"?"각 단지 대표 면적":mode+"㎡대")+' 실거래 · 단위 만원 · 면적이 달라도 견줄 수 있게 3.3㎡당으로 · 점에 마우스를 올리면 건수</span></div>'+ch+'<div class="cylg">'+D.map(d=>'<span><i class="ln" style="background:'+d.col+'"></i>'+esc(d.a?d.a.n:d.x.n)+"</span>").join("")+"</div></section>":"")+
-    (CMP.length<3?'<p class="note" style="margin-top:12px">지도에서 단지를 열고 ‘⚖️ 비교에 담기’를 누르면 '+(3-CMP.length)+"곳 더 넣을 수 있어요.</p>":"")+"</div>";
+    cmpAddBox()+"</div>";
+  if(foc){const i=$("#cmpq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
 }
 function renderOffi(){
   const sgg=state.sgg,sido=state.sido,O=offiLoad(sgg),id=String(state.cx).slice(2);
@@ -3822,7 +3842,7 @@ function toolSync(){document.querySelectorAll("[data-tool]").forEach(b=>{const t
 function pickMode(m){RADPICK=m;svg.classList.toggle("radpick",!!m);$("#zrad").classList.toggle("on",!!m&&m!=="site");toolSync();}
 function toolGo(t){                                       // 첫 화면 도구: 핀이 이미 있으면 그 자리에서 바로 바꾸고, 없으면 지도에서 자리를 고르게 한다
   if(t==="site"){siteToggle();return;}
-  if(t==="cmp"){if(CMP.length>=2)cmpOpen();else toast("⚖️ 단지를 열고 <b>비교에 담기</b>를 눌러 2곳 이상 담으면 나란히 볼 수 있어요"+(CMP.length?" (지금 "+CMP.length+"곳)":""));toolSync();return;}
+  if(t==="cmp"){cmpOpen();return;}
   const c=radOf();if(c&&state.sgg){location.hash="r-"+state.sgg+"-a"+t+c.lon.toFixed(5)+","+c.lat.toFixed(5);return;}
   if(RADPICK===(t==="prc"?"prc":true)){pickMode(false);toast("선택을 취소했어요");return;}
   pickMode(t==="prc"?"prc":true);if(MOB.matches)setSnap("peek");
@@ -3856,6 +3876,8 @@ function setPlay(on){state.playing=on;clearInterval(timer);
   if(on){if(state.t>=tMax())state.t=0;else state.t++;timer=setInterval(()=>{if(state.t>=tMax()){setPlay(false);return;}state.t++;tick();},850);}tick();}
 function setTheme(){const dark=getComputedStyle(document.documentElement).colorScheme.includes("dark");state.theme=dark?"light":"dark";document.documentElement.dataset.theme=state.theme;if(document.documentElement.dataset.sam)try{localStorage.setItem("mh_sam",state.theme);}catch(x){}syncThemeColor();saveLocal();}
 document.addEventListener("click",e=>{
+  const cqp=e.target.closest("[data-cmppick]");if(cqp){const k=cqp.dataset.cmppick,i=k.indexOf("|");cmpToggle(k.slice(0,i),k.slice(i+1),cqp.dataset.n||"");state.cmpQ="";cmpRender();const q=$("#cmpq");if(q&&!MOB.matches)q.focus();return;}
+  if(e.target.closest("[data-cmpcur]")){const A=TR.apt[state.sgg],a=A&&A.by[state.cx];if(a)cmpToggle(state.sgg,a.id,a.n);cmpRender();return;}
   if(e.target.closest("[data-cmpadd]")){const A=TR.apt[state.sgg],a=A&&A.by[state.cx];if(a)cmpToggle(state.sgg,a.id,a.n);return;}
   const crm=e.target.closest("[data-cmprm]");if(crm){CMP.splice(+crm.dataset.cmprm,1);cmpSave();cmpRender();if(state.cx)renderDrawer();if(!CMP.length)cmpClose();return;}
   if(e.target.closest("[data-cmpgo]")){if(CMP.length>=2)cmpOpen();return;}
@@ -3887,7 +3909,10 @@ document.addEventListener("click",e=>{
   const prBl=e.target.closest("[data-prcbld]");if(prBl){const done=ok=>{prBl.textContent=ok?"✅ 복사됨 · 빌더 '시장 레이더' 칸에 붙여 넣기":"복사 실패";setTimeout(()=>{prBl.textContent="🧾 시장조사 빌더로";},2600);};try{navigator.clipboard.writeText(PRC.bline||"").then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   const p8m=e.target.closest("[data-prcm]");if(p8m){PRC.m=p8m.dataset.prcm;renderDrawer();return;}
   if(e.target.closest("[data-v8x]")){try{localStorage.removeItem("mh_v8");}catch(x){}V8=null;PRC.v8msg="";renderDrawer();return;}
-  const p8k=e.target.closest("[data-v8ck]");if(p8k){const k=p8k.dataset.v8ck;if(!PRC.v8sel)PRC.v8sel=new Set(PRC.v8cur||[]);if(PRC.v8sel.has(k))PRC.v8sel.delete(k);else if(PRC.v8sel.size<3)PRC.v8sel.add(k);if(!PRC.v8sel.size)PRC.v8sel=null;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
+  const p8s=e.target.closest(".v8c>summary");if(p8s){PRC.v8open=!p8s.parentElement.open;}
+  const p8k=e.target.closest("[data-v8ck]");if(p8k){const k=p8k.dataset.v8ck;if(!PRC.v8sel)PRC.v8sel=new Set(PRC.v8cur||[]);PRC.v8open=true;
+    if(PRC.v8sel.has(k))PRC.v8sel.delete(k);else{if(PRC.v8sel.size>=3){const last=[...PRC.v8sel].pop();PRC.v8sel.delete(last);toast("비교단지는 3곳까지라 마지막 단지를 빼고 넣었어요");}PRC.v8sel.add(k);}
+    if(!PRC.v8sel.size)PRC.v8sel=null;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   const prC=e.target.closest("[data-prccopy]");if(prC){const done=ok=>{prC.textContent=ok?"✅ 복사됨":"복사 실패";setTimeout(()=>{prC.textContent="📋 표 복사";},1400);};try{navigator.clipboard.writeText(PRC.tsv).then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   if(e.target.closest("[data-prcpick]")){pickMode("prc");if(MOB.matches)setSnap("peek");toast("💰 분양가를 가늠할 자리를 지도에서 누르세요 <span style='opacity:.7'>(오른쪽 클릭·길게 누르기도 돼요 · Esc 취소)</span>");return;}
   const rr=e.target.closest("[data-radr]");if(rr){state.radR=+rr.dataset.radr;renderDrawer();drawRad();const f=cxFrame();if(f)flyTo(f,REDUCED?0:420);return;}
@@ -3957,6 +3982,7 @@ document.addEventListener("input",e=>{
   const T=e.target;
   if(T.id==="t"&&WKON()){state.wi=+T.value;wkSyncT();if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=wkLabel();return;}
   if(T.id==="t"){state.t=+T.value;if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=MONTHS[state.t];return;}
+  if(T.id==="cmpq"){state.cmpQ=T.value;const L=$("#cmpqL");if(L)L.innerHTML=cmpQRows();return;}
   if(T.id==="cxq"){const q=T.value.trim();state.cxq={geo:state.sgg,q};if(TR.apt[state.sgg])$("#cxlist").innerHTML=cxRows(state.sgg,q);return;}
   if(T.id==="pkym"){if(/^\d{4}-\d{2}$/.test(T.value)){PK.ym=T.value;pkRefresh();}return;}
   if(T.id==="pkour"){PK.our=T.value;pkRefresh();return;}
