@@ -30,7 +30,7 @@ def show(tag, st, body, n=400):
 W = "https://apis.data.go.kr/9760000/WinnerInfoInqireService2/getWinnerInfoInqire"
 P = "https://apis.data.go.kr/9760000/ElecPrmsInfoInqireService/getCnddtElecPrmsInfoInqire"
 first = None
-for sg, tc, sd in (("20260603", "4", "경기도"), ("20260603", "3", ""), ("20260603", "11", "")):
+for sg, tc, sd in (("20260603", "4", "경기도"),):
     q = {"sgId": sg, "sgTypecode": tc, "numOfRows": "5", "pageNo": "1", "resultType": "json"}
     if sd:
         q["sdName"] = sd
@@ -63,4 +63,4 @@ q = {"target": "pttn", "searchword": "주차", "dateFrom": "20251101", "dateTo":
 for op in ("", "/minPttnOrgSearch", "/minPttnKeywordOrgInfo", "/getKeywordOrgInfo", "/keywordOrgInfo", "/minKeywordOrgPttnCnt",
            "/minPttnSigunguInfo", "/minPttnLawSearch", "/getKeywordLawInfo"):
     st, b = get(B + op, **q)
-    show("민원 " + (op or "(기본 주소)"), st, b, 200)
+    show("민원 " + (op or "(기본 주소)"), st, b.replace("\n", " "), 600)
