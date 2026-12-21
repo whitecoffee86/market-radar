@@ -583,9 +583,27 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
 .rk[aria-pressed="true"]{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .rk .no{color:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
 .rk .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rk .rtrk{display:block;height:10px}
-.rk .bar{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--sctx);min-width:2px}
-.rk.me .bar{background:var(--s1)}
+.rk .rtrk{display:block;height:12px;border-radius:6px;background:var(--soft)}
+.rk .bar{display:block;height:12px;border-radius:6px;background:var(--sctx);min-width:3px}
+.rk.me{background:color-mix(in srgb,var(--s1) 8%,transparent)}.rk.me .nm{color:var(--s1)}
+.metag{font-size:10px;font-weight:700;background:var(--s1);color:#fff;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:2px}
+.rk .no{font-size:15px}
+.gchip{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px;font-family:var(--fb);letter-spacing:0}
+.rk .v .gchip{display:block;width:max-content;margin:2px 0 0 auto}
+.rk .sub .dim{color:var(--ink3);opacity:.8}
+.skpi.me{border-color:color-mix(in srgb,var(--s1) 40%,var(--line));background:color-mix(in srgb,var(--s1) 5%,transparent)}
+.rchip{display:inline-block;padding:2px 8px;border-radius:8px;background:color-mix(in srgb,var(--rc) 30%,transparent);box-shadow:inset 3px 0 0 var(--rc)}
+.cycards{display:none}
+.cyc{display:block;padding:12px 13px;border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;background:var(--card)}
+.cyc1{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.cyc .nm{font-size:15px;font-weight:700;line-height:1.35}
+.cyc .m{margin-top:3px;font-size:12.5px;color:var(--ink2)}
+.cyc .m2{margin-top:8px;font-size:12.5px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cyc .m3{margin-top:3px;font-size:11.5px;color:var(--ink3)}
+.cyc .bad{color:var(--g0,#3b6fd4);font-weight:700}.cyc .good{color:var(--ink2);font-weight:600}
+.rbig{flex:none;text-align:center;font-size:16px;font-weight:800;padding:6px 10px;border-radius:12px;font-variant-numeric:tabular-nums;line-height:1.15;min-width:78px}
+.rbig small{display:block;font-size:10.5px;font-weight:700;opacity:.9}
+.rbig.wait{background:var(--soft);color:var(--ink3);font-size:12px;font-weight:700;padding:10px}
 .rk.ref .bar{background:none;box-shadow:inset 0 0 0 1.5px var(--sctx)}
 .rk .v{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .rk .sub{grid-column:2/-1;font-size:11.5px;color:var(--ink3)}
@@ -659,6 +677,10 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   .app.sfull .brief,.app.sfull .drawer{overflow-y:auto!important}
   .app.sdrag .brief,.app.sdrag .drawer{transition:none}
   .app.lgoff .legend{display:none}
+  .cycards{display:flex;flex-direction:column;gap:8px}.cywt{display:none}
+  .rk{grid-template-columns:26px minmax(0,1fr) 92px;gap:4px 8px;padding:10px 8px}
+  .rk .rtrk{grid-column:2/3;grid-row:2}.rk .sub{grid-column:2/-1;grid-row:3}.rk .v{grid-row:1/3;grid-column:3;align-self:center;font-size:15px}
+  .skpi b{font-size:21px}
   .legend{top:var(--stop,120px);left:8px;bottom:auto;width:auto;display:grid;grid-template-columns:136px auto;column-gap:10px;align-items:center;padding:7px 9px;border-radius:12px}
   .legend .lt,.legend .lth,.legend .note{display:none}
   .legend.lreg .lt{display:block;grid-column:1/-1;font-size:11px;margin-bottom:4px}
@@ -2410,16 +2432,26 @@ function cySets(){const from=cyFrom(),base=CY.data.apt.filter(a=>(a.notice||"")>
   const rows=CY.data.top10.map(n=>{const list=all.filter(a=>a.top10.indexOf(n)>=0);return Object.assign({name:n,list:list},cyAgg(list));}).sort((a,b)=>(cyV(b)==null?-1:cyV(b))-(cyV(a)==null?-1:cyV(a)));
   const top=all.filter(a=>a.top10.length),rest=all.filter(a=>!a.top10.length);
   return {all:all,minor:base.filter(a=>a.minor).length,pub:base.filter(a=>a.kind!=="민영"&&!a.minor).length,rows:rows,top:Object.assign({name:"10대 건설사 전체",list:top},cyAgg(top)),rest:Object.assign({name:"그 외 건설사",list:rest},cyAgg(rest))};}
-function cyRow(r,i,max,cls){const none=!r.ok||cyV(r)==null;
-  return '<button class="rk'+(cls?" "+cls:"")+(r.name===ME?" me":"")+'" data-cyb="'+esc(r.name)+'" aria-pressed="'+(CY.pick===r.name)+'"><span class="no">'+(i||"")+'</span><span class="nm">'+esc(r.name)+'</span><span class="rtrk"><i class="bar" style="width:'+(none?0:Math.max(1,cyV(r)/max*100)).toFixed(1)+'%"></i></span><span class="v">'+cyFmt(r)+'</span><span class="sub">'+
+const cyG=v=>v==null?null:gradeOf(v,"cy","m1"),cyChip=v=>{const g=cyG(v);return g==null?"":'<span class="gchip" style="background:'+GC(g)+";color:"+(g===0||g===4?"#fff":"var(--ink)")+'">'+METRICS.cy.grades[g]+"</span>";};
+function cyRow(r,i,max,cls){const none=!r.ok||cyV(r)==null,v=cyV(r),gc=CY.tab==="s"||none?null:cyG(v);
+  return '<button class="rk'+(cls?" "+cls:"")+(r.name===ME?" me":"")+'" data-cyb="'+esc(r.name)+'" aria-pressed="'+(CY.pick===r.name)+'"><span class="no">'+(i?(i<=3&&!cls?["🥇","🥈","🥉"][i-1]:i):"")+'</span><span class="nm">'+esc(r.name)+(r.name===ME?'<span class="metag">우리</span>':"")+'</span><span class="rtrk"><i class="bar" style="width:'+(none?0:Math.max(1.5,v/max*100)).toFixed(1)+"%"+(gc!=null?";background:"+(gc===2?"var(--sctx)":GC(gc)):"")+'"></i></span><span class="v">'+cyFmt(r)+(gc!=null?cyChip(v):"")+'</span><span class="sub">'+
     (!r.n?"기간 안에 분양한 단지 없음":CY.tab==="s"?(r.sr==null?"다음 수집 뒤 계산":"미달 "+n0(r.su)+"세대 / 일반공급 "+n0(r.gen)+" · 미달 단지 "+r.short+"곳 · 경쟁률 "+rt(r.rate))
-      :"단지 "+r.n+"곳 · "+(CY.metric==="med"?"합계 기준 "+rt(r.rate):"단지 중앙값 "+rt(r.med))+" · 미달 "+r.short+"곳"+(r.cons&&!cls?" · 컨소 "+r.cons+"곳":""))+"</span></button>";}
+      :"🏢 "+r.n+"곳 · 미달 "+r.short+"곳"+(r.cons&&!cls?" · 컨소 "+r.cons+"곳":"")+' <span class="dim">· '+(CY.metric==="med"?"합계 "+rt(r.rate):"중앙값 "+rt(r.med))+"</span>")+"</span></button>";}
+function cyCards(list){                                                 // 휴대폰: 단지마다 카드(경쟁률이 한눈에)
+  return '<div class="cycards">'+list.map(a=>{const m=a.sum,ok=a.status==="ok",g=ok?cyG(m.r1Rate):null,f=cyRe0(a);
+    const st=ok?'<b class="rbig" style="background:'+GC(g)+";color:"+(g===0||g===4?"#fff":"var(--ink)")+'">'+rt(m.r1Rate)+"<small>"+METRICS.cy.grades[g]+"</small></b>":'<b class="rbig wait">'+(a.status==="pending"?"접수 전·진행":a.status==="todo"?"수집 중":"경쟁률 없음")+"</b>";
+    const sh=ok&&m.shortUnits!=null?(m.shortUnits?'<span class="bad">미달 '+n0(m.shortUnits)+"세대 · "+pc1(m.shortUnits/m.gen*100)+"</span>":'<span class="good">미달 없음</span>'):"";
+    return '<a class="cyc" href="'+cyHref(a)+'"><div class="cyc1"><div><b class="nm">'+esc(a.name)+"</b>"+(a.consortium?'<span class="tag">컨소</span>':"")+(a.capped?'<span class="tag">상한제</span>':"")+
+      '<p class="m">📍 '+esc(a.sido||"–")+" · "+esc((a.notice||"–").slice(2).replace(/-/g,"."))+" 공고 · 일반 "+(m.gen?n0(m.gen):"–")+"세대</p></div>"+st+"</div>"+
+      '<p class="m2">'+[sh,m.p84?"84㎡ "+(m.p84/10000).toFixed(2)+"억":"",m.scoreLow?"최저 "+m.scoreLow+"점":"",f&&f.units?"무순위 "+n0(f.units)+"세대":""].filter(Boolean).join(" · ")+"</p>"+
+      (a.consortium?'<p class="m3">'+esc(a.builder||"")+"</p>":"")+"</a>";}).join("")+"</div>";
+}
 function cyTable(sel){
   const list=sel.list.slice().sort((a,b)=>(b.notice||"").localeCompare(a.notice||""));
   if(!list.length)return '<p class="note" style="padding:20px 4px">기간 안에 분양한 단지가 없습니다.</p>';
-  return '<div class="cywrap"><table class="cyt"><thead><tr><th>단지</th><th>지역</th><th>모집공고</th><th>일반공급</th><th>1순위 경쟁률</th><th>미달</th><th>84㎡ 분양가</th><th>최저 가점</th></tr></thead><tbody>'+list.map(a=>{const m=a.sum;
+  return cyCards(list)+'<div class="cywrap cywt"><table class="cyt"><thead><tr><th>단지</th><th>지역</th><th>모집공고</th><th>일반공급</th><th>1순위 경쟁률</th><th>미달</th><th>84㎡ 분양가</th><th>최저 가점</th></tr></thead><tbody>'+list.map(a=>{const m=a.sum;
     const f=cyRe0(a),tags=(a.consortium?'<span class="tag">컨소</span>':"")+(f&&f.units?'<span class="tag" title="계약 포기·부적격으로 청약홈에 다시 나온 첫 무순위 물량. 규제지역은 의무, 비규제지역은 선택이라 현장끼리 비교하지 않습니다">무순위 '+n0(f.units)+"세대</span>":"")+(a.capped?'<span class="tag">상한제</span>':"");
-    const rate=a.status==="ok"?"<b>"+rt(m.r1Rate)+"</b>":a.status==="pending"?'<span class="lo">접수 전·진행</span>':a.status==="todo"?'<span class="lo">수집 중</span>':'<span class="tag w">경쟁률 비어 있음</span>';
+    const rate=a.status==="ok"?'<b class="rchip" style="--rc:'+GC(cyG(m.r1Rate))+'">'+rt(m.r1Rate)+"</b>":a.status==="pending"?'<span class="lo">접수 전·진행</span>':a.status==="todo"?'<span class="lo">수집 중</span>':'<span class="tag w">경쟁률 비어 있음</span>';
     return "<tr><td>"+(a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+esc(a.name)+"</a>":"<b>"+esc(a.name)+"</b>")+tags+"<small>"+esc(a.builder||"시공사 표기 없음")+"</small></td><td>"+esc(a.sido||"–")+"</td><td>"+esc((a.notice||"–").slice(2).replace(/-/g,"."))+"</td><td>"+(m.gen?n0(m.gen):"–")+"</td><td>"+rate+"</td><td>"+(a.status!=="ok"?'<span class="lo">–</span>':m.shortUnits!=null?(m.shortUnits?"<b>"+n0(m.shortUnits)+"세대</b> · "+pc1(m.shortUnits/m.gen*100):'<span class="lo">없음</span>'):(m.short?m.short+" / "+m.types+"형":'<span class="lo">없음</span>'))+"</td><td>"+(m.p84?(m.p84/10000).toFixed(2)+"억":'<span class="lo">–</span>')+"</td><td>"+(m.scoreLow?m.scoreLow:'<span class="lo">–</span>')+"</td></tr>";}).join("")+"</tbody></table></div>";}
 function cyQuarters(sel){
   const q={};sel.list.forEach(a=>{if(!a.notice)return;const k=a.notice.slice(2,4)+"."+(Math.floor((+a.notice.slice(5,7)-1)/3)+1)+"Q";(q[k]=q[k]||[]).push(a);});
@@ -2452,10 +2484,10 @@ function renderCy(){
   const me=byRate.findIndex(r=>r.name===ME),meR=byRate[me],emp=S.all.filter(a=>a.status==="empty").length,pen=S.all.filter(a=>a.status==="pending").length;
   el.innerHTML=head("모집공고일 기준 · 한국부동산원 청약홈 · "+esc(CY.data.updated.slice(0,16).replace("T"," "))+" 갱신 · 민영 아파트의 처음 분양만"+(CY.data.todo?" · 과거 단지 "+CY.data.todo+"곳은 수집 중":""))+
   '<div class="sbody"><div class="skpis">'+
-    '<div class="skpi"><span>'+ME+' 1순위 경쟁률</span><b>'+rt(meR&&cyRate(meR))+"</b><small>"+(meR&&meR.ok?"10대 건설사 중 "+(me+1)+"위 · 단지 "+meR.n+"곳":"기간 안에 분양한 단지 없음")+"</small></div>"+
-    '<div class="skpi"><span>10대 건설사 전체</span><b>'+rt(cyRate(T))+"</b><small>단지 "+T.n+"곳 · 그 외 건설사 "+rt(cyRate(R))+"</small></div>"+
-    '<div class="skpi"><span>미달 세대 비율</span><b>'+pc1(T.sr)+"</b><small>"+(T.sr==null?"다음 수집 뒤 계산":"10대 미달 "+n0(T.su)+"세대 · 그 외 건설사 "+pc1(R.sr))+"</small></div>"+
-    '<div class="skpi"><span>경쟁률이 비어 있는 단지</span><b>'+emp+"곳</b><small>접수 전·진행 "+pen+"곳 · 취소분·회차 "+S.minor+"건, 공공분양 "+S.pub+"건은 집계에서 뺌</small></div></div>"+
+    '<div class="skpi me"><span>🏆 '+ME+' 1순위 경쟁률</span><b>'+rt(meR&&cyRate(meR))+(meR?cyChip(cyRate(meR)):"")+"</b><small>"+(meR&&meR.ok?"10대 건설사 중 "+(me+1)+"위 · 단지 "+meR.n+"곳":"기간 안에 분양한 단지 없음")+"</small></div>"+
+    '<div class="skpi"><span>🏗️ 10대 건설사 전체</span><b>'+rt(cyRate(T))+cyChip(cyRate(T))+"</b><small>단지 "+T.n+"곳 · 그 외 건설사 "+rt(cyRate(R))+"</small></div>"+
+    '<div class="skpi"><span>📉 미달 세대 비율</span><b>'+pc1(T.sr)+"</b><small>"+(T.sr==null?"다음 수집 뒤 계산":"10대 미달 "+n0(T.su)+"세대 · 그 외 건설사 "+pc1(R.sr))+"</small></div>"+
+    '<div class="skpi"><span>⏳ 경쟁률이 비어 있는 단지</span><b>'+emp+"곳</b><small>접수 전·진행 "+pen+"곳 · 취소분·회차 "+S.minor+"건, 공공분양 "+S.pub+"건은 집계에서 뺌</small></div></div>"+
   '<div class="scol"><div class="st"><h3>'+(CY.tab==="s"?"미달 세대 비율 · 일반공급 대비, 낮을수록 위":(CY.tab==="r"?"시도별 ":"")+"1순위 경쟁률 · "+(CY.metric==="med"?"단지별 경쟁률의 중앙값":"일반공급 합계 대비 접수 합계"))+'</h3></div><div class="rank">'+rows.map((r,i)=>cyRow(r,i+1,max)).join("")+'<div class="rksep"></div>'+refs.map(r=>cyRow(r,0,max,"ref")).join("")+
     '</div><p class="note" style="padding:10px 8px 0">'+(CY.tab==="s"?"미달 세대 = 주택형마다 공급보다 1·2순위 접수가 모자란 만큼. 청약 단계 성적이고, 계약 뒤 남은 물량은 지도의 미분양에서 봅니다. 무순위(재공고)는 규제지역만 청약홈 공고가 의무라 현장끼리 비교하지 않습니다.":CY.tab==="r"?"전체 건설사의 민영 아파트 처음 분양 기준입니다. 단지 수가 적은 시도는 한두 단지에 크게 흔들립니다.":"컨소는 참여한 10대 건설사 각각에 집계하고, 전체 합계에서는 한 번만 셉니다. 접수 건수는 청약홈 최종 수치와 다를 수 있습니다.")+"</p></div>"+
   '<div class="scol"><div class="st"><h3>'+esc(sel.name)+" · "+(CY.tab==="s"?"미달 단지 "+sel.short+"곳 / "+sel.ok+"곳":"단지 "+sel.n+"곳")+'</h3><button class="copy" data-cycopy>📋 표 복사</button></div>'+(CY.tab==="s"?cyShortTable(sel):(CY.tab==="r"?cyQuarters(sel):"")+cyTable(sel))+"</div></div>";
