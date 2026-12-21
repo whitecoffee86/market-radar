@@ -1305,6 +1305,7 @@ function declutter(){
 }
 function placeTip(e){const r=wrap.getBoundingClientRect();tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-8))+"px";tip.style.top=Math.min(e.clientY-r.top+14,r.height-tip.offsetHeight-8)+"px";}
 /* 단지 말풍선: 좌표는 카카오 주소 검색으로 찾아 둔 data/apt_geo.json */
+let PINBOX=[];                                                       // 화면에 그린 핀·동 말풍선 자리(시설 이름이 피해 가게)
 const PIN_MAX=40,eokS=v=>v>=10000?(v/10000).toFixed(v>=100000?0:1).replace(/\.0$/,"")+"억":Math.round(v/1000)+"천";
 /* 단지(청약 단지 포함) 주변 약 2.6km 틀. 좌표를 아직 못 받았으면 null(받은 뒤 날아간다), 이미 충분히 가까우면 false */
 function cxFrame(){
@@ -1328,7 +1329,7 @@ function lonlatXY(geo,p){                                       // geo.json 을 
 const ppyOf=a=>{const t=aptMain(a);return t[3]/(t[0]+.5)*PY;};      // 가장 최근 거래의 3.3㎡당 만원(전용 기준, 면적대 가운데값으로 어림)
 const medOf=v=>{const x=v.slice().sort((a,b)=>a-b),m=x.length>>1;return x.length?(x.length%2?x[m]:(x[m-1]+x[m])/2):0;};
 function drawPins(){
-  gPin.textContent="";if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
+  gPin.textContent="";PINBOX=[];poiQueue();if(metric()==="cy"){drawCyPins();return;}const geo=state.sgg;if(!geo)return;
   const A=TR.apt[geo],P=geoLoad();if(!A||!P)return;
   const u=unit(),b=BY[geo].b,pad=(b[2]-b[0]+b[3]-b[1])*.15;
   const pts=[],cySeen={};A.apts.forEach(a=>{if(rdGone(geo,a,P))return;let q=rdPos(geo,a.id,P);const rd=rdOf(geo,a.id);
@@ -1345,7 +1346,7 @@ function drawPins(){
       for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const a=N[i],q=N[j],ox=RW-Math.abs(a.dx-q.dx),oy=RH-Math.abs(a.dy-q.dy);
         if(ox>0&&oy>0){mv=1;if(ox/RW<oy/RH){const s2=(a.dx<=q.dx?-1:1)*ox/2;a.dx+=s2;q.dx-=s2;}else{const s2=(a.dy<=q.dy?-1:1)*oy/2;a.dy+=s2;q.dy-=s2;}}}
       if(!mv)break;}
-    N.forEach(nd=>{const k=nd.k,r=nd.r,x=(m==="sale"||m==="vol")?dongVal(geo,k,m,p):null,gr=dongGrade(x);
+    N.forEach(nd=>{const k=nd.k,r=nd.r,x=(m==="sale"||m==="vol")?dongVal(geo,k,m,p):null,gr=dongGrade(x);PINBOX.push([nd.dx-PW/2,nd.dy-PH/2,PW,PH]);
       const g=el("g",{class:"dong",style:"transform:translate("+(nd.dx*u).toFixed(2)+"px,"+(nd.dy*u).toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":DG.n[k]+(r[3]?" 3.3㎡당 "+r[3]+"만원":"")+". 누르면 확대"},gPin);
       el("rect",{x:-PW/2,y:-PH/2,width:PW,height:PH,rx:sm?10:12},g);
       const t1=el("text",{x:0,y:sm?-3:-4,class:"dn"},g);t1.textContent=DG.n[k];
@@ -1366,7 +1367,7 @@ function drawPins(){
       for(let i=0;i<N.length;i++)for(let j=i+1;j<N.length;j++){const p=N[i],q=N[j],ox=RW-Math.abs(p.dx-q.dx),oy=RH-Math.abs(p.dy-q.dy);
         if(ox>0&&oy>0){mv=1;if(ox/RW<oy/RH){const s=(p.dx<=q.dx?-1:1)*ox/2;p.dx+=s;q.dx-=s;}else{const s=(p.dy<=q.dy?-1:1)*oy/2;p.dy+=s;q.dy-=s;}}}
       if(!mv)break;}
-    N.forEach(n=>{const k=n.k,L=n.L,cx=n.cx,cy=n.cy,pp=Math.round(medOf(L.map(x=>ppyOf(x.a)))/10)*10;
+    N.forEach(n=>{const k=n.k,L=n.L,cx=n.cx,cy=n.cy,pp=Math.round(medOf(L.map(x=>ppyOf(x.a)))/10)*10;PINBOX.push([n.dx-PW/2,n.dy-PH/2,PW,PH]);
       const xs=L.map(x=>x.p[0]),ys=L.map(x=>x.p[1]);
       const g=el("g",{class:"dong",style:"transform:translate("+(n.dx*u).toFixed(2)+"px,"+(n.dy*u).toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":k+" 단지 "+all[k]+"곳, 3.3㎡당 "+pp+"만원. 누르면 확대"},gPin);
       el("rect",{x:-PW/2,y:-PH/2,width:PW,height:PH,rx:sm?10:12},g);
@@ -1377,13 +1378,13 @@ function drawPins(){
       hover(g,"<b>"+esc(k)+"</b><br>단지 "+all[k]+"곳 · 3.3㎡당 "+pp.toLocaleString("ko-KR")+"만원<br><span>단지별 최근 거래의 중위값 · 전용 기준 · 누르면 확대</span>");});
     return;
   }
-  const sel=state.cx,kept=[];                                              // 가까이서: 단지마다 집 모양. 겹치는 것은 최근 거래가 앞선 쪽만
-  pts.sort((x,y)=>(y.a.id===sel)-(x.a.id===sel));
+  const sel=state.cx,kept=[],sm=MOB.matches,GX=sm?90:64,GY=sm?78:60,act=a=>a.t.reduce((s2,t)=>s2+t[7],0);   // 가까이서: 단지마다 집 모양. 겹치면 최근 1년 거래가 많은 단지만(휴대폰은 더 넓게 띄움)
+  pts.sort((x,y)=>(y.a.id===sel)-(x.a.id===sel)||act(y.a)-act(x.a)||y.a.c-x.a.c);
   pts.forEach(x=>{const sx=x.p[0]/u,sy=x.p[1]/u,on=x.a.id===sel;
     if(x.p[0]<vb[0]-vb[2]*.1||x.p[0]>vb[0]+vb[2]*1.1||x.p[1]<vb[1]-vb[3]*.1||x.p[1]>vb[1]+vb[3]*1.1)return;
-    if(!on&&(kept.length>=PIN_MAX*3||kept.some(k=>Math.abs(k[0]-sx)<62&&Math.abs(k[1]-sy)<58)))return;
+    if(!on&&(kept.length>=PIN_MAX*3||kept.some(k=>Math.abs(k[0]-sx)<GX&&Math.abs(k[1]-sy)<GY)))return;
     kept.push([sx,sy]);
-    const a=x.a,t=aptMain(a),code=cxCode(geo,a.id),rd=rdOf(geo,a.id),cyR=!!(rd&&rd[0]==="cy"),old=!cyR&&staleOf(a),full=cyR?rd[2]:a.n,nm=full.length>9?full.slice(0,8)+"…":full;
+    const a=x.a,t=aptMain(a),code=cxCode(geo,a.id),rd=rdOf(geo,a.id),cyR=!!(rd&&rd[0]==="cy"),old=!cyR&&staleOf(a),full=cyR?rd[2]:a.n,nm=full.length>(sm?7:9)?full.slice(0,sm?6:8)+"…":full;PINBOX.push([sx-34,sy-60,68,62],[sx-nm.length*6-4,sy+2,nm.length*12+8,17]);
     const g=el("g",{class:"pin"+(on?" on":"")+(cyR?" rd":old?" old":isHigh(t)?" hi":""),style:"transform:translate("+x.p[0].toFixed(2)+"px,"+x.p[1].toFixed(2)+"px) scale(var(--u,1))",tabindex:"0",role:"button","aria-label":cyR?full+" 재건축 중, 옛 단지 "+a.n:a.n+" 최근 "+eok(t[3])+(old?" · "+ymdS(lastOf(a))+" 이후 거래 없음":"")},gPin);
     el("path",{d:"M-32,-35L0,-57L32,-35Z M15,-54h7v12h-7Z M-26,-37h52v25a4,4 0 0 1 -4,4H5L0,0L-5,-8H-22a4,4 0 0 1 -4,-4Z",class:"hout"},g);
     el("rect",{x:15,y:-54,width:7,height:12,rx:1.5,class:"roof"},g);
@@ -2571,7 +2572,7 @@ function poiDraw(){
   gPoi.textContent="";const vis=poiVisible();$("#zpoi").classList.toggle("on",vis);
   if(!vis)return;const P=poiLoad();if(!P)return;
   const W=Math.max(1,svg.getBoundingClientRect().width),k=W/vb[2]*180/111.32,want=new Set();   // k: 화면 1km가 몇 px인지
-  POI_G.forEach(g=>{if(poiHas(g[0])&&k>=g[4])g[3].split("").forEach(x=>want.add(x));});
+  const sm=MOB.matches;POI_G.forEach(g=>{if(poiHas(g[0])&&k>=g[4]*(sm&&g[0]!=="st"&&g[0]!=="ln"?1.5:1))g[3].split("").forEach(x=>want.add(x));});
   if(poiHas("ln")&&k>=30){const LL=poiLinesLoad();if(LL){const gl=el("g",{class:"plines2"},gPoi),mx=vb[2]*.05;LL.forEach(o=>{if(o.b[2]<vb[0]-mx||o.b[0]>vb[0]+vb[2]+mx||o.b[3]<vb[1]-mx||o.b[1]>vb[1]+vb[3]+mx)return;el("path",{d:o.d,style:"stroke:"+o.c},gl);});}}
   if(!want.size)return;
   let x0=vb[0]-vb[2]*.04,x1=vb[0]+vb[2]*1.04,y0=vb[1]-vb[3]*.04,y1=vb[1]+vb[3]*1.04;const ord={e:0,m:0,h:0,D:1,M:1,H:2,r:3,s:3};
@@ -2579,7 +2580,8 @@ function poiDraw(){
   let L=P.P.filter(o=>want.has(o.k)&&o.x>=x0&&o.x<=x1&&o.y>=y0&&o.y<=y1);
   if(L.length>700)L=L.filter(o=>o.k==="s"||o.k==="r"||o.k==="H");
   L.sort((a,b)=>ord[a.k]-ord[b.k]);
-  const showSt=true,showNm=k>=110,LC=P.lines||{},u=unit(),boxes=[];
+  const showSt=true,showNm=k>=(sm?170:110),LC=P.lines||{},u=unit(),boxes=state.sgg?PINBOX.map(b=>b.slice()):[],pinHit=(x,y)=>PINBOX.some(b=>x+9>b[0]&&x-9<b[0]+b[2]&&y+9>b[1]&&y-9<b[1]+b[3]);
+  if(state.sgg)L=L.filter(o=>!pinHit(o.x/u,o.y/u));                   // 핀·말풍선 밑에 깔리는 역·학교·마트는 빼서 겹치지 않게(조금 움직이면 다시 보임)
   const free=(x,y,w,h)=>{if(boxes.some(b=>x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1]))return false;boxes.push([x,y,w,h]);return true;};   // 이름이 겹치면 점만
   L.slice().reverse().forEach(o=>{if(o.k==="s"||o.k==="r"){const n=Math.min(3,Math.max(1,(o.e||"").split("|").filter(Boolean).length));o.nm=showSt&&free(o.x/u-10,o.y/u-10,6+n*19+o.n.length*12+16,20);}});
   L.forEach(o=>{
@@ -2592,7 +2594,7 @@ function poiDraw(){
     }else{
       el("circle",{class:"pc",r:o.k==="H"?8.5:7.5},g);
       el("text",{class:"pl",y:.5},g).textContent=POI_L[o.k]||"·";
-      if(showNm||(o.k==="H"&&k>=60)){const sn="emh".includes(o.k)?o.n.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(?=\S{2,}(초등|중|고등)학교$)/,"").replace(/등학교$/,"").replace(/학교$/,""):o.n,t=el("text",{class:"pn",y:10},g);t.textContent=sn.length>12?sn.slice(0,11)+"…":sn;}   // 학교는 '원촌초'처럼 짧게
+      if((showNm||(o.k==="H"&&k>=60))&&free(o.x/u-36,o.y/u+3,72,14)){const sn="emh".includes(o.k)?o.n.replace(/^(서울|부산|대구|인천|광주|대전|울산|세종)(?=\S{2,}(초등|중|고등)학교$)/,"").replace(/등학교$/,"").replace(/학교$/,""):o.n,t=el("text",{class:"pn",y:10},g);t.textContent=sn.length>12?sn.slice(0,11)+"…":sn;}   // 학교는 '원촌초'처럼 짧게
     }
     g.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML="<b>"+esc(o.n)+"</b><br><span>"+esc(POI_K[o.k]||"")+(o.e&&(o.k==="s"||o.k==="r")?" · "+esc(o.e.split("|").join(", ")):o.e?" · "+esc(o.e):"")+"</span>";placeTip(e);});
     g.addEventListener("pointerleave",()=>{tip.hidden=true;});
