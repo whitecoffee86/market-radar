@@ -549,6 +549,15 @@ svg.radpick{cursor:crosshair}
 .pg{margin:12px 4px 4px}.pgb{position:relative;height:10px;border-radius:5px;background:var(--soft)}.pgr{position:absolute;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,var(--s3),var(--s2))}
 .pgt{position:absolute;top:-3px;width:2px;height:16px;margin-left:-1px;background:var(--ink);opacity:.55;border-radius:1px}.pgo{position:absolute;top:-6px;width:4px;height:22px;margin-left:-2px;background:var(--g4);border-radius:2px}.pgo b{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--g4);white-space:nowrap}
 .pour2{margin:10px 0 2px;font-size:13px;font-weight:700}.pour2.mute{font-weight:500}
+.prcv8{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:12px}.prcv8 .seg{flex:none}.prcv8 .seg button{padding:5px 10px}.prcv8 .pinx{margin-left:0}.prcv8 .dn{font-weight:700}
+.v8ld{border:1px dashed var(--s1);color:var(--s1);background:color-mix(in srgb,var(--s1) 6%,var(--card));border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800;cursor:pointer}.v8ld:hover{background:color-mix(in srgb,var(--s1) 12%,var(--card))}
+.phero.v8h{border-color:color-mix(in srgb,var(--s1) 40%,transparent);background:color-mix(in srgb,var(--s1) 6%,var(--card))}.phero.v8h .ph1 .k{color:var(--s1)}.v8h .pwhy li b:first-child{color:var(--s1)}
+.v8g{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--s1);color:#fff;font-size:12px}.v8g-S,.v8g-A{background:#16a34a}.v8g-B{background:#ca8a04}.v8g-C{background:#ea580c}.v8g-D{background:#dc2626}
+.v8gs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:6px}.v8gs span{border:1px solid var(--line);border-radius:8px;padding:3px 4px;text-align:center;font-size:10.5px;color:var(--ink3);background:var(--card)}.v8gs span b{display:block;font-size:13px;color:var(--ink2)}.v8gs span.on{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1) inset;color:var(--ink)}.v8gs span.on b{color:var(--s1)}
+.v8l{display:flex;flex-direction:column;gap:6px;margin-top:10px}.v8i{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}.v8i.v8s{background:color-mix(in srgb,var(--s1) 5%,var(--card));border-color:color-mix(in srgb,var(--s1) 30%,transparent)}
+.v8a{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.v8a>a,.v8a>b:not(.v8adj){font-weight:800;font-size:13.5px}.v8a>small{color:var(--ink3);font-size:11.5px}.v8adj{margin-left:auto;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}.v8adj small{display:block;font-size:10.5px;font-weight:600;color:var(--ink3)}
+.v8f{font-size:12.5px;color:var(--ink2)}.v8f b{font-variant-numeric:tabular-nums}.v8f span{display:inline-block;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--s1) 9%,transparent);font-weight:700;margin:0 1px}.v8f small{display:block;color:var(--ink3);font-size:11px}.v8sc{font-size:11.5px;color:var(--ink3)}.v8sc span{white-space:nowrap}.v8n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--s1);color:#fff;font-size:11px;font-weight:800;flex:none}.v8s .v8n{background:none;font-size:14px}
+.v8c{margin-top:8px;font-size:12.5px}.v8c summary,.pmk summary{cursor:pointer;color:var(--ink2);font-weight:700}.pmk{margin-top:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;background:var(--card)}.pmk[open] summary{margin-bottom:2px}.pmk .phero{margin-top:8px}
 .pwhy{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;color:var(--ink2)}.pwhy li b:first-child{color:var(--s2);margin-right:2px}.pwhy small{display:block;color:var(--ink3);font-size:11.5px}
 .seg.radmode{margin-top:10px}
 .prcctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.prcctl .seg{flex:none}.prcctl .seg button{padding:5px 10px}
@@ -2224,7 +2233,7 @@ const DGEO={};let DST=null,DSTING=false;
 function dongGeo(g){if(DGEO[g]!==undefined)return DGEO[g]||null;DGEO[g]=null;getJ("geo/dong/"+g+".json").then(d=>{const P=topoD(d),bb={};
     for(const c in d.g){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;(P[c].match(/-?[\d.]+,-?[\d.]+/g)||[]).forEach(t=>{const [x,y]=t.split(",").map(Number);if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;});bb[c]=[x0,y0,x1,y1];}
     DGEO[g]={d:P,n:d.n,l:d.l,b:bb};},()=>{DGEO[g]=false;}).then(()=>{if(state.sgg===g){drawDong();drawPins();}});return null;}
-function dstLoad(){if(DST!==null||DSTING)return;DSTING=true;getJ("data/dong_stats.json").then(d=>{DST=d;},()=>{DST=false;}).then(()=>{DSTING=false;if(state.sgg){drawDong();drawPins();if(!state.cx)renderDrawer();}});}
+function dstLoad(){if(DST!==null||DSTING)return;DSTING=true;getJ("data/dong_stats.json").then(d=>{DST=d;},()=>{DST=false;}).then(()=>{DSTING=false;if(radBusy())drawerSoon();if(state.sgg){drawDong();drawPins();if(!state.cx)renderDrawer();}});}
 const DTH={s3:[-4,-1.5,1.5,4],s12:[-8,-3,3,8],v:[-30,-10,10,30]},DMIN=5;
 function dongRow(g,c){return DST&&DST.g&&DST.g[g]?DST.g[g][c]||null:null;}
 function dongVal(g,c,m,p){const r=dongRow(g,c);if(!r)return null;
@@ -2923,15 +2932,102 @@ function prcChart(E,rng,ourR){
     s+='<g><circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="6.5" class="'+cl+'"><title>'+esc(e.a.name)+" · "+e.a.notice.slice(0,7)+" · 시세 대비 "+prcPct(e.ratio)+" · 1순위 "+(e.rate>=100?n0(e.rate):e.rate.toFixed(e.rate>=10?1:2))+"배"+(e.miss?" · 미달 "+n0(e.miss)+"세대":"")+(e.prem!=null?" · 웃돈 "+(e.prem>=0?"+":"")+Math.round(e.prem*100)+"%":"")+"</title></circle>"+
       '<text x="'+(cx>W-90?cx-9:cx+9).toFixed(1)+'" y="'+(cy+4).toFixed(1)+'" class="pnm"'+(cx>W-90?' text-anchor="end"':"")+'>'+esc(e.a.name.replace(/\s+/g,"").slice(0,7))+"</text></g>";});
   return s+"</svg>";}
+/* 🏢 회사 기준(ver8): 기준 파일은 이 브라우저(localStorage)에만 둔다. 공개 사이트·저장소에는 계산 틀만 있고,
+   항목·배점·연식 보정표·등급·기준가격 규칙 같은 숫자는 모두 사용자가 불러온 파일에서 읽는다 */
+function v8Ok(o){return !!(o&&o.kind==="mr-v8"&&Array.isArray(o.items)&&o.auto&&o.age&&Array.isArray(o.age.table)&&o.age.mul&&o.base&&o.base.band&&Array.isArray(o.grade));}
+let V8=null,V8E;const V8D={};try{const v=localStorage.getItem("mh_v8");if(v){const o=JSON.parse(v);if(v8Ok(o))V8=o;}}catch(e){}
+function v8Ent(){if(V8E!==undefined)return V8E;V8E=null;getJ("poi/ent.json").then(d=>{V8E=d.pts||[];},()=>{V8E=false;}).then(()=>{if(radBusy())drawerSoon();});return null;}
+const mDist=(a,b)=>{const k=Math.cos(a[1]*Math.PI/180);return Math.hypot((a[0]-b[0])*111320*k,(a[1]-b[1])*111320);};   // [경도,위도] 사이 m
+const v8Pts=(T,d)=>{for(const [m,v] of T||[])if(d<=m)return v;return 0;};
+function v8Near(P,ks,pt){let best=null,bd=1e12;for(const r of P){if(!String(ks).includes(r[0]))continue;const d=mDist([r[2],r[3]],pt);if(d<bd){bd=d;best=r;}}return best?{r:best,d:bd}:null;}
+function v8Brand(nm){for(const [v,src,fl] of V8.brand||[]){try{if(new RegExp(src,fl||"").test(nm||""))return v;}catch(e){}}return 0;}
+function v8Dong(geo,lon,lat){                         // 그 점이 든 행정동 {code,name} · 아직 못 받았으면 undefined
+  const D=V8D[geo];if(D===undefined){V8D[geo]=null;getJ("geo/dong/"+geo+".json").then(d=>{const A=d.a.map(f=>{const q=[];let x=0,y=0;for(let i=0;i<f.length;i+=2){x+=f[i];y+=f[i+1];q.push([x/1000,y/1000]);}return q;}),arc=id=>id>=0?A[id]:A[~id].slice().reverse(),R={};
+      for(const c in d.g)R[c]=d.g[c].map(r=>r.flatMap(arc));V8D[geo]={R,n:d.n||{}};},()=>{V8D[geo]=false;}).then(()=>{if(radBusy())drawerSoon();});return undefined;}
+  if(D===null)return undefined;if(!D)return null;
+  let x=(lon-124.5)*T_S,y=(38.75-lat)*180;if(geo==="37430"){x-=150;y+=90;}else if(String(geo).startsWith("39"))y-=95;
+  for(const c in D.R){let ins=false;D.R[c].forEach(ring=>{for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins;}});if(ins)return {code:c,name:D.n[c]||c};}
+  return null;}
+function v8Lvl(geo,lon,lat,sg){                       // 가격수준: 그 동 3.3㎡당 ÷ 사업지 시군구에서 가장 비싼 동
+  if(DST===null){dstLoad();return {wait:true};}if(!DST||!DST.g)return {v:null};
+  const mx=Math.max(0,...Object.values(DST.g[sg]||{}).map(r=>r[3]||0));if(!mx)return {v:null};
+  const dn=v8Dong(geo,lon,lat);if(dn===undefined)return {wait:true};const r=dn&&DST.g[geo]?DST.g[geo][dn.code]:null;if(!r||!r[3])return {v:null};
+  const M=V8.lvl&&V8.lvl.max||10;return {v:Math.round(r[3]/mx*M*10)/10,why:dn.name+" "+n0(r[3])+"만 ÷ 최고 "+n0(mx)+"만"};}
+function v8Score(pt,name,geo,sg,isSite){              // 자동으로 매길 수 있는 평점만(파일의 auto에 적힌 항목)
+  const C=V8,A=C.auto||{},s={},w={};let wait=false;const P0=poiLoad();if(!P0){if(P0===null)wait=true;}const E0=v8Ent();if(E0===null)wait=true;
+  const P=POI&&POI.rows||[],E=V8E||[];
+  if(P.length&&A.rail!=null&&C.rail){const R=C.rail,kx=/^(KTX|SRT)$/,hubRe=new RegExp(R.hubRe||"^$");let de=1e12;E.forEach(q=>{const d=mDist(q,pt);if(d<de)de=d;});
+    const st=P.filter(r=>r[0]==="s"||r[0]==="r").map(r=>({r,d:mDist([r[2],r[3]],pt),ls:String(r[4]||"").split("|").filter(Boolean)}));
+    const urban=st.filter(x=>x.ls.some(l=>!kx.test(l))),near=urban.reduce((m,x)=>x.d<m.d?x:m,{d:1e12}),dd=E.length&&de<1e12?Math.min(de,near.d):near.d;
+    const in1=urban.filter(x=>x.d<=R.xferR),xf=in1.some(x=>x.ls.filter(l=>!kx.test(l)).length>=2)||in1.length>=2;
+    const hub=st.filter(x=>x.ls.some(l=>hubRe.test(l))).reduce((m,x)=>x.d<m?x.d:m,1e12),b3=v8Pts(R.hub,hub);
+    s[A.rail]=Math.min(R.max,v8Pts(R.near,dd)+(xf?R.xfer:0)+b3);w[A.rail]=(near.r?near.r[1]+"역":"역")+" "+(dd<1e12?Math.round(dd)+"m"+(E.length?"(출입구)":""):"1km 밖")+(xf?" · 환승/더블역세권":"")+(b3?" · KTX/SRT/GTX "+Math.round(hub)+"m":"");}
+  if(P.length&&A.conv!=null&&C.conv){const K=C.conv,sh=v8Near(P,K.shop,pt),ho=v8Near(P,K.hosp,pt);s[A.conv]=(sh?v8Pts(K.shopPts,sh.d):0)+(ho?v8Pts(K.hospPts,ho.d):0);
+    w[A.conv]=(sh?sh.r[1]+" "+Math.round(sh.d)+"m":"상업시설 없음")+(ho?" · "+ho.r[1]+" "+Math.round(ho.d)+"m":"");}
+  if(P.length&&A.edu!=null&&C.edu){const K=C.edu,e=v8Near(P,"e",pt),m=v8Near(P,"m",pt);s[A.edu]=(e?v8Pts(K.e,e.d):0)+(m?v8Pts(K.m,m.d):0);
+    w[A.edu]=(e?e.r[1].replace(/등학교$/,"")+" "+Math.round(e.d)+"m":"초 없음")+" · "+(m?m.r[1].replace(/학교$/,"")+" "+Math.round(m.d)+"m":"중 없음");}
+  if(A.brand!=null){const b=v8Brand(name);s[A.brand]=isSite&&!b?(C.siteBrand||0):b;w[A.brand]=isSite&&!b?"우리 단지":b?"브랜드 표 "+b+"점":"브랜드 표에 없음";}
+  if(A.lvl!=null){const L=v8Lvl(geo,pt[0],pt[1],sg);if(L.wait)wait=true;else if(L.v!=null){s[A.lvl]=L.v;w[A.lvl]=L.why;}}
+  return {s,w,wait};}
+function v8Base(x,bd){                                // 비교단지 기준가격(파일의 순서: 최근 3개월 평균 → 6개월 평균 → 그 밖은 호가 확인)
+  const B=bandRows(x.geo,x.id,bd[0],bd[1]+1e-6,365);if(B.wait)return {wait:true};const K=V8.base;
+  const R=B.rows.filter(r=>(!K.noDirect||!r.dr)&&r.fl>=(K.minFl||1)).map(r=>({p:r.p,age:Math.floor(daysAgo(r.ymd))}));
+  const avg=a=>a.length?a.reduce((t,r)=>t+r.p,0)/a.length:null,d3=R.filter(r=>r.age<=92),p3=R.filter(r=>r.age>92&&r.age<=184),d6=R.filter(r=>r.age<=184);
+  const a3=avg(d3),b3=avg(p3),jump=d3.length>=K.n3&&p3.length>=K.n3&&Math.abs(a3/b3-1)>K.jump;
+  if(d3.length>=K.n3&&!jump)return {base:Math.round(a3),basis:"최근 3개월 실거래 평균 ("+d3.length+"건)",rule:3,n3:d3.length};
+  if(d6.length>=K.n6)return {base:Math.round(avg(d6)),basis:"최근 6개월 실거래 평균 ("+d6.length+"건)"+(jump?" · 3개월 급등락 "+(a3/b3*100-100).toFixed(1)+"%":""),rule:6,n3:d3.length};
+  const any=d6.length?d6:R.filter(r=>r.age<=365);
+  return any.length?{base:Math.round(avg(any)),basis:"실거래 평균 ("+any.length+"건) · 호가 확인 필요",rule:0,n3:d3.length}:{base:null,basis:"실거래 없음 · 호가 확인 필요",rule:-1,n3:0};}
+function v8Region(sg){const G=V8.age,ks=Object.keys(G.mul),sd=String(sg).slice(0,2),nm=nameOf(sg)||"";
+  if((G.seoul||[]).includes(sd)||(G.seoulNames&&new RegExp(G.seoulNames).test(nm)))return ks[0];return (G.metro||[]).includes(sd)?ks[1]:ks[2]||ks[ks.length-1];}
+function v8Calc(c,band){
+  const K=V8.pick||{},bd=V8.base.band[band],n3=V8.base.n3||3,sg=state.sgg,pt=[c.lon,c.lat];let wait=false,R=1,L=[];
+  for(const r of (K.R||[1,1.5,2])){R=r;const C=prcCands(c,r,band);if(C.wait)wait=true;L=[];
+    for(const x of C.L){const b=v8Base(x,bd);if(b.wait){wait=true;continue;}x.v8b=b;if(b.rule>=0)L.push(x);}
+    L.sort((x,y)=>(y.v8b.n3>=n3)-(x.v8b.n3>=n3)||(y.a.y||0)-(x.a.y||0)||x.d-y.d);
+    if(PRC.v8sel?L.filter(x=>PRC.v8sel.has(x.k)).length>=PRC.v8sel.size:L.filter(x=>x.v8b.rule>0).length>=(K.min||2))break;}
+  const pk=PRC.v8sel?L.filter(x=>PRC.v8sel.has(x.k)).slice(0,K.n||3):L.filter(x=>x.v8b.rule>0).slice(0,K.n||3);
+  const st=siteAt(c.lon,c.lat),S=v8Score(pt,st?st.n:"",sg,sg,true);if(S.wait)wait=true;
+  const ai=Object.values(V8.auto),tot=o=>ai.reduce((t,i)=>t+(+o[i]||0),0),region=v8Region(sg),tb=V8.age.table.map(v=>v*(V8.age.mul[region]||1)),cap=V8.age.cap||tb.length,Y=new Date().getFullYear(),dc=V8.diffCap||20,site=tot(S.s);
+  const comps=pk.map(x=>{const sc=v8Score([x.lon,x.lat],x.a.n,x.geo,sg,false);if(sc.wait)wait=true;const t=tot(sc.s),diff=Math.max(-dc,Math.min(dc,site-t)),age=x.a.y?Math.max(0,Y-x.a.y):0,rate=age<=0?0:tb[Math.min(age,cap)-1],base=x.v8b.base||0;
+    return {x,sc,t,diff,age,rate,base,adj:base*(1+diff/100+rate/100)};});
+  const ok=comps.filter(k=>k.base),avg=ok.length?ok.reduce((t,k)=>t+k.adj,0)/ok.length:null;
+  return {wait,R,L,comps,S,site,avg,region,bd};}
+function v8Grade(r){return (V8.grade.find(g=>r<=g[0])||V8.grade[V8.grade.length-1])[1];}
+function v8Html(V,bl,our,ppySup){
+  const it=V8.items,ai=Object.values(V8.auto).sort((a,b)=>a-b),nmI=i=>it[i]?it[i][0]:"",r1000=v=>Math.round(v/1000)*1000,fx=v=>String(Math.round(v*10)/10),sgn=v=>(v>0?"+":v<0?"−":"±")+Math.abs(Math.round(v*10)/10);
+  const avg=V.avg,K=V8.base,scTxt=S=>ai.filter(i=>S.s[i]!=null).map(i=>'<span title="'+esc(S.w[i]||"")+'">'+esc(nmI(i))+" "+fx(S.s[i])+"</span>").join(" · ");
+  let h='<div class="phero v8h"><div class="ph1"><span class="k">🏢 회사 기준(ver8) · 이 자리 '+bl+' 적정 분양가</span><b>'+(avg?eok(r1000(avg)):"–")+"</b><small>"+(avg?"3.3㎡당 "+n0(Math.round(ppySup(r1000(avg))/10)*10)+"만(공급면적 기준) · ":"")+"비교단지 "+V.comps.filter(k=>k.base).length+"곳 보정가 평균 · 연식 보정 "+esc(V.region)+(V.wait?" · 자료 불러오는 중…":"")+"</small></div>";
+  if(our&&avg){const r=Math.round(our/avg*100),g=v8Grade(r);
+    h+='<p class="pour2">🎯 우리 '+eok(our)+" · 적정가의 <b>"+r+'%</b> · <b class="v8g v8g-'+esc(g)+'">'+esc(g)+"등급</b></p>";
+    h+='<div class="v8gs">'+V8.grade.map((x,i)=>'<span class="'+(x[1]===g?"on":"")+'"><b>'+esc(x[1])+"</b>"+(x[0]>=1e6?(i?V8.grade[i-1][0]:0)+"% 넘음":"~"+x[0]+"%")+"</span>").join("")+"</div>";}
+  else h+='<p class="pour2 mute">위에 우리 분양가를 넣으면 적정가의 몇 %인지와 등급을 보여줘요</p>';
+  if(!V.comps.length)h+='<p class="pour2 mute">반경 '+V.R+"km 안에 기준가격을 세울 만큼 거래가 있는 단지가 없어요. 아래에서 시장 기준으로 보거나 빌더에서 호가로 채워 주세요.</p>";
+  else{const pct=v=>(v>0?"+":v<0?"−":"±")+fx(Math.abs(v))+"%";
+    h+='<div class="v8l"><div class="v8i v8s"><div class="v8a"><span class="v8n">📍</span><b>이 자리</b><small>평점 '+fx(V.site)+'</small><b class="v8adj">'+(avg?eok(r1000(avg)):"–")+'<small>보정가 평균</small></b></div><div class="v8sc">'+scTxt(V.S)+"</div></div>"+
+      V.comps.map((k,i)=>'<div class="v8i"><div class="v8a"><span class="v8n">'+(i+1)+'</span><a class="plink" href="#r-'+k.x.geo+"-a"+encodeURIComponent(k.x.id)+'">'+esc(k.x.a.n)+"</a><small>"+(k.x.a.y?"’"+String(k.x.a.y).slice(2)+" · ":"")+k.age+"년 차 · "+k.x.d.toFixed(1)+'km</small><b class="v8adj">'+(k.base?eok(Math.round(k.adj/100)*100):"–")+"<small>보정가</small></b></div>"+
+        '<div class="v8f">기준 <b>'+(k.base?eok(Math.round(k.base/100)*100):"–")+"</b> × (1 "+'<span title="이 자리 평점 '+fx(V.site)+" − 이 단지 "+fx(k.t)+'">평점 '+pct(k.diff)+"</span> "+'<span title="'+k.age+'년 차 연식 보정">연식 +'+fx(k.rate)+"%</span>)<small>"+esc(k.x.v8b.basis)+"</small></div>"+
+        '<div class="v8sc">평점 '+fx(k.t)+" · "+scTxt(k.sc)+"</div></div>").join("")+"</div>";
+    const rest=it.map((x,i)=>i).filter(i=>!ai.includes(i)).map(nmI).filter(Boolean);
+    h+='<ol class="pwhy"><li><b>①</b> 기준가격: 전용 '+bd2(V.bd)+"㎡ · "+(K.minFl>1?(K.minFl-1)+"층 이하":"")+(K.noDirect?"·직거래":"")+" 빼고, 최근 3개월 "+K.n3+"건 넘으면 그 평균(직전 3개월보다 "+Math.round(K.jump*100)+"% 넘게 뛰거나 빠졌으면 6개월), 아니면 6개월 "+K.n6+"건 넘을 때 6개월 평균</li>"+
+      "<li><b>②</b> 보정가 = 기준가격 × (1 + 평점 차이 + 연식 보정) · 평점 차이는 ±"+(V8.diffCap||20)+"%까지, 연식은 "+esc(V.region)+" 표</li>"+
+      "<li><b>③</b> 평점은 자동으로 매길 수 있는 "+ai.map(nmI).join("·")+"만 넣었어요<small>"+rest.join("·")+"은 이 자리와 비교단지가 같다고 보고 계산 · 빌더 ver8 장에서 마저 채우면 더 정확해요. 우리 단지 "+esc(nmI(V8.auto.brand))+"은 "+(V8.siteBrand||0)+"점으로 넣었어요.</small></li></ol>";}
+  const cand=V.L.slice(0,12);
+  if(cand.length)h+='<details class="v8c"><summary>비교단지 바꾸기 · 반경 '+V.R+"km 후보 "+V.L.length+"곳 (3곳까지)</summary><table class=\"tr prct\"><tbody>"+cand.map(x=>{const on=V.comps.some(k=>k.x.k===x.k);
+      return '<tr class="'+(on?"":"off")+'"><td><label class="pck"><input type="checkbox" data-v8ck="'+esc(x.k)+'"'+(on?" checked":"")+' aria-label="'+esc(x.a.n)+' 비교단지로"><span></span></label></td><td>'+esc(x.a.n)+"<small>"+(x.a.y?"’"+String(x.a.y).slice(2)+" · ":"")+x.d.toFixed(1)+"km</small></td><td>"+(x.v8b.base?eok(Math.round(x.v8b.base/100)*100):"–")+"<small>"+esc(x.v8b.basis)+"</small></td></tr>";}).join("")+"</tbody></table></details>";
+  return h+"</div>";}
+const bd2=b=>b[0]+"~"+b[1];
 function renderPrice(){
   const c=radOf(),sgg=state.sgg,sido=state.sido,band=PRC.band;
-  const key=c.lon.toFixed(5)+","+c.lat.toFixed(5)+"|"+band+"|"+PRC.R;if(PRC.key!==key){PRC.key=key;PRC.sel=null;PRC.more=false;}
+  const key=c.lon.toFixed(5)+","+c.lat.toFixed(5)+"|"+band+"|"+PRC.R;if(PRC.key!==key){PRC.key=key;PRC.sel=null;PRC.more=false;PRC.v8sel=null;}
   const crumbs='<div class="dtop"><nav class="crumbs" aria-label="현재 위치"><button data-go="">전국</button><span class="arrow">›</span><button data-go="'+sido+'">'+esc(BY[sido].n)+'</button><span class="arrow">›</span><button data-go="'+sgg+'">'+esc(BY[sgg].n)+'</button><span class="arrow">›</span><span class="here">분양가 가늠</span></nav>'+dminBtn()+'<button class="x" data-go="'+sgg+'" aria-label="분양가 가늠 닫기">✕</button></div>';
   const our=Math.round(parseFloat(String(PRC.our).replace(/[^0-9.]/g,""))*10000)||null;
   const head='<div class="dhead">'+crumbs+'<div class="rhead"><h1 class="rname">💰 '+(siteAt(c.lon,c.lat)?"📌 "+esc(siteAt(c.lon,c.lat).n):"이 자리 분양가 가늠")+'</h1>'+(siteAt(c.lon,c.lat)?"":'<button class="pinx" data-sitehere>📌 내 사업지로 저장</button>')+'<button class="pinx" data-pinx style="margin-left:6px">📍 핀 지우기</button></div>'+(siteAt(c.lon,c.lat)&&siteAt(c.lon,c.lat).memo?'<p class="mute" style="margin-top:2px">📝 '+esc(siteAt(c.lon,c.lat).memo)+"</p>":"")+''+
     '<div class="seg radmode" role="group" aria-label="분석 종류">'+seg([["rad","📐 반경 분석"],["prc","💰 분양가 가늠"]],"prc","radmode")+"</div>"+
     '<div class="prcctl"><div class="seg sm" role="group" aria-label="면적">'+seg([["59","59㎡"],["84","84㎡"]],String(band),"prcb")+'</div><div class="seg sm" role="group" aria-label="비교 범위">'+seg(PRCK,String(PRC.R),"prcr")+'</div>'+
     '<div class="seg sm" role="group" aria-label="분양가상한제">'+seg([["0","상한제 미적용"],["1","상한제 적용"]],String(PRC.cap),"prccap")+'</div><label class="prcour">우리 분양가 <input id="prcour" type="text" inputmode="decimal" autocomplete="off" placeholder="예 12.5" value="'+esc(PRC.our)+'"> 억</label></div>'+
+    '<div class="prcv8">'+(V8?'<div class="seg sm" role="group" aria-label="기준">'+seg([["v8","🏢 회사 기준(ver8)"],["mk","📊 시장 기준"]],PRC.m==="mk"?"mk":"v8","prcm")+'</div><span class="mute">회사 기준 파일은 이 브라우저에만 있어요</span><button class="pinx" data-v8x>기준 파일 지우기</button>'
+      :'<label class="v8ld">🏢 회사 기준(ver8) 파일 불러오기<input type="file" id="v8file" accept=".json,application/json" hidden></label><span class="mute">불러온 기준은 이 브라우저에만 저장돼요</span>')+(PRC.v8msg?'<span class="dn">'+esc(PRC.v8msg)+"</span>":"")+"</div>"+
     '<p class="mute" style="margin-top:6px">'+esc(nameOf(sgg))+" 부근 · 찍은 지점과 입력한 분양가는 이 브라우저 안에서만 계산해요 · 지도에서 다시 찍으면 옮겨져요</p></div>";
   const SL=prcSlope(c,band),base=prcBase(c,PRC.R,band,{sel:PRC.sel,b:SL.b,newOnly:true});PRC.Rused=base.R;
   if(!PRC.sel&&!base.wait)PRC.sel=new Set(base.pick.map(x=>x.k));
@@ -2956,7 +3052,8 @@ function renderPrice(){
   let gauge="";if(rng&&B){const vals=[rng.lo,rng.hi].concat(ourR?[ourR]:[]),x0=Math.min(...vals)-.03,x1=Math.max(...vals)+.03,X=v=>((v-x0)/(x1-x0)*100).toFixed(1);
     gauge='<div class="pg"><div class="pgb"><i class="pgr" style="left:'+X(rng.lo)+'%;width:'+(X(rng.hi)-X(rng.lo))+'%"></i>'+sc3.map(z=>'<span class="pgt" style="left:'+X(z[2])+'%"></span>').join("")+(ourR?'<span class="pgo" style="left:'+X(ourR)+'%"><b>우리</b></span>':"")+"</div></div>";}
   const ourTxt=ourR&&rng?(ourR<rng.lo-.005?"안전보다도 낮아요 · 흥행엔 유리하지만 남는 게 적을 수 있어요":ourR>(rng.cap!=null?Math.min(rng.hi,rng.cap+.01):rng.hi)+.005?(rng.cap!=null&&ourR>rng.cap?"근처에서 미달·마피 난 분양보다 높아요 · 흥행 위험":"공격보다 높아요 · 근처에서 다 찬 분양보다 비싸요"):"안전~공격 사이예요 · 적정보다 "+(ourR>=rng.mid?"+":"−")+Math.abs((ourR/rng.mid-1)*100).toFixed(1)+"%"):"";
-  h+='<div class="phero">'+
+  const v8on=!!V8&&PRC.m!=="mk",V=v8on?v8Calc(c,band):null;
+  let mh='<div class="phero">'+
     (rng&&B?'<div class="ph1"><span class="k">💡 이 자리 '+bl+' 적정 분양가</span><b>'+eok(mainV)+'</b><small>3.3㎡당 '+n0(Math.round(ppySup(mainV)/10)*10)+'만 · 공급면적 기준(공급÷전용 '+sr.toFixed(2)+')</small></div>'+
       '<div class="psc">'+sc3.map(z=>'<div class="'+(z[0].includes("적정")?"on":"")+'"><span>'+z[0]+'</span><b>'+eok(r1000(B*z[2]))+'</b><small>'+z[1]+" · 환산 시세의 "+prcPct(z[2])+"</small></div>").join("")+"</div>"+gauge+
       (our?'<p class="pour2">🎯 우리 '+eok(our)+" · "+ourTxt+"</p>":'<p class="pour2 mute">위에 우리 분양가를 넣으면 이 줄에서 어디쯤인지 보여줘요</p>')
@@ -2966,9 +3063,13 @@ function renderPrice(){
       (rng?'<li><b>②</b> 근처 '+evR+"km에서 최근 3년 1·2순위에 다 찬 "+(PRC.cap?"상한제":"비상한제")+" 분양 <b>"+rng.ng+"곳</b>은 그 자리 환산 시세의 <b>"+prcPct(Math.min(...EL.filter(e=>!!e.a.capped===!!PRC.cap&&e.res==="good"&&e.ratio).map(e=>e.ratio)))+"~"+prcPct(Math.max(...EL.filter(e=>!!e.a.capped===!!PRC.cap&&e.res==="good"&&e.ratio).map(e=>e.ratio)))+"</b>에 나왔어요"+(rng.cap!=null?"<small>미달·마피 난 곳은 "+prcPct(rng.cap+.01)+"부터"+(rng.capd?"라 그 아래로 눌렀어요":"예요")+"</small>":"")+"</li>"+
         '<li><b>③</b> 적정은 '+{med:"다 찬 곳의 가운데",cap3:"미달 난 수준보다 3% 낮게"}[rng.ms]+"("+prcPct(rng.mid)+"), 안전은 "+{min:"가장 낮게 나온 곳",p25:"아래쪽 25%",m5:"적정보다 5% 낮게",m8:"적정보다 8% 낮게"}[rng.ls]+"("+prcPct(rng.lo)+"), 공격은 "+{max:"가장 높게 나온 곳",p75:"위쪽 25%",cap:"미달 난 곳 바로 아래",p3:"적정보다 3% 높게",p8:"적정보다 8% 높게"}[rng.hs]+"("+prcPct(rng.hi)+")로 잡았어요</li>":"")+
     "</ol></div>";
+  if(v8on){const mk=rng&&B?mainV:null,va=V.avg?Math.round(V.avg/1000)*1000:null,dv=mk&&va?(va/mk-1)*100:null;
+    h+=v8Html(V,bl,our,ppySup)+'<details class="pmk"><summary>📊 시장으로 점검 · '+(mk?"근처 다 찬 분양 기준 적정 <b>"+eok(mk)+"</b>(안전 "+eok(r1000(B*rng.lo))+" ~ 공격 "+eok(r1000(B*rng.hi))+")"+(dv!=null?" · ver8 적정가는 "+(Math.abs(dv)<1.5?"거의 같아요":"그보다 "+Math.abs(dv).toFixed(1)+"% "+(dv>0?"높아요":"낮아요")):""):"근처 분양 근거가 모자라 시장 기준 적정가는 못 냈어요")+"</summary>"+mh+"</details>";
+    PRC.pts=V.comps.map((k,i)=>({lon:k.x.lon,lat:k.x.lat,i:i+1}));PRC.v8cur=V.comps.map(k=>k.x.k);PRC.Rused=V.R;}
+  else h+=mh;
   // 비교 단지
   const L=base.L,n=PRC.more?Math.min(L.length,30):Math.min(L.length,10);
-  h+='<section class="sec"><div class="st"><h3>🏘️ 비교 단지</h3><span class="mute">유사도 순 · 반경 '+base.R+"km · 체크한 단지만 시세에 넣어요</span></div>";
+  if(!v8on){h+='<section class="sec"><div class="st"><h3>🏘️ 비교 단지</h3><span class="mute">유사도 순 · 반경 '+base.R+"km · 체크한 단지만 시세에 넣어요</span></div>";
   h+=L.length?'<table class="tr prct"><thead><tr><th></th><th>단지</th><th>준공</th><th>거리</th><th>유사도</th><th>최근 중위</th><th class="hm">3.3㎡당</th></tr></thead><tbody>'+L.slice(0,n).map(x=>{
       const on=sel.has(x.k),r=on?x.pr:prcPrice(x,band),no=on?PRC.pts.findIndex(p=>p.lon===x.lon&&p.lat===x.lat)+1:0,b=brandOf(x.a.n);
       return '<tr class="'+(on?"":"off")+'"><td><label class="pck"><input type="checkbox" data-prck="'+esc(x.k)+'"'+(on?" checked":"")+' aria-label="'+esc(x.a.n)+' 비교에 넣기"><span>'+(on?no:"")+"</span></label></td>"+
@@ -2976,7 +3077,7 @@ function renderPrice(){
         "<td>"+(r&&r.wait?'<span class="mute">…</span>':r&&r.n?"<b>"+eok(Math.round(r.med))+"</b><small>"+r.win+"개월 "+r.n+"건</small>":'<span class="mute">–</span>')+"</td><td class='hm'>"+(r&&r.n?n0(r.pp)+"만":"–")+"</td></tr>";}).join("")+"</tbody></table>"+
       (L.length>10?'<button class="nmore" data-prcmore>'+(PRC.more?"접기":"후보 더 보기 ("+Math.min(L.length,30)+"곳)")+"</button>":"")
     :'<p class="mute">반경 안에 최근 1년 '+bl+" 거래가 있는 단지가 없어요. 비교 범위를 넓혀 보세요.</p>";
-  h+="</section>";
+  h+="</section>";}
   // 인근 분양 근거
   h+='<section class="sec"><div class="st"><h3>📝 근처 분양은 얼마에 나왔나</h3><span class="mute">'+evR+"km 안 · 최근 3년 민영 · "+bl+"</span></div>";
   if(E.wait&&!EL.length)h+='<p class="mute">청약 자료를 불러오는 중…</p>';
@@ -2991,8 +3092,8 @@ function renderPrice(){
     "비교 단지는 준공 10년 이내(모자라면 15년) 새 아파트를 가까운 순으로 3곳 넘게 나올 때까지 반경을 넓혀 골라요. 시세는 단지마다 최근 6개월(2건이 안 되면 12개월) 전용 "+PKB[band][0]+"~"+(PKB[band][1]-1)+"㎡ 실거래에서 1~3층·직거래를 뺀 중위를 내고, 근처 단지들의 연식별 시세 기울기로 새 아파트 값으로 환산한 뒤 유사도(거리·연식·거래 수)로 가중 평균했어요. "+
     "근처 분양의 분양가는 주택형별 최고가를 공급 세대로 평균하고, 공고 때부터 지금까지 부동산원 매매지수 변화로 오늘 값으로 바꾼 뒤 그 단지 둘레 2km의 같은 방식 환산 시세와 견줬어요. "+
     "적정·안전·공격은 고른 조건(상한제 적용/미적용)과 같은 근처 분양 중 1·2순위에서 다 찬 곳들의 '환산 시세 대비'로 잡고(4곳 이상이면 가운데·아래 25%·위 25%, 그보다 적으면 가운데·가장 낮은 곳·가장 높은 곳), 미달·마피 난 분양이 있으면 공격을 그보다 낮게 눌렀어요. 공개 자료로 낸 참고값이며 회사 기준과는 별개예요. 분양가상한제 지역은 상한 금액이 따로 정해져요.</p>";
-  {const st=siteAt(c.lon,c.lat),pre=used.slice().sort((x,y)=>x.d-y.d).slice(0,3).map(x=>x.geo+"|"+x.id);   // 시장조사 보고서 빌더 '시장 레이더' 검색 칸에 붙이는 한 줄(이 브라우저 클립보드로만)
-    PRC.bline="[레이더] "+(st?st.n.replace(/[|\n]/g," "):"SITE")+" | "+c.lat.toFixed(5)+", "+c.lon.toFixed(5)+" | "+band+" | "+Math.round((base.R||1)*1000)+" | "+pre.join(", ");}
+  {const st=siteAt(c.lon,c.lat),pre=v8on?V.comps.map(k=>k.x.geo+"|"+k.x.id):used.slice().sort((x,y)=>x.d-y.d).slice(0,3).map(x=>x.geo+"|"+x.id);   // 시장조사 보고서 빌더 '시장 레이더' 검색 칸에 붙이는 한 줄(이 브라우저 클립보드로만)
+    PRC.bline="[레이더] "+(st?st.n.replace(/[|\n]/g," "):"SITE")+" | "+c.lat.toFixed(5)+", "+c.lon.toFixed(5)+" | "+band+" | "+Math.round(((v8on?V.R:base.R)||1)*1000)+" | "+pre.join(", ");}
   h+='<p style="margin:8px 0 2px"><button class="copy" data-prccopy>📋 표 복사</button> <button class="copy" data-prcbld title="시장조사 보고서 빌더의 \'시장 레이더\' 검색 칸에 붙여 넣으면 이 자리·면적·비교 단지가 그대로 잡혀요">🧾 시장조사 빌더로</button></p></div>';
   // 복사용
   const T=["이 자리 분양가 가늠 · 전용 "+bl+" · "+new Date().toISOString().slice(0,10),"적정 분양가(만원)\t"+(mainV||"")+"\t3.3㎡당(공급, 만원)\t"+(mainV?Math.round(ppySup(mainV)):""),"안전 / 공격(만원)\t"+(rng&&B?r1000(B*rng.lo)+" / "+r1000(B*rng.hi):""),"비교 단지 시세(만원)\t"+(base.B?Math.round(base.B):"")+"\t새 아파트 환산(만원)\t"+(B?Math.round(B):"")+"\t연식 1년당\t"+(SL.b*100).toFixed(2)+"%",
@@ -3000,6 +3101,10 @@ function renderPrice(){
   L.filter(x=>sel.has(x.k)).forEach(x=>{const r=x.pr||{};T.push([x.a.n,x.a.u||"",x.a.y||"",x.d.toFixed(1),x.sc,r.n?Math.round(r.med):"",r.n||"",r.n?Math.round(r.pp):""].join("\t"));});
   if(EL.length){T.push("","인근 분양(5km·최근 3년)\t상한제\t공고\t분양가(만원)\t오늘 값(만원)\t그 자리 시세(만원)\t시세 대비\t1순위 경쟁률\t미달 세대\t웃돈");
     EL.forEach(e=>{T.push([e.a.name,e.a.capped?"적용":"",e.a.notice,e.p,Math.round(e.pa),e.Bi.B?Math.round(e.Bi.B):"",prcPct(e.ratio),e.rate==null?"":e.rate.toFixed(2),e.miss==null?"":e.miss,e.prem==null?"":Math.round(e.prem*100)+"%"].join("\t"));});}
+  if(v8on&&V.avg){const it=V8.items,ai=Object.values(V8.auto).sort((a,b)=>a-b),V8T=["회사 기준(ver8) 적정 분양가(만원)\t"+Math.round(V.avg/1000)*1000+"\t연식 보정\t"+V.region+(our?"\t우리 분양가\t"+our+"\t적정가 대비\t"+Math.round(our/V.avg*100)+"%\t등급\t"+v8Grade(Math.round(our/V.avg*100)):""),
+      "구분\t단지\t준공\t기준가격(만원)\t근거\t"+ai.map(i=>it[i][0]).join("\t")+"\t평점 합\t평점 차이 %\t연식 보정 %\t보정가(만원)",
+      ["SITE","이 자리","","","",...ai.map(i=>V.S.s[i]??""),Math.round(V.site*10)/10,"","",""].join("\t")];
+    V.comps.forEach((k,i)=>V8T.push(["비교"+(i+1),k.x.a.n,k.x.a.y||"",k.base,k.x.v8b.basis,...ai.map(j=>k.sc.s[j]??""),Math.round(k.t*10)/10,Math.round(k.diff*10)/10,k.rate,Math.round(k.adj)].join("\t")));T.unshift(...V8T,"");}
   PRC.tsv=T.join("\n");
   drawer.innerHTML=h;drawRad();
 }
@@ -3524,7 +3629,7 @@ const gPoi=$("#gPoi"),poiHas=g=>poiOn.split(",").includes(g);
 function poiXY(lon,lat){const x=(lon-124.5)*T_S,y=(38.75-lat)*180;return lon>130.6&&lat>37.1?[x-150,y+90]:lat<34?[x,y-95]:[x,y];}
 function poiLoad(){
   if(POI!==undefined)return POI;POI=null;
-  getJ("poi/poi.json").then(d=>{d.P=(d.rows||[]).map(r=>{const p=poiXY(r[2],r[3]);return {k:r[0],n:r[1],x:p[0],y:p[1],e:r[4]||""};});POI=d;},()=>{POI=false;}).then(()=>{poiDraw();poiMenu();});
+  getJ("poi/poi.json").then(d=>{d.P=(d.rows||[]).map(r=>{const p=poiXY(r[2],r[3]);return {k:r[0],n:r[1],x:p[0],y:p[1],e:r[4]||""};});POI=d;},()=>{POI=false;}).then(()=>{poiDraw();poiMenu();if(radBusy())drawerSoon();});
   return null;}
 function poiLinesLoad(){if(POIL!==undefined)return POIL;POIL=null;getJ("poi/lines.json").then(d=>{const G={};   // 노선 조각 3,600여 개를 노선 × 20칸 묶음으로 합쳐 선 수를 크게 줄인다
   for(const k in d.lines){const o=d.lines[k];o.p.forEach(a=>{const xy=[];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<a.length;i+=2){const q=poiXY(a[i],a[i+1]);xy.push(q[0].toFixed(2)+","+q[1].toFixed(2));x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
@@ -3777,6 +3882,9 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-remore]")){state.reMore=!state.reMore;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   if(e.target.closest("[data-prcmore]")){PRC.more=!PRC.more;renderDrawer();return;}
   const prBl=e.target.closest("[data-prcbld]");if(prBl){const done=ok=>{prBl.textContent=ok?"✅ 복사됨 · 빌더 '시장 레이더' 칸에 붙여 넣기":"복사 실패";setTimeout(()=>{prBl.textContent="🧾 시장조사 빌더로";},2600);};try{navigator.clipboard.writeText(PRC.bline||"").then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
+  const p8m=e.target.closest("[data-prcm]");if(p8m){PRC.m=p8m.dataset.prcm;renderDrawer();return;}
+  if(e.target.closest("[data-v8x]")){try{localStorage.removeItem("mh_v8");}catch(x){}V8=null;PRC.v8msg="";renderDrawer();return;}
+  const p8k=e.target.closest("[data-v8ck]");if(p8k){const k=p8k.dataset.v8ck;if(!PRC.v8sel)PRC.v8sel=new Set(PRC.v8cur||[]);if(PRC.v8sel.has(k))PRC.v8sel.delete(k);else if(PRC.v8sel.size<3)PRC.v8sel.add(k);if(!PRC.v8sel.size)PRC.v8sel=null;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   const prC=e.target.closest("[data-prccopy]");if(prC){const done=ok=>{prC.textContent=ok?"✅ 복사됨":"복사 실패";setTimeout(()=>{prC.textContent="📋 표 복사";},1400);};try{navigator.clipboard.writeText(PRC.tsv).then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   if(e.target.closest("[data-prcpick]")){pickMode("prc");if(MOB.matches)setSnap("peek");toast("💰 분양가를 가늠할 자리를 지도에서 누르세요 <span style='opacity:.7'>(오른쪽 클릭·길게 누르기도 돼요 · Esc 취소)</span>");return;}
   const rr=e.target.closest("[data-radr]");if(rr){state.radR=+rr.dataset.radr;renderDrawer();drawRad();const f=cxFrame();if(f)flyTo(f,REDUCED?0:420);return;}
@@ -3839,7 +3947,9 @@ document.addEventListener("click",e=>{
   if(T.id==="star"){const c=cur(),i=state.stars.indexOf(c);i<0?state.stars.push(c):state.stars.splice(i,1);saveLocal();renderDrawer();return;}
   if(!T.closest(".search"))$("#qlist").hidden=true;
 });
-document.addEventListener("change",e=>{const t=e.target;if(t.matches&&t.matches("[data-repc]")){state.repC=t.value;renderBrief();}});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="v8file"&&t.files&&t.files[0]){t.files[0].text().then(tx=>{let o=null;try{o=JSON.parse(tx);}catch(x){}
+      if(!v8Ok(o)){PRC.v8msg="회사 기준 파일이 아니에요";renderDrawer();return;}try{localStorage.setItem("mh_v8",tx);}catch(x){}V8=o;PRC.m="v8";PRC.v8msg="";renderDrawer();},()=>{PRC.v8msg="파일을 읽지 못했어요";renderDrawer();});return;}if(t.matches&&t.matches("[data-repc]")){state.repC=t.value;renderBrief();}});
 document.addEventListener("input",e=>{
   const T=e.target;
   if(T.id==="t"&&WKON()){state.wi=+T.value;wkSyncT();if(state.playing){state.playing=false;clearInterval(timer);}if(state.sido)renderDrawer();else renderBrief();recolor();const b=$(".tl b");if(b)b.textContent=wkLabel();return;}
