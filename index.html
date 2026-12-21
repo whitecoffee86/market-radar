@@ -84,7 +84,7 @@ h1,h2,h3,p,ul{margin:0}
 .app,.stage{height:100%}
 .stage{position:relative;overflow:hidden}
 .mapwrap{position:absolute;inset:0;overflow:hidden;background:radial-gradient(var(--dot) 1px,transparent 1.3px) 0 0/22px 22px,var(--sea)}
-#map{position:absolute;left:calc(var(--ov,0px) * -1);top:calc(var(--ov,0px) * -1);width:calc(100% + var(--ov,0px) * 2);height:calc(100% + var(--ov,0px) * 2);touch-action:none;cursor:grab;user-select:none;will-change:transform}   /* 화면보다 조금 넓게 그려 두어 끌 때 가장자리가 비지 않게 */
+#map{position:absolute;left:calc(var(--ov,0px) * -1);top:calc(var(--ov,0px) * -1);width:calc(100% + var(--ov,0px) * 2);height:calc(100% + var(--ov,0px) * 2);touch-action:none;cursor:grab;user-select:none;will-change:transform;transform-origin:0 0}   /* 화면보다 조금 넓게 그려 두어 끌 때 가장자리가 비지 않게 */
 #map.drag{cursor:grabbing}
 .glass{background:var(--panel);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
 
@@ -1018,26 +1018,29 @@ function trLoad(){
     .catch(()=>{if(!TR.meta)TR.meta=false;if(!TR.recent)TR.recent=false;})
     .then(()=>{tick();drawLabels();});
 }
+/* 파일이 여러 개 잇달아 도착해도 오른쪽 창은 한 번만 다시 그린다 */
+function drawerSoon(){clearTimeout(drawerSoon.t);drawerSoon.t=setTimeout(()=>{drawerSoon.t=0;renderDrawer();},70);}
+const idle=f=>(window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,300));
 function aptLoad(geo){
   if(TR.apt[geo]!==undefined)return TR.apt[geo];
   TR.apt[geo]=null;
   getJ("data/apt/"+geo+".json").then(d=>{d.by={};d.apts.forEach(a=>{d.by[a.id]=a;});TR.apt[geo]=d;},()=>{TR.apt[geo]=false;})
-    .then(()=>{if(state.sgg===geo){renderDrawer();setTitle();drawPins();}else if(state.sgg&&!state.cx)pkRefresh();});
+    .then(()=>{if(state.sgg===geo){renderDrawer();setTitle();drawPins();idle(()=>{if(state.sgg===geo){yrLoad(geo);rentApt(geo);rentRows(geo);}});}else if(state.sgg&&!state.cx)pkRefresh();});   // 구를 열면 단지 거래·전월세를 미리 받아 둔다(단지 누르면 바로)
   return null;
 }
 function yrLoad(geo){
   const A=TR.apt[geo];if(!A)return;
   A.years.forEach(y=>{const k=geo+"/"+y;if(TR.yr[k]!==undefined)return;TR.yr[k]=null;
     getJ("data/trades/"+k+".json").then(d=>{d.ix={};d.apts.forEach((a,i)=>{d.ix[a[0]]=i;});TR.yr[k]=d;},()=>{TR.yr[k]=false;})
-      .then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();else if(state.sgg&&!state.cx)pkRefresh();});});
+      .then(()=>{if(state.sgg===geo&&state.cx)drawerSoon();else if(state.sgg&&!state.cx)pkRefresh();});});
 }
 function rentApt(geo){                                             // 단지·면적대 전세 요약(최근 6개월)
   if(TR.rapt[geo]!==undefined)return TR.rapt[geo];TR.rapt[geo]=null;
-  getJ("data/rent_apt/"+geo+".json").then(d=>{TR.rapt[geo]=d&&d.apts&&Object.keys(d.apts).length?d:false;},()=>{TR.rapt[geo]=false;}).then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();});
+  getJ("data/rent_apt/"+geo+".json").then(d=>{TR.rapt[geo]=d&&d.apts&&Object.keys(d.apts).length?d:false;},()=>{TR.rapt[geo]=false;}).then(()=>{if(state.sgg===geo&&state.cx)drawerSoon();});
   return null;}
 function rentRows(geo){                                            // 계약 줄(최근 13개월)
   if(TR.rrow[geo]!==undefined)return TR.rrow[geo];TR.rrow[geo]=null;
-  getJ("data/rent/"+geo+".json").then(d=>{const ix={};(d.rows||[]).forEach(r=>{const k=d.apts[r[0]][0];(ix[k]=ix[k]||[]).push(r);});TR.rrow[geo]=ix;},()=>{TR.rrow[geo]=false;}).then(()=>{if(state.sgg===geo&&state.cx)renderDrawer();});
+  getJ("data/rent/"+geo+".json").then(d=>{const ix={};(d.rows||[]).forEach(r=>{const k=d.apts[r[0]][0];(ix[k]=ix[k]||[]).push(r);});TR.rrow[geo]=ix;},()=>{TR.rrow[geo]=false;}).then(()=>{if(state.sgg===geo&&state.cx)drawerSoon();});
   return null;}
 function rentHtml(geo,c,a,L,T){
   const RA=rentApt(geo);if(!RA)return {kpi:"",sec:""};
@@ -1338,14 +1341,24 @@ function fit(fr){
   return [fr[0]+fr[2]/2-(f.x+f.w/2)*u,fr[1]+fr[3]/2-(f.y+f.h/2)*u,r.width*u,r.height*u];
 }
 const unit=()=>vb[2]/Math.max(1,svgSize().width);
+/* 끌기·확대·날아가기 동안: 그려 둔 지도 그림을 CSS로 옮기고 키우기만 한다(브라우저가 그림을 다시 그리지 않아 가볍다).
+   멈추거나, 그려 둔 범위를 벗어나거나, 너무 많이 키우면 그때 한 번 제대로 다시 그린다 */
+var LVB=null,vcT=0;
+function viewLive(){
+  const S=svgSize(),W=S.width,H=S.height;if(!LVB){const b=svg.viewBox.baseVal;if(!b||!b.width){applyVB();return;}LVB=[b.x,b.y,b.width,b.height];}
+  const u=vb[2]/W,s=LVB[2]/vb[2],tx=(LVB[0]-vb[0])/u,ty=(LVB[1]-vb[1])/u,ww=W-2*OV,wh=H-2*OV;
+  if(s>2.4||s<.45||tx>OV-4||ty>OV-4||tx+s*W<OV+ww+4||ty+s*H<OV+wh+4){applyVB();if(typeof poiQueue==="function")poiQueue();}
+  else svg.style.transform="translate3d("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px,0)"+(Math.abs(s-1)>1e-4?" scale("+s.toFixed(5)+")":"");
+  clearTimeout(vcT);vcT=setTimeout(()=>{if(LVB&&!down&&!zraf){applyVB();drawLabels();}},350);}   // 혹시 멈춘 채 남으면 정리
+function viewCommit(){applyVB();}
 /* --u(글씨·핀을 화면 크기 그대로 두는 배율)는 그걸 쓰는 층에만 건다: 지도 타일·지역 면까지 다시 계산하지 않게 */
 const UG=[gLbl,$("#gPoi"),gPin,$("#gPark")];
-function applyVB(){svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));const uu=unit().toFixed(4);if(uu!==applyVB.u){applyVB.u=uu;UG.forEach(g=>g.style.setProperty("--u",uu));}if(typeof tileQueue==="function")tileQueue();if(typeof poiQueue==="function")poiQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
+function applyVB(){if(LVB){LVB=null;svg.style.transform="";}svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));const uu=unit().toFixed(4);if(uu!==applyVB.u){applyVB.u=uu;UG.forEach(g=>g.style.setProperty("--u",uu));}if(typeof tileQueue==="function")tileQueue();if(typeof poiQueue==="function")poiQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
 function flyTo(t,ms){
   cancelAnimationFrame(anim);if(typeof zoomStop==="function")zoomStop();
   if(REDUCED||!ms){vb=t.slice();applyVB();drawLabels();return;}
   const f=vb.slice(),t0=performance.now();
-  (function step(now){const k=Math.max(0,Math.min(1,(now-t0)/ms)),e=1-Math.pow(1-k,3);vb=f.map((v,i)=>v+(t[i]-v)*e);applyVB();if(k<1)anim=requestAnimationFrame(step);else drawLabels();})(t0);
+  (function step(now){const k=Math.max(0,Math.min(1,(now-t0)/ms)),e=1-Math.pow(1-k,3);vb=f.map((v,i)=>v+(t[i]-v)*e);if(k<1){viewLive();anim=requestAnimationFrame(step);}else{applyVB();drawLabels();}})(t0);
 }
 function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);parent&&parent.appendChild(n);return n;}
 const fine=()=>!state.sido&&(state.layer==="reg"||state.gran==="sgg");
@@ -1562,15 +1575,17 @@ function zoomAt(k,mx,my,now){
   const f=zt||vb,u0=unit(),ux=vb[0]+mx*u0,uy=vb[1]+my*u0;    // 가리킨 지점(ux,uy)은 화면의 같은 자리에 머문다
   const r=svgSize(),w=Math.min(Math.max(base[2]*1.2,fit(NATION)[2]*1.1),Math.max(base[2]/40,f[2]*k)),u=w/Math.max(1,r.width);
   zt=[ux-mx*u,uy-my*u,w,r.height*u];
-  if(now||REDUCED){vb=zt;zoomStop();applyVB();clearTimeout(zoomAt.t);zoomAt.t=setTimeout(drawLabels,120);return;}
+  if(REDUCED){vb=zt;zoomStop();applyVB();drawLabels();return;}
+  if(now){vb=zt;zoomStop();viewLive();clearTimeout(zoomAt.t);zoomAt.t=setTimeout(()=>{if(!pinch){applyVB();drawLabels();}},140);return;}   // 두 손가락: 움직이는 동안은 옮기기만
   if(!zraf)zraf=requestAnimationFrame(function step(){
     if(!zt){zraf=0;return;}
     vb=vb.map((v,i)=>v+(zt[i]-v)*.28);zoomingMark();
     if(Math.abs(vb[2]-zt[2])<zt[2]*.002){vb=zt;zoomStop();applyVB();drawLabels();return;}
-    applyVB();zraf=requestAnimationFrame(step);
+    viewLive();zraf=requestAnimationFrame(step);
   });
 }
-svg.addEventListener("wheel",e=>{e.preventDefault();if(panC)panCommit();followMark();const r=svg.getBoundingClientRect();
+const svgOrigin=()=>{const R=wrap.getBoundingClientRect();return {left:R.left+wrap.clientLeft-OV,top:R.top+wrap.clientTop-OV};};   // 변환 전 지도 그림의 왼쪽 위
+svg.addEventListener("wheel",e=>{e.preventDefault();followMark();const r=svgOrigin();
   let d=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?400:1);  // 휠 한 칸, 터치패드 스크롤, 두 손가락 벌리기(ctrlKey)의 크기를 맞춘다
   d=e.ctrlKey?Math.max(-40,Math.min(40,d))*.012:Math.max(-160,Math.min(160,d))*.0028;
   zoomAt(Math.exp(d),e.clientX-r.left,e.clientY-r.top);if(state.sgg)followQueue();},{passive:false});
@@ -1597,29 +1612,22 @@ function followCheck(){
   route.follow=true;navSkip=true;history.replaceState(null,"","#r-"+c);route();
 }
 const touches=new Map();let pinch=null;
-svg.addEventListener("pointerdown",e=>{followMark();zoomStop();cancelAnimationFrame(anim);if(MOB.matches&&snap==="half")setSnap("peek");
+svg.addEventListener("pointerdown",e=>{followMark();const wz=!!zraf;zoomStop();cancelAnimationFrame(anim);if(wz&&LVB){applyVB();drawLabels();}if(MOB.matches&&snap==="half")setSnap("peek");
   if(e.pointerType==="touch"){touches.set(e.pointerId,[e.clientX,e.clientY]);
     if(touches.size===2){const a=[...touches.values()];pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])};down=null;dragged=true;return;}}
   down={x:e.clientX,y:e.clientY,vx:vb[0],vy:vb[1],id:e.pointerId};dragged=false;});
 svg.addEventListener("pointermove",e=>{
   if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pinch&&touches.size===2){if(panC)panCommit();const a=[...touches.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),r=svg.getBoundingClientRect();
+  if(pinch&&touches.size===2){const a=[...touches.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),r=svgOrigin();
     if(d>0&&pinch.d>0)zoomAt(pinch.d/d,(a[0][0]+a[1][0])/2-r.left,(a[0][1]+a[1][1])/2-r.top,true);pinch.d=d;return;}
   if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;
   if(!dragged&&Math.hypot(dx,dy)>5){dragged=true;svg.classList.add("drag");tip.hidden=true;try{svg.setPointerCapture(down.id);}catch(x){}}
   if(dragged){const u=down.u||unit();down.u=u;vb[0]=down.vx-dx*u;vb[1]=down.vy-dy*u;panLive(u);}
 });
 /* 끄는 동안: 지도 전체를 다시 그리지 않고 그려 둔 그림을 옮기기만 한다(움직임이 가볍다). 많이 옮겼거나 잠깐 지나면 한 번 다시 그린다 */
-let panC=null,panT=0;
-function panLive(u){
-  const W=wrap.clientWidth,H=wrap.clientHeight;
-  if(!panC){panC=vb.slice();panC[0]=+svg.viewBox.baseVal.x;panC[1]=+svg.viewBox.baseVal.y;panT=performance.now();}
-  const tx=(panC[0]-vb[0])/u,ty=(panC[1]-vb[1])/u,now=performance.now();
-  if(Math.abs(tx)>OV*.85||Math.abs(ty)>OV*.85){panCommit();return;}
-  svg.style.transform="translate3d("+tx.toFixed(1)+"px,"+ty.toFixed(1)+"px,0)";
-}
-function panCommit(){if(panC){panC=null;svg.style.transform="";}applyVB();}
-const endDrag=e=>{if(panC)panCommit();if(e)touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(dragged&&state.sgg){drawPins();followQueue();}down=null;svg.classList.remove("drag");setTimeout(()=>{dragged=false;},0);};
+function panLive(){viewLive();}
+function panCommit(){viewCommit();}
+const endDrag=e=>{const pz=!!pinch;if(LVB&&(dragged||pz))viewCommit();if(pz)drawLabels();if(e)touches.delete(e.pointerId);if(touches.size<2)pinch=null;if(dragged&&state.sgg){drawPins();followQueue();}down=null;svg.classList.remove("drag");setTimeout(()=>{dragged=false;},0);};
 svg.addEventListener("pointerup",endDrag);svg.addEventListener("pointercancel",endDrag);
 const center=k=>{const r=svgSize(),f=freeRect(r);zoomAt(k,f.x+f.w/2,f.y+f.h/2);};
 $("#zin").addEventListener("click",()=>center(.6));
@@ -1756,11 +1764,11 @@ function cyBandHtml(L,p){
 }
 /* 단지 카드 (오른쪽) — 자세한 숫자는 cheongyak_full.json 을 처음 열 때 한 번 받는다 */
 let CYF=null,CYST="";
-function cyFullLoad(){if(CYF!==null)return CYF||null;CYF=undefined;getJ("data/cheongyak_full.json").then(d=>{const o={};(d.apt||[]).forEach(a=>{o[a.id]=a;});CYF=o;},()=>{CYF=false;}).then(()=>{if(String(state.cx||"").startsWith("cy"))renderDrawer();});return null;}
+function cyFullLoad(){if(CYF!==null)return CYF||null;CYF=undefined;getJ("data/cheongyak_full.json").then(d=>{const o={};(d.apt||[]).forEach(a=>{o[a.id]=a;});CYF=o;},()=>{CYF=false;}).then(()=>{if(String(state.cx||"").startsWith("cy"))drawerSoon();});return null;}
 const cyTy=ty=>{const m=String(ty||"").match(/^0*(\d+)\.(\d+)([A-Z]*)/);return m?m[1]+(m[3]||""):String(ty||"");};
 const cyD=s=>s?s.slice(2,4)+"."+s.slice(5,7)+"."+s.slice(8,10):"–";
 let SILV=null;                                                     // 분양권·입주권 실거래 요약(청약 단지별 웃돈)
-function silvLoad(){if(SILV!==null)return SILV;SILV=undefined;getJ("data/silv_sum.json").then(d=>{SILV=d;},()=>{SILV=false;}).then(()=>{if(String(state.cx||"").startsWith("cy"))renderDrawer();});return null;}
+function silvLoad(){if(SILV!==null)return SILV;SILV=undefined;getJ("data/silv_sum.json").then(d=>{SILV=d;},()=>{SILV=false;}).then(()=>{if(String(state.cx||"").startsWith("cy"))drawerSoon();});return null;}
 function silvHtml(a){
   const S=silvLoad();if(!S)return "";const x=S.cy&&S.cy[a.id];
   const head='<section class="sec"><div class="st"><h3>📈 분양권 실거래 · 웃돈</h3><span class="chip real">국토부 · '+esc(String(S.asof||"").slice(5,10).replace("-","."))+"</span></div>";
@@ -2742,9 +2750,12 @@ function render(fly,still){
   if(state.t>tMax())state.t=tMax();renderChrome();layout();
   if(state.sido)renderDrawer();else renderBrief();
   applySheet();
-  drawMap();
-  const target=fit(curFrame());
-  if(fly){base=target;if(!still)flyTo(navPend||base,REDUCED?0:520);}else if(navPend)flyTo(navPend,REDUCED?0:420);
+  const mk=[state.sido,state.sgg,state.layer,state.period,state.t,state.gran,state.regFilter,state.view].join("|"),cxOnly=mk===render.mk&&state.cx!==render.cx;
+  render.mk=mk;render.cx=state.cx;
+  if(!cxOnly)drawMap();                                                 // 같은 구 안에서 단지만 바뀌면 지도 전체는 다시 그리지 않는다
+  const target=fit(curFrame());let fl=false;
+  if(fly){base=target;if(!still){flyTo(navPend||base,REDUCED?0:520);fl=true;}}else if(navPend){flyTo(navPend,REDUCED?0:420);fl=true;}
+  if(cxOnly&&(!fl||REDUCED))drawPins();
   navPend=null;setTitle();mapNav();
 }
 function setTitle(){const A=state.cx&&TR.apt[state.sgg],cxo=String(state.cx||"").startsWith("cy")?(CY.data&&CY.data.apt.find(x=>x.id===state.cx.slice(2))||null):A&&A.by[state.cx],cxn=cxo&&(cxo.n||cxo.name);document.title=(cxn?cxn+" · ":cur()?nameOf(cur())+" · ":"")+"부동산 시장 통합 화면";}
