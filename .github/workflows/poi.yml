@@ -11,6 +11,10 @@ on:
         description: "시험만 (태그 살펴보기, 저장 안 함)"
         type: boolean
         default: false
+      only:
+        description: "이것만 새로 받기 (sr 역, ent 출입구, ln 노선, DM 마트, emh 학교, H 병원; 쉼표로) — 비우면 전부"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -44,6 +48,7 @@ jobs:
         if: ${{ !inputs.probe }}
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          POI_ONLY: ${{ inputs.only }}
         run: python collect/poi.py
       - name: 저장 (main 브랜치 poi/)
         id: save

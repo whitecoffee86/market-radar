@@ -126,4 +126,16 @@ check(set(L) == {"2호선"}, f"노선 {set(L)}")
 check(len(L["2호선"]["p"]) == 2 and L["2호선"]["p"][0] == [127.0, 37.5, 127.03, 37.5001], f"경로 {L['2호선']['p']}")
 check(L["2호선"]["c"] == "#00A23F", "색")
 
+# 병원(OSM): 요양·치과는 빼고, 대학·종합병원·응급실만, 같은 병원 두 번은 하나로
+H = poi.osm_hospital_rows([
+    {"type": "node", "id": 1, "lon": 127.0857, "lat": 37.4882, "tags": {"amenity": "hospital", "name": "삼성서울병원", "emergency": "yes"}},
+    {"type": "way", "id": 2, "center": {"lon": 127.0859, "lat": 37.4884}, "tags": {"amenity": "hospital", "name": "삼성서울병원"}},
+    {"type": "node", "id": 3, "lon": 127.0, "lat": 37.5, "tags": {"amenity": "hospital", "name": "행복요양병원"}},
+    {"type": "node", "id": 4, "lon": 127.01, "lat": 37.5, "tags": {"amenity": "hospital", "name": "강남치과병원"}},
+    {"type": "node", "id": 5, "lon": 127.02, "lat": 37.5, "tags": {"amenity": "hospital", "name": "서울의료원"}},
+    {"type": "node", "id": 6, "lon": 127.03, "lat": 37.5, "tags": {"amenity": "hospital", "name": "튼튼정형외과병원"}},
+    {"type": "node", "id": 7, "lon": 125.75, "lat": 39.03, "tags": {"amenity": "hospital", "name": "평양종합병원"}},
+])
+check([(x[1], x[4]) for x in H] == [("삼성서울병원", "응급실 있음"), ("서울의료원", "병원")], f"병원 OSM {H}")
+
 print("시험 통과")

@@ -395,9 +395,46 @@ def fetch_osm_schools():
     return osm_school_rows(els)
 
 
+# 병원(OSM): 심평원 서버가 안 될 때 대신. 대학·종합병원·의료원·응급실 위주, 요양·한방·치과·전문 의원은 뺀다
+HOSP_SKIP = re.compile(r"요양|한방|한의|치과|정신|재활|동물|산후|노인|의원$|클리닉|피부|성형|안과|이비인후|비뇨|여성병원|아동병원|척추|관절|통증|검진")
+HOSP_BIG = re.compile(r"대학|의료원|종합병원|의료센터|메디컬센터|국립|시립|도립|보훈|적십자|세브란스|아산|성모|기독|백병원|중앙병원|차병원|길병원|일산병원|보라매|녹색병원|명지병원")
+
+
+def osm_hospital_rows(elements):
+    rows = []
+    for e in elements:
+        t = e.get("tags") or {}
+        nm = (t.get("name:ko") or t.get("name") or "").strip()
+        if not nm or HOSP_SKIP.search(nm):
+            continue
+        er = t.get("emergency") == "yes"
+        if not (er or HOSP_BIG.search(nm)):
+            continue
+        lon, lat = (e.get("lon"), e.get("lat")) if e["type"] == "node" else ((e.get("center") or {}).get("lon"), (e.get("center") or {}).get("lat"))
+        if lon is None or not in_south(lon, lat):
+            continue
+        if any(r[1] == nm and dist_m((r[2], r[3]), (lon, lat)) < 400 for r in rows):    # 같은 병원이 점·건물로 두 번
+            continue
+        rows.append(["H", nm, round(lon, 5), round(lat, 5), "응급실 있음" if er else "병원"])
+    return rows
+
+
+def fetch_osm_hospitals():
+    els = []
+    for b in BOXES + EXTRA_BOXES:
+        log(f"  병원(OSM) {bb(b)}")
+        els += overpass(f'[out:json][timeout:180];nwr["amenity"="hospital"]["name"]({bb(b)});out center tags;')
+        time.sleep(2)
+    return osm_hospital_rows(els)
+
+
 # ── 공공데이터포털 ─────────────────────────────────────────────────────────────
 def get_key():
     return (os.environ.get("DATA_GO_KR_KEY") or "").strip()
+
+
+class Skip(Exception):
+    pass
 
 
 class NotRegistered(Exception):
@@ -507,9 +544,13 @@ def main():
     keep = lambda ks: [r for r in old_rows if r[0] in ks]
     src = dict(old.get("srcs") or {})
     rows, lines = [], {tidy_line(k): v for k, v in (old.get("lines") or {}).items() if tidy_line(k)}
+    only = {x for x in os.environ.get("POI_ONLY", "").split(",") if x}    # 예: POI_ONLY=H 면 병원만 새로 받고 나머지는 지난 것
+    run = lambda k: not only or k in only
 
     log("역(오픈스트리트맵)")
     try:
+        if not run("sr"):
+            raise RuntimeError("이번엔 건너뜀")
         st, colours = fetch_stations()
         r = station_rows(st)
         if len(r) < 300:
@@ -524,6 +565,8 @@ def main():
 
     log("지하철 출입구(오픈스트리트맵)")
     try:
+        if not run("ent"):
+            raise RuntimeError("이번엔 건너뜀")
         ent = fetch_entrances()
         if len(ent) < 1000:
             raise RuntimeError(f"{len(ent)}곳뿐")
@@ -536,6 +579,8 @@ def main():
 
     log("노선 경로(오픈스트리트맵)")
     try:
+        if not run("ln"):
+            raise RuntimeError("이번엔 건너뜀")
         L = fetch_lines()
         if len(L) < 15:
             raise RuntimeError(f"노선 {len(L)}개뿐")
@@ -549,6 +594,8 @@ def main():
 
     log("백화점·대형마트(오픈스트리트맵)")
     try:
+        if not run("DM"):
+            raise RuntimeError("이번엔 건너뜀")
         r = mart_rows([]) if os.environ.get("POI_SKIP_MART") else fetch_marts()
         if len(r) < 50:
             raise RuntimeError(f"{len(r)}곳뿐")
@@ -562,11 +609,15 @@ def main():
     key = get_key()
     log("학교")
     try:
+        if not run("emh"):
+            raise Skip()
         if not key:
             raise NotRegistered()
         r = school_rows_api(key)
         src["학교"] = "전국초중등학교위치표준데이터(공공데이터포털)"
         log(f"  표준데이터 {len(r)}곳")
+    except Skip:
+        r = keep("emh")
     except (NotRegistered, Exception) as e:
         if not isinstance(e, NotRegistered):
             log(f"  표준데이터 실패: {type(e).__name__}")
@@ -587,6 +638,8 @@ def main():
 
     log("종합병원")
     try:
+        if not run("H"):
+            raise Skip()
         if not key:
             raise NotRegistered()
         r = hospital_rows_api(key)
@@ -595,12 +648,24 @@ def main():
         rows += r
         src["병원"] = "건강보험심사평가원 병원정보서비스(상급종합·종합병원)"
         log(f"  {len(r)}곳")
-    except NotRegistered:
-        log("  병원정보서비스 활용신청 전 — 병원은 비워 둡니다")
+    except Skip:
         rows += keep("H")
     except Exception as e:
-        log(f"::warning::병원을 받지 못해 지난 것을 둡니다: {type(e).__name__}: {e}")
-        rows += keep("H")
+        log(f"  병원정보서비스 실패({type(e).__name__}: {str(e)[:80]})")
+        if src.get("병원", "").startswith("건강보험") and keep("H"):
+            log("  지난번 심평원 병원을 그대로 둡니다")
+            rows += keep("H")
+        else:
+            try:
+                r = fetch_osm_hospitals()
+                if len(r) < 100:
+                    raise RuntimeError(f"{len(r)}곳뿐")
+                rows += r
+                src["병원"] = "오픈스트리트맵(대학·종합병원·의료원·응급실, 요양·한방·치과 제외)"
+                log(f"  오픈스트리트맵 병원 {len(r)}곳 (응급실 {sum(1 for x in r if x[4] == '응급실 있음')}곳)")
+            except Exception as e2:
+                log(f"::warning::병원을 받지 못해 지난 것을 둡니다: {e2}")
+                rows += keep("H")
 
     rows = tidy_rows(rows)
     rows.sort(key=lambda r: ("srHDMemh".index(r[0]) if r[0] in "srHDMemh" else 9, r[1]))
