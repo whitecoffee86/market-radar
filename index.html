@@ -443,9 +443,9 @@ button.wchip{cursor:pointer}button.wchip:hover{border-color:var(--ink3)}
 .ladk span{display:block;font-size:11.5px;color:var(--ink2);font-weight:700}.ladk b{display:block;font-family:var(--fd);font-size:19px;font-weight:800;letter-spacing:-.02em;margin-top:1px}.ladk small{display:block;font-size:10.5px;color:var(--ink3);line-height:1.35;margin-top:1px}
 .ladm{margin-top:8px}.ladm button{font-size:12px;padding:4px 10px}
 .ladc{margin-top:12px}.ladx{position:relative;height:16px;border-bottom:1px solid var(--line);margin-left:96px;margin-right:110px}.ladx i{position:absolute;bottom:0;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--s1);opacity:.35}
-.ladc>.note{margin:3px 110px 6px 96px;font-size:10.5px}.ladax{display:flex;justify-content:space-between;gap:6px}.ladax span:nth-child(2){text-align:center}
+.ladc>.note{margin:3px 110px 6px 96px;font-size:10.5px}.ladax{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}.ladax span:nth-child(2){text-align:center;overflow:hidden;text-overflow:ellipsis}
 .ladr{display:grid;grid-template-columns:96px 1fr 110px;align-items:center;gap:0;padding:5px 0}.ladl b{display:block;font-size:12px;font-weight:700}.ladl small{display:block;font-size:11px;color:var(--ink3)}
-.ladt{position:relative;height:14px;border-radius:7px;background:var(--soft)}.ladt .lb{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:color-mix(in srgb,var(--ink3) 45%,transparent)}.ladt .lg{position:absolute;top:0;bottom:0;border-radius:0 7px 7px 0;background:var(--s3)}
+.ladt{position:relative;height:12px;border-radius:6px;background:var(--soft);overflow:hidden}.ladt .ladb{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ink3) 45%,transparent)}.ladt .ladg{position:absolute;top:0;bottom:0;min-width:4px;border-radius:0 6px 6px 0;background:var(--s3)}
 .ladv{padding-left:8px;min-width:0}.ladv b{display:block;font-size:13px;font-weight:800;color:var(--s3)}.ladv small{display:block;font-size:10.5px;color:var(--ink3);line-height:1.3}
 .ladme{margin-top:12px;padding:10px 11px;border-radius:12px;border:1px solid var(--line);background:var(--card)}.ladme label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700}
 .ladme select{flex:1;min-width:0;font:inherit;font-size:12.5px;padding:5px 7px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
@@ -1457,15 +1457,15 @@ function ladHtml(c){
   if(!Ls||Ls.length<4)return "";const K=ladCfg(c);if(!K.inc)return head+'<p class="mute">이 지역 소득 자료가 없어 계산하지 못했어요.</p></section>';
   const D=ladDsr(K),q=f=>Ls[Math.min(Ls.length-1,Math.floor(f*(Ls.length-1)+.5))].p;
   const rows=[["하위 25% 단지",q(.25)],["중간 단지",q(.5)],["상위 25% 단지",q(.75)],["상위 10% 단지",q(.9)]].map(([l,p])=>({l,p,m:ladMax(K,p)}));
-  const top=Math.max(...rows.map(r=>r.m?r.m.P:r.p),Ls[Ls.length-1].p)*1.03,lo0=Ls[0].p*0.85,pc=v=>(Math.max(0,Math.min(v,top)-lo0)/(top-lo0)*100).toFixed(2);
+  const top=Math.max(...rows.map(r=>r.m?r.m.P:r.p),q(.97))*1.03,lo0=Ls[0].p*0.85,pc=v=>(Math.max(0,Math.min(v,top)-lo0)/(top-lo0)*100).toFixed(2);
   const seg=[[1,"외벌이"],[1.5,"맞벌이(+절반)"],[2,"맞벌이(둘 다)"]];
   let h=head+'<div class="ladk"><div><span>💰 연소득</span><b>'+K.inc.toLocaleString("ko-KR")+"만</b><small>"+(K.own?"직접 입력":"이 지역 평균 연봉"+(K.mult>1?" × "+K.mult:""))+"</small></div>"+
     "<div><span>🏦 대출 최대</span><b>"+ladE(Math.min(D,K.limit?60000:Infinity))+"</b><small>DSR 40% · 금리 "+K.rate.toFixed(2)+"+스트레스 "+K.st+"%p</small></div>"+
     "<div><span>📏 규제</span><b>"+(K.reg?"규제지역":K.cap?"수도권":"비규제")+"</b><small>LTV "+K.ltv+"%"+(K.limit?" · 한도 6·4·2억":"")+(K.part?" · 구 일부만 규제":"")+"</small></div></div>"+
     '<div class="seg sm ladm" role="group" aria-label="소득 가정">'+seg.map(([m,l])=>'<button data-ladm="'+m+'" aria-pressed="'+(!K.own&&K.mult===m)+'">'+l+"</button>").join("")+"</div>";
-  h+='<div class="ladc"><div class="ladx">'+Ls.map(a=>'<i style="left:'+pc(a.p)+'%"></i>').join("")+'</div><p class="note ladax"><span>'+ladE(lo0)+'</span><span>↑ 이 구 84㎡ 단지 '+Ls.length+"곳의 최근 거래가(줄 하나가 단지 하나)</span><span>"+ladE(top)+"</span></p>"+
+  h+='<div class="ladc"><div class="ladx">'+Ls.map(a=>'<i style="left:'+pc(a.p)+'%"></i>').join("")+'</div><p class="note ladax"><span>'+ladE(lo0)+'</span><span>↑ 84㎡ 단지 '+Ls.length+"곳 최근 거래가</span><span>"+ladE(top)+(Ls[Ls.length-1].p>top?"+":"")+"</span></p>"+
     rows.map(r=>{const m=r.m,g=m?m.P-r.p:0;return '<div class="ladr"><div class="ladl"><b>'+r.l+"</b><small>"+ladE(r.p)+"</small></div>"+
-      '<div class="ladt"><span class="lb" style="width:'+pc(r.p)+'%"></span>'+(m&&g>0?'<span class="lg" style="left:'+pc(r.p)+"%;width:"+(pc(m.P)-pc(r.p)).toFixed(2)+'%"></span>':"")+"</div>"+
+      '<div class="ladt"><span class="ladb" style="width:'+pc(r.p)+'%"></span>'+(m&&g>0?'<span class="ladg" style="left:'+pc(r.p)+"%;width:"+(pc(m.P)-pc(r.p)).toFixed(2)+'%"></span>':"")+"</div>"+
       '<div class="ladv">'+(m?(g>0?"<b>→ "+ladE(m.P)+"</b><small>+"+ladE(g)+" · "+esc(m.bs)+"</small>":"<b>제자리</b><small>"+esc(m.bs)+"</small>"):"<b>–</b>")+"</div></div>";}).join("")+"</div>";
   const sel=Ls.find(a=>a.id===LAD.home)||Ls[Math.floor((Ls.length-1)/2)],m=ladMax(K,sel.p);
   h+='<div class="ladme"><label>🏠 지금 집 <select data-ladsel aria-label="지금 집">'+Ls.slice().reverse().map(a=>'<option value="'+esc(a.id)+'"'+(a===sel?" selected":"")+">"+esc(a.n)+" · "+ladE(a.p)+"</option>").join("")+"</select></label>";
