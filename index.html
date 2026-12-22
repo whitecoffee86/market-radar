@@ -439,6 +439,26 @@ button.wchip{cursor:pointer}button.wchip:hover{border-color:var(--ink3)}
 .rpbar .seg.sm button{padding:4px 10px;font-size:12px}
 .rpbar .mini{font:inherit;font-size:12px;font-weight:700;padding:5px 9px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--ink);cursor:pointer}
 .rpbar .mini:hover{background:var(--card)}
+.rpm .rpcard{width:min(1020px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--card);color:var(--ink);border-radius:20px;padding:20px 20px 14px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.rph{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.rph h2{font-family:var(--fd);font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}.rph small{display:block;font-size:12px;color:var(--ink3);margin-top:4px;line-height:1.45}
+.rphr{display:flex;align-items:center;gap:8px;flex:none}.rphr .seg.sm button{padding:4px 10px;font-size:12px}
+.rpvd{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 2px}.rpvd span{font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.rpvd span.up{background:color-mix(in srgb,var(--g4) 13%,transparent);color:var(--g4)}.rpvd span.dn{background:color-mix(in srgb,var(--g0) 13%,transparent);color:var(--g0)}
+.rpgt{margin:18px 0 8px;font-size:13.5px;font-weight:800;color:var(--ink2)}
+.rpgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.rpt{position:relative;border:1px solid var(--line);border-radius:14px;padding:11px 13px 10px 15px;background:var(--soft);display:flex;flex-direction:column;gap:2px;min-width:0;overflow:hidden}
+.rpt.up::before,.rpt.dn::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--g4)}.rpt.dn::before{background:var(--g0)}
+.rpt .k{font-size:12.5px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpt .v{font-family:var(--fd);font-size:23px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.25}
+.rpt svg{display:block;width:100%;height:32px;margin:5px 0 4px}
+.rpt .d{display:flex;flex-wrap:wrap;gap:4px}.rpt .d span{font-size:11px;font-weight:700;padding:2px 7px;border-radius:7px;background:var(--card);color:var(--ink2);font-variant-numeric:tabular-nums}.rpt .d span.up{color:var(--g4)}.rpt .d span.dn{color:var(--g0)}
+.rpt small{font-size:10.5px;color:var(--ink3);margin-top:4px;line-height:1.4}
+.rpf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.rpf .grow{flex:1}
+.rpf button{font:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer}.rpf button:hover{background:var(--card)}
+.rpf button.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.rpbar .mini.pri{background:var(--ink);color:var(--card);border-color:var(--ink)}
+@media (max-width:560px){.rpm{padding:0;place-items:stretch}.rpm .rpcard{border-radius:0;max-height:100vh;height:100%;padding:16px 14px}.rph h2{font-size:18px}.rpgr{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rpt .v{font-size:19px}.rph{flex-wrap:wrap}}
+
 .rep .rg{margin:12px 0 2px;font-size:12px;font-weight:800}
 .rpr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:baseline}
 .rpr .rpk b{font-size:13px;font-weight:700}.rpr .rpk small{display:block;font-size:10.5px;color:var(--ink3);margin-top:1px}
@@ -1041,6 +1061,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   <div class="cmpbar glass" id="cmpbar" hidden></div>
   <section class="cmpv" id="cmpv" hidden aria-label="단지 비교"></section>
   <div class="guide" id="guide" hidden role="dialog" aria-label="사용법"></div>
+  <div class="guide rpm" id="repm" hidden role="dialog" aria-modal="true" aria-label="핵심 지표 한 장"></div>
   <nav class="tabbar" id="tabbar" aria-label="화면 바꾸기">
     <button data-tab="map"><span>🗺️</span>지도</button>
     <button data-tab="brief"><span id="tabBriefIc">📊</span><em id="tabBriefLbl" style="font-style:normal">브리핑</em></button>
@@ -2212,13 +2233,13 @@ function rpFlow(arr,months,q,stock){
 }
 function repRows(c){
   const q=state.repQ==="q",R=[],sc=c==="00"?"00":c.slice(0,2),scn=sc==="00"?"":"("+BY[sc].n+")",C1=q?"전분기":"전월";
-  const flow=(g,k,src,arr,months,unit,stock,lab2)=>{const f=rpFlow(arr,months,q,stock);if(!f||f.now==null)return;const a=rpPct(f.now,f.prev),b=rpPct(f.now,f.yoy);
-    R.push({g,k:k+(lab2||""),src,base:f.lab,now:n0(f.now)+unit,c1:rpF(a),c1v:a,c2:rpF(b),c2v:b,note:f.ytd!=null?f.ytdLab+" "+n0(f.ytd)+unit+" ("+rpF(rpPct(f.ytd,f.ytd0))+")":""});};
+  const flow=(g,k,src,arr,months,unit,stock,lab2)=>{const f=rpFlow(arr,months,q,stock);if(!f||f.now==null)return;const a=rpPct(f.now,f.prev),b=rpPct(f.now,f.yoy);let L=arr.length-1;while(L>=0&&arr[L]==null)L--;
+    R.push({g,k:k+(lab2||""),src,base:f.lab,now:n0(f.now)+unit,c1:rpF(a),c1v:a,c2:rpF(b),c2v:b,note:f.ytd!=null?f.ytdLab+" "+n0(f.ytd)+unit+" ("+rpF(rpPct(f.ytd,f.ytd0))+")":"",ser:arr.slice(Math.max(0,L-23),L+1),sk:stock?"line":"bar"});};
   /* 💹 가격: 부동산원 주간 지수 */
   if(RO)["sale","rent"].forEach(m=>{const a=RO[m][c];if(!a)return;let w=a.length-1;while(w>=0&&a[w]==null)w--;if(w<53)return;
     const ch=n=>a[w-n]==null?null:(a[w]/a[w-n]-1)*100,y=RO.weeks[w].slice(0,4);let yi=w;while(yi>0&&RO.weeks[yi].slice(0,4)===y)yi--;
     const x1=ch(q?13:4),x2=ch(52),w1=ch(1);
-    R.push({g:"💹 가격",k:"아파트 "+(m==="sale"?"매매":"전세")+"가격",src:"부동산원 주간",base:"’"+RO.weeks[w].slice(2).replace(/-/g,".")+" 주",now:"주간 "+rpF(w1,2),c1:(q?"13주 ":"4주 ")+rpF(x1,2),c1v:x1,c2:"1년 "+rpF(x2,2),c2v:x2,note:"올해 누적 "+rpF((a[w]/a[yi]-1)*100,2)});});
+    R.push({g:"💹 가격",k:"아파트 "+(m==="sale"?"매매":"전세")+"가격",src:"부동산원 주간",base:"’"+RO.weeks[w].slice(2).replace(/-/g,".")+" 주",now:"주간 "+rpF(w1,2),c1:(q?"13주 ":"4주 ")+rpF(x1,2),c1v:x1,c2:"1년 "+rpF(x2,2),c2v:x2,note:"올해 누적 "+rpF((a[w]/a[yi]-1)*100,2),ser:a.slice(Math.max(0,w-52),w+1),sk:"line"});});
   /* 🏠 거래·미분양 */
   if(volReal()){const A=volArr(c).slice(),M=TS.months,d=new Date(TR.meta.asof.slice(0,10));d.setDate(d.getDate()-30);
     const last=d.getFullYear()*12+d.getMonth()-1,fi=M.indexOf(TR.meta.from||"");
@@ -2232,24 +2253,91 @@ function repRows(c){
   if(CY.data){const v=cyVal(c,"w1",11),v1=cyVal(c,"w1",8),v2=cyVal(c,"w1",-1),n=cyWin(c,"w1",11).filter(cyOk).length;
     if(v!=null)R.push({g:"🎟️ 청약·입주",k:"민영 1순위 경쟁률",src:"청약홈",base:"최근 3개월 "+n+"곳",now:rt(v),c1:"직전 3개월 "+(v1==null?"–":rt(v1)),c1v:v1==null?null:v-v1,c2:"1년 전 "+(v2==null?"–":rt(v2)),c2v:v2==null?null:v-v2,note:"1순위 접수 ÷ 일반공급"});}
   if(SUP&&SUP.mv){const k0=supNow(),a=supSum(c,k0,k0+11),b=supSum(c,k0-12,k0-1),pop=supPop(c);
-    R.push({g:"🎟️ 청약·입주",k:"입주 예정",src:"청약홈 입주예정월(조합원분 빠짐)",base:ymL(k0)+"~"+ymL(k0+11),now:n0(a)+"세대",c1:"–",c1v:null,c2:"지난 1년 "+n0(b)+"세대",c2v:b?a-b:null,note:pop?"적정 수요의 "+(a/(pop*.005)).toFixed(2)+"배":""});}
+    R.push({g:"🎟️ 청약·입주",k:"입주 예정",src:"청약홈 입주예정월(조합원분 빠짐)",base:ymL(k0)+"~"+ymL(k0+11),now:n0(a)+"세대",c1:"–",c1v:null,c2:"지난 1년 "+n0(b)+"세대",c2v:b?a-b:null,note:pop?"적정 수요의 "+(a/(pop*.005)).toFixed(2)+"배":"",ser:Array.from({length:12},(_,i)=>supSum(c,k0+i,k0+i)),sk:"bar"});}
   /* 👥 매수자: 부동산원 월별(최근 3개월 묶음) */
   if(BUY){const A=buySer("age",c),Rr=buySer("res",c),L=BUY.months.length-1,w3=(S,o)=>buySum(S,L-o-2,L-o),T=x=>x?x.reduce((s,v)=>s+v,0):0;
     const sh=(x,f)=>x&&T(x)?f(x)/T(x)*100:null,young=x=>x[0]+x[1],out=x=>x[2]+x[3],bl="’"+BUY.months[Math.max(0,L-2)].slice(2).replace("-",".")+"~’"+BUY.months[L].slice(2).replace("-",".");
     [[A,young,"30대 이하 매수 비중"],[Rr,out,"외지인 매수 비중"]].forEach(([S,f,l])=>{if(!S)return;const a=sh(w3(S,0),f),b=sh(w3(S,3),f),d=sh(w3(S,12),f);if(a==null)return;
-      R.push({g:"👥 매수자",k:l,src:"부동산원 매입자 연령·거주지",base:bl,now:a.toFixed(1)+"%",c1:(q?"직전 3개월 ":"직전 3개월 ")+(b==null?"–":b.toFixed(1)+"%"),c1v:b==null?null:a-b,c2:"1년 전 "+(d==null?"–":d.toFixed(1)+"%"),c2v:d==null?null:a-d,note:"아파트 매매 기준"});});}
+      R.push({g:"👥 매수자",k:l,src:"부동산원 매입자 연령·거주지",base:bl,now:a.toFixed(1)+"%",c1:(q?"직전 3개월 ":"직전 3개월 ")+(b==null?"–":b.toFixed(1)+"%"),c1v:b==null?null:a-b,c2:"1년 전 "+(d==null?"–":d.toFixed(1)+"%"),c2v:d==null?null:a-d,note:"아파트 매매 기준",ser:Array.from({length:24},(_,i)=>{const k=L-23+i;return k<2?null:sh(buySum(S,k-2,k),f);}),sk:"line"});});}
   /* 💰 금리(전국) */
   if(RT){const M=RT.m,ym=RT.months;[["base","기준금리"],["mort","주담대 신규(은행 평균)"],["ktb3","국고채 3년(월 평균)"]].forEach(([k,l])=>{const a=M[k]||[],i=rtLast(a);if(i<0)return;const j=q?i-3:i-1,x1=j>=0&&a[j]!=null?a[i]-a[j]:null,x2=i>=12&&a[i-12]!=null?a[i]-a[i-12]:null;
-    R.push({g:"💰 금리 (전국)",k:l,src:"한국은행 ECOS",base:ymS(ym[i]),now:a[i].toFixed(2)+"%",c1:rpP(x1),c1v:x1,c2:rpP(x2),c2v:x2,note:""});});}
+    R.push({g:"💰 금리 (전국)",k:l,src:"한국은행 ECOS",base:ymS(ym[i]),now:a[i].toFixed(2)+"%",c1:rpP(x1),c1v:x1,c2:rpP(x2),c2v:x2,note:"",ser:a.slice(Math.max(0,i-23),i+1),sk:"line"});});}
   return {R,C1};
 }
+/* 📊 핵심 지표 한 장 → 팝업 대시보드. 같은 숫자를 칸(타일)·작은 그래프로 보여 주고, 밝은 이미지(PNG)로 저장·복사해 PPT·카톡에 바로 붙인다 */
+function rpdSpark(s,kind,cls){if(!s||s.length<2)return "";const v=s.filter(x=>x!=null&&isFinite(x));if(v.length<2||v.every(x=>x===0))return "";
+  let lo=Math.min(...v),hi=Math.max(...v);if(kind==="bar")lo=Math.min(0,lo);if(hi===lo){hi+=1;lo-=1;}const n=s.length,y=x=>(28-(x-lo)/(hi-lo)*25).toFixed(2);
+  const col=cls==="up"?"var(--g4)":cls==="dn"?"var(--g0)":"var(--s1)";
+  if(kind==="bar"){const w=100/n;return '<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">'+s.map((x,i)=>x==null?"":'<rect x="'+(i*w+w*.15).toFixed(2)+'" y="'+y(x)+'" width="'+(w*.7).toFixed(2)+'" height="'+(28-y(x)).toFixed(2)+'" rx=".6" fill="'+col+'" opacity="'+(i===n-1?1:.38)+'"/>').join("")+"</svg>";}
+  const P=s.map((x,i)=>x==null?null:[(i/(n-1)*100).toFixed(2),y(x)]).filter(Boolean),d="M"+P.map(p=>p.join(",")).join("L");
+  return '<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="'+d+"L"+P[P.length-1][0]+",30L"+P[0][0]+',30Z" fill="'+col+'" opacity=".12"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>';}
+function rpdVerdict(R){const f=k=>R.find(r=>r.k.startsWith(k)),out=[],P=(t,v)=>out.push([t,rpCls(v)]);
+  const s=f("아파트 매매가격");if(s&&s.c1v!=null)P((s.c1v>=0?"📈 ":"📉 ")+"매매 "+s.c1,s.c1v);
+  const r=f("아파트 전세가격");if(r&&r.c1v!=null)P((r.c1v>=0?"📈 ":"📉 ")+"전세 "+r.c1,r.c1v);
+  const t=f("아파트 매매 거래");if(t&&t.c1v!=null)P("🔄 거래 "+t.c1.replace(/^([+−])/,"$1")+" (전월)",t.c1v);
+  const u=f("미분양 주택");if(u&&u.c2v!=null)P("🏚️ 미분양 "+u.c2+" (1년)",u.c2v);
+  const c=f("민영 1순위");if(c)out.push(["🎟️ 1순위 "+c.now,""]);
+  return out;}
+function repDash(c){supLoad();buyLoad();
+  const nm=c==="00"?"전국":nameOf(c)||BY[c].n,q=state.repQ==="q",{R}=repRows(c),G=[];R.forEach(r=>{let g=G.find(x=>x[0]===r.g);if(!g)G.push(g=[r.g,[]]);g[1].push(r);});
+  let h='<div class="rpcard"><div class="rph"><div><h2>📊 '+esc(nm)+' · 핵심 지표 한 장</h2><small>'+kst().slice(2).replace(/-/g,".")+" 기준 · 국토부·부동산원·청약홈·한국은행 공공데이터 · 칸마다 "+(q?"전분기":"전월")+"·전년 대비</small></div>"+
+    '<div class="rphr"><div class="seg sm">'+[["m","월"],["q","분기"]].map(([k,l])=>'<button data-repq="'+k+'" aria-pressed="'+((state.repQ||"m")===k)+'">'+l+"</button>").join("")+'</div><button class="x sm" data-repx aria-label="닫기">✕</button></div></div>';
+  if(!R.length)return h+'<p class="mute" style="margin:30px 0">숫자를 불러오는 중…</p></div>';
+  const V=rpdVerdict(R);if(V.length)h+='<div class="rpvd">'+V.map(([t,k])=>'<span class="'+k+'">'+esc(t)+"</span>").join("")+"</div>";
+  h+='<div class="rpgr">';G.forEach(([g,L])=>{const gi=g.split(" ")[0];h+=L.map(r=>{const cl=rpCls(r.c2v!=null?r.c2v:r.c1v);
+    return '<div class="rpt '+cl+'"><div class="k" title="'+esc(g.slice(gi.length+1)+" · "+r.k)+'">'+gi+" "+esc(r.k)+'</div><div class="v">'+esc(r.now)+"</div>"+rpdSpark(r.ser,r.sk,cl)+
+      '<div class="d">'+(r.c1!=="–"?'<span class="'+rpCls(r.c1v)+'">'+esc(/^[+−]/.test(r.c1)?(q?"전분기 ":"전월 ")+r.c1:r.c1)+"</span>":"")+(r.c2!=="–"?'<span class="'+rpCls(r.c2v)+'">'+esc(/^[+−]/.test(r.c2)?"전년 "+r.c2:r.c2)+"</span>":"")+"</div>"+
+      "<small>"+esc(r.base)+" · "+esc(r.src)+(r.note?"<br>"+esc(r.note):"")+"</small></div>";}).join("");});h+="</div>";
+  return h+'<div class="rpf"><button class="pri" data-reppng="'+c+'">🖼️ 이미지로 저장</button><button data-repimg="'+c+'">📋 이미지 복사</button><span class="grow"></span><button data-repcopy="'+c+'">표 복사</button><button data-repsay="'+c+'">✍️ 문장 복사</button></div>'+
+    '<p class="note" style="margin-top:8px">이미지는 밝은 배경으로 만들어져 PPT·카톡에 바로 붙일 수 있어요 · 붉을수록 오름, 푸를수록 내림</p></div>';}
+let RPD=null;
+function repDashOpen(c){RPD=c;const m=$("#repm");m.innerHTML=repDash(c);m.hidden=false;const x=m.querySelector("[data-repx]");x&&x.focus({preventScroll:true});}
+function repDashClose(){RPD=null;$("#repm").hidden=true;}
+function repDashRefresh(){if(RPD!=null&&!$("#repm").hidden){const k=$("#repm .rpcard"),st=k?k.scrollTop:0;$("#repm").innerHTML=repDash(RPD);const k2=$("#repm .rpcard");if(k2)k2.scrollTop=st;}}
+/* 밝은 이미지: 같은 숫자를 캔버스에 다시 그린다(화면 테마와 상관없이 흰 바탕) */
+async function repPng(c){
+  const nm=c==="00"?"전국":nameOf(c)||BY[c].n,q=state.repQ==="q",{R}=repRows(c),G=[];R.forEach(r=>{let g=G.find(x=>x[0]===r.g);if(!g)G.push(g=[r.g,[]]);g[1].push(r);});
+  const FD='"Gothic A1","Apple SD Gothic Neo","Malgun Gothic",sans-serif',FB='"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  try{await Promise.all(["800 30px "+FD,"600 15px "+FB,"400 12px "+FB].map(f=>document.fonts.load(f)));}catch(e){}
+  const C={ink:"#101923",ink2:"#4c5a69",ink3:"#8491a0",line:"#e3e8ee",soft:"#f4f6f9",card:"#ffffff",up:"#e2574a",dn:"#4a7fe0",s1:"#257de0"};
+  const W=1600,pad=40,gap=14,cols=4,tw=(W-pad*2-gap*(cols-1))/cols,th=166,V=rpdVerdict(R),T=[];G.forEach(([g,L])=>L.forEach(r=>T.push([g.split(" ")[0],r])));
+  let H=pad+76+(V.length?52:8)+Math.ceil(T.length/cols)*(th+gap)+40;
+  const cv=document.createElement("canvas"),S=2;cv.width=W*S;cv.height=H*S;const x=cv.getContext("2d");x.scale(S,S);
+  const rr=(X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
+  const fit=(t,w)=>{if(x.measureText(t).width<=w)return t;while(t.length>1&&x.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…";};
+  const col=k=>k==="up"?C.up:k==="dn"?C.dn:C.ink2;
+  x.fillStyle=C.card;x.fillRect(0,0,W,H);x.textBaseline="alphabetic";
+  x.fillStyle=C.ink;x.font="800 30px "+FD;x.fillText(fit("📊 "+nm+" · 핵심 지표 한 장",W-pad*2),pad,pad+30);
+  x.fillStyle=C.ink3;x.font="400 14px "+FB;x.fillText(kst().slice(0,10).replace(/-/g,".")+" 기준 · 국토부·한국부동산원·청약홈·한국은행 공공데이터 · "+(q?"전분기":"전월")+"·전년 대비",pad,pad+58);
+  let y=pad+76;
+  if(V.length){let X=pad;x.font="700 15px "+FB;V.forEach(([t,k])=>{const w=x.measureText(t).width+24;if(X+w>W-pad)return;x.fillStyle=k==="up"?"#fdebe8":k==="dn"?"#e9f0fc":C.soft;rr(X,y+4,w,32,16);x.fill();x.fillStyle=k?col(k):C.ink;x.fillText(t,X+12,y+25);X+=w+8;});y+=52;}else y+=8;
+  y+=4;{const L=T;
+    L.forEach(([gi,r],i)=>{const X=pad+(i%cols)*(tw+gap),Y=y+Math.floor(i/cols)*(th+gap),cl=rpCls(r.c2v!=null?r.c2v:r.c1v);
+      x.fillStyle=C.soft;rr(X,Y,tw,th,14);x.fill();x.strokeStyle=C.line;x.lineWidth=1;x.stroke();
+      if(cl){x.fillStyle=col(cl);rr(X,Y+14,4,th-28,2);x.fill();}
+      x.fillStyle=C.ink2;x.font="600 14px "+FB;x.fillText(fit(gi+" "+r.k,tw-28),X+16,Y+26);
+      x.fillStyle=C.ink;x.font="800 27px "+FD;x.fillText(fit(r.now,tw-28),X+16,Y+60);
+      const s=(r.ser||[]).filter(v=>v!=null&&isFinite(v));if(s.length>1&&!s.every(v=>v===0)){const sx=X+16,sw=tw-32,sy=Y+70,sh=30;let lo=Math.min(...s),hi=Math.max(...s);if(r.sk==="bar")lo=Math.min(0,lo);if(hi===lo){hi+=1;lo-=1;}
+        const py=v=>sy+sh-(v-lo)/(hi-lo)*sh,cc=cl?col(cl):C.s1;
+        if(r.sk==="bar"){const bw=sw/s.length;s.forEach((v,j)=>{x.globalAlpha=j===s.length-1?1:.38;x.fillStyle=cc;rr(sx+j*bw+bw*.15,py(v),bw*.7,Math.max(1,sy+sh-py(v)),1.5);x.fill();});x.globalAlpha=1;}
+        else{x.beginPath();s.forEach((v,j)=>{const px=sx+j/(s.length-1)*sw;j?x.lineTo(px,py(v)):x.moveTo(px,py(v));});x.strokeStyle=cc;x.lineWidth=2;x.lineJoin="round";x.stroke();
+          x.lineTo(sx+sw,sy+sh);x.lineTo(sx,sy+sh);x.closePath();x.globalAlpha=.12;x.fillStyle=cc;x.fill();x.globalAlpha=1;
+          x.beginPath();x.arc(sx+sw,py(s[s.length-1]),3.2,0,7);x.fillStyle=cc;x.fill();}}
+      let dx=X+16;x.font="700 12.5px "+FB;[[r.c1,r.c1v,q?"전분기 ":"전월 "],[r.c2,r.c2v,"전년 "]].forEach(([t,v,p])=>{if(!t||t==="–")return;t=/^[+−]/.test(t)?p+t:t;const w=x.measureText(t).width+14;if(dx+w>X+tw-12)return;
+        x.fillStyle=C.card;rr(dx,Y+108,w,22,7);x.fill();x.fillStyle=rpCls(v)?col(rpCls(v)):C.ink2;x.fillText(t,dx+7,Y+123);dx+=w+6;});
+      x.fillStyle=C.ink3;x.font="400 11.5px "+FB;x.fillText(fit(r.base+" · "+r.src,tw-32),X+16,Y+148);
+      if(r.note){x.fillText(fit(r.note,tw-32),X+16,Y+162-1);}});
+    y+=Math.ceil(L.length/cols)*(th+gap);}
+  x.fillStyle=C.ink3;x.font="400 12px "+FB;x.fillText("붉을수록 오름 · 푸를수록 내림 · 거래는 신고 기한이 끝난 달까지 · 공급은 시도 단위",pad,H-22);
+  return new Promise(res=>cv.toBlob(res,"image/png"));}
+function repFileName(c){return "핵심지표_"+(c==="00"?"전국":(nameOf(c)||BY[c].n).replace(/\s+/g,"_"))+"_"+kst().slice(2,10).replace(/-/g,"")+".png";}
 function repHtml(c,inDrawer){
   supLoad();buyLoad();
   const nm=c==="00"?"전국":BY[c].n,q=state.repQ==="q",{R,C1}=repRows(c);
   let h='<div class="sec rep" data-sec="rep"><div class="st"><h3>📋 핵심 지표 한 장</h3><span class="note">'+esc(nm)+" · "+kst().slice(2).replace(/-/g,".")+" 기준</span></div>";
   h+='<div class="rpbar">'+(inDrawer?"":'<select class="rpsel" data-repc aria-label="지역">'+["00",...Object.keys(BY).filter(k=>k.length===2).sort()].map(k=>'<option value="'+k+'"'+(k===c?" selected":"")+">"+(k==="00"?"전국":esc(BY[k].n))+"</option>").join("")+"</select>")+
     '<div class="seg sm">'+[["m","월"],["q","분기"]].map(([k,l])=>'<button data-repq="'+k+'" aria-pressed="'+((state.repQ||"m")===k)+'">'+l+"</button>").join("")+"</div>"+
-    '<span class="grow"></span><button class="mini" data-repcopy="'+c+'">📋 표 복사</button><button class="mini" data-repsay="'+c+'">✍️ 문장 복사</button></div>';
+    '<span class="grow"></span><button class="mini pri" data-repdash="'+c+'">📊 크게 보기</button><button class="mini" data-repcopy="'+c+'">📋 표 복사</button><button class="mini" data-repsay="'+c+'">✍️ 문장 복사</button></div>';
   if(!R.length)return h+'<p class="mute">불러오는 중…</p></div>';
   let g0="";const lab=(x,p)=>/^[+−]/.test(x)?p+" "+x:x;
   R.forEach(r=>{if(r.g!==g0){g0=r.g;h+='<div class="rg">'+r.g+"</div>";}
@@ -2805,7 +2893,7 @@ function renderDrawer(){
     rankH='<section class="sec"><div class="st"><h3>🏅 '+esc(BY[c].n)+' 시군구 순위</h3><span class="note">'+esc(M.label)+" "+periodLabel()+'</span></div><div class="rows">'+kids.map(k=>{const w=(Math.abs(k.v)/mxv*50).toFixed(1);return '<button class="srk" data-go="'+k.c+'"><span class="nm">'+esc(BY[k.c].n)+'</span><span class="trk"><i style="'+(k.v>=0?"left:50%":"right:50%")+";width:"+w+"%;background:"+GCOL[k.g]+'"></i></span><span class="val">'+fmtV(k.v,m,p)+"</span></button>";}).join("")+"</div></section>";}
   const tab=state.dtab||"sum",DT=[["sum","📍 요약"],["px","📈 가격·거래"],["sup","🏗️ 공급·분양"],["reg","🚧 규제"],["news","📰 뉴스·메모"]];
   let body="";
-  if(tab==="sum")body='<section class="sec"><div class="st"><h3>📍 한눈에 보는 지표</h3><span class="chip'+(RO||volReal()?" real":"")+'">'+(RO&&volReal()&&US?"모두 실제 데이터":RO&&volReal()?"매매·전세·거래량 실제 · 미분양 예시":RO?"매매·전세 실제 · 나머지 예시":volReal()?"거래량만 실제 · 나머지 예시":"예시 숫자")+'</span></div><div class="kpis">'+kpis+'</div><p class="kbasis">📅 매매·전세는 '+(RO?roWeek(t)+" 주 지수를 ":"")+'<b>'+{w1:"지난주</b>와",m1:"4주 전(약 한 달 전)</b>과",m3:"13주 전(약 석 달 전)</b>과",y1:"52주 전(1년 전)</b>과"}[p]+' 비교 · 거래량·미분양은 달 단위 · 기간은 지도 위 1주·1개월·3개월·1년 버튼으로 바꿔요</p><p class="note" style="margin-top:4px">누르면 지도가 그 지표로 바뀝니다 · 점은 '+MONTHS[t]+"</p></section>"+whyHtml(c)+incHtml(c)+'<section class="sec"><div class="st"><h3>🔍 달라진 숫자</h3><span class="note">자동 요약</span></div><ul class="sum">'+(diff==null?"":m==="inc"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+"원, 전국 "+fmtV(nat,m,p)+"원보다 "+Math.abs(Math.round(diff)).toLocaleString("ko-KR")+"만원 "+(diff>=0?"높음":"낮음")+"<small>"+INCKL[INCK()]+" · 국세청 연말정산 "+esc(incYear())+"</small></li>":m==="dem"?"<li>매수심리(매매수급지수) "+fmtV(v,m,p)+" · "+(v>105?"사려는 쪽이 많음":v<95?"팔려는 쪽이 많음":"균형에 가까움")+"<small>"+esc(dmName(dmKey(c)))+" 값 · 전국 "+fmtV(nat,m,p)+" · 전세수급 "+fmtV(demVal(c,t,"rent"),"dem")+" · 100 = 균형</small></li>":m==="hi"?"<li>거래 중 신고가 "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"잦음":"드묾")+"<small>그때까지의 최고가를 넘은 거래 ÷ 전체 거래 · "+periodLabel()+"</small></li>":m==="mv"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"많음":"적음")+"<small>앞으로 "+periodLabel()+" · 청약 공급 세대 기준</small></li>":m==="cy"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"높음":"낮음")+"<small>민영 아파트 1순위 접수 ÷ 일반공급 · "+periodLabel()+"</small></li>":"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국"+(natReal?"":" 평균")+"보다 "+Math.abs(diff).toFixed(dd)+"%p "+(diff>=0?"높음":"낮음")+"<small>전국"+(natReal?"":" 평균")+" "+fmtV(nat,m,p)+(m==="unsold"&&US&&usCnt("00",t)!=null?" · "+usCnt("00",t).toLocaleString("ko-KR")+"호":"")+"</small></li>")+second+"</ul></section>"+rankH+(c.length===5?issuesHtml(c):"")+pledgeHtml(c)+(state.repOpen?repHtml(c,true):'<div class="sec"><button class="nmore" data-repopen>📋 이 지역 핵심 지표 한 장 펼치기 <small style="font-weight:400;opacity:.75">· 전월·전년 대비, 표·문장 복사</small></button></div>');
+  if(tab==="sum")body='<section class="sec"><div class="st"><h3>📍 한눈에 보는 지표</h3><span class="chip'+(RO||volReal()?" real":"")+'">'+(RO&&volReal()&&US?"모두 실제 데이터":RO&&volReal()?"매매·전세·거래량 실제 · 미분양 예시":RO?"매매·전세 실제 · 나머지 예시":volReal()?"거래량만 실제 · 나머지 예시":"예시 숫자")+'</span></div><div class="kpis">'+kpis+'</div><p class="kbasis">📅 매매·전세는 '+(RO?roWeek(t)+" 주 지수를 ":"")+'<b>'+{w1:"지난주</b>와",m1:"4주 전(약 한 달 전)</b>과",m3:"13주 전(약 석 달 전)</b>과",y1:"52주 전(1년 전)</b>과"}[p]+' 비교 · 거래량·미분양은 달 단위 · 기간은 지도 위 1주·1개월·3개월·1년 버튼으로 바꿔요</p><p class="note" style="margin-top:4px">누르면 지도가 그 지표로 바뀝니다 · 점은 '+MONTHS[t]+"</p></section>"+whyHtml(c)+incHtml(c)+'<section class="sec"><div class="st"><h3>🔍 달라진 숫자</h3><span class="note">자동 요약</span></div><ul class="sum">'+(diff==null?"":m==="inc"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+"원, 전국 "+fmtV(nat,m,p)+"원보다 "+Math.abs(Math.round(diff)).toLocaleString("ko-KR")+"만원 "+(diff>=0?"높음":"낮음")+"<small>"+INCKL[INCK()]+" · 국세청 연말정산 "+esc(incYear())+"</small></li>":m==="dem"?"<li>매수심리(매매수급지수) "+fmtV(v,m,p)+" · "+(v>105?"사려는 쪽이 많음":v<95?"팔려는 쪽이 많음":"균형에 가까움")+"<small>"+esc(dmName(dmKey(c)))+" 값 · 전국 "+fmtV(nat,m,p)+" · 전세수급 "+fmtV(demVal(c,t,"rent"),"dem")+" · 100 = 균형</small></li>":m==="hi"?"<li>거래 중 신고가 "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"잦음":"드묾")+"<small>그때까지의 최고가를 넘은 거래 ÷ 전체 거래 · "+periodLabel()+"</small></li>":m==="mv"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"많음":"적음")+"<small>앞으로 "+periodLabel()+" · 청약 공급 세대 기준</small></li>":m==="cy"?"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국 "+fmtV(nat,m,p)+"보다 "+(v>=nat?"높음":"낮음")+"<small>민영 아파트 1순위 접수 ÷ 일반공급 · "+periodLabel()+"</small></li>":"<li>"+esc(M.label)+" "+fmtV(v,m,p)+", 전국"+(natReal?"":" 평균")+"보다 "+Math.abs(diff).toFixed(dd)+"%p "+(diff>=0?"높음":"낮음")+"<small>전국"+(natReal?"":" 평균")+" "+fmtV(nat,m,p)+(m==="unsold"&&US&&usCnt("00",t)!=null?" · "+usCnt("00",t).toLocaleString("ko-KR")+"호":"")+"</small></li>")+second+"</ul></section>"+rankH+(c.length===5?issuesHtml(c):"")+pledgeHtml(c)+'<div class="sec"><button class="nmore" data-repopen="'+c+'">📊 이 지역 핵심 지표 한 장 보기 <small style="font-weight:400;opacity:.75">· 그래프·전월·전년 대비, 이미지로 저장</small></button></div>';
   else if(tab==="px")body=(leaf?dongHtml(c):"")+chartSec("c1",(m==="rent"?"🏠 전세":"📈 매매")+"가격지수 추이",C1.sub,'<span><i class="ln" style="background:var(--s1)"></i>'+esc(C1.name)+'</span><span><i class="ln" style="background:var(--sctx)"></i>전국</span>')+chartSec("c3","🔄 매매 거래량",volReal()?"국토부 실거래 · 계약월 · "+MONTHS[volLast()]+" 뒤는 신고 집계 중":"월별 · 단위: 건 · 예시",'<span><i style="background:var(--s1)"></i>거래량</span><span><i class="ln" style="background:var(--ink2)"></i>기간 평균</span>')+cxHtml+buyHtml(c);
   else if(tab==="sup")body=tenHtml(c)+supHtml(c)+(metric()==="cy"?"":cyRegionHtml(c))+reHtml(c)+(US&&usSer(c)?chartSec("c2","🏚️ 미분양 추이","국토부 · 월말 · 단위: 호"+(usSer(c).city?" · "+esc(usSer(c).city)+" 전체":""),'<span><i style="background:var(--s3)"></i>미분양</span>')
       :chartSec("c2","📊 분양·입주·미분양","단위: 세대 · 예시",'<span><i style="background:var(--s1)"></i>분양</span><span><i style="background:var(--s2)"></i>입주</span><span><i class="ln" style="background:var(--s3)"></i>미분양</span>'))+(leaf?packHtml(c):"");
@@ -4085,12 +4173,17 @@ document.addEventListener("click",e=>{
   if(T.closest("[data-feedmore]")){state.feedMore=!state.feedMore;renderBrief();return;}
   if(T.closest("[data-cymore]")){state.cyMore=!state.cyMore;renderDrawer();return;}
   if(T.closest("[data-supmore]")){state.supMore=!state.supMore;renderDrawer();return;}
-  if(T.closest("[data-repopen]")){state.repOpen=true;renderDrawer();return;}
+  const ro=T.closest("[data-repopen],[data-repdash]");if(ro){const c=ro.dataset.repopen||ro.dataset.repdash||state.sgg||state.sido||"00";repDashOpen(c);[700,1800,4000].forEach(t=>setTimeout(repDashRefresh,t));return;}
+  if(T.closest("[data-repx]")||T.id==="repm"){repDashClose();return;}
+  const rpg=T.closest("[data-reppng],[data-repimg]");if(rpg){const c=rpg.dataset.reppng||rpg.dataset.repimg,img=rpg.hasAttribute("data-repimg"),lab=rpg.textContent;rpg.textContent="만드는 중…";
+    repPng(c).then(b=>{if(!b)throw 0;const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=repFileName(c);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);};
+      if(img&&navigator.clipboard&&window.ClipboardItem)return navigator.clipboard.write([new ClipboardItem({"image/png":b})]).then(()=>"✅ 복사됨 · 붙여넣기 하세요",()=>{dl();return "복사가 막혀 파일로 저장했어요";});
+      dl();return img?"복사가 안 돼 파일로 저장했어요":"✅ 저장됨";}).then(t=>{rpg.textContent=t;setTimeout(()=>{rpg.textContent=lab;},1800);},()=>{rpg.textContent="이미지 만들기 실패";setTimeout(()=>{rpg.textContent=lab;},1800);});return;}
   if(T.closest("[data-navback]")){navBack();return;}
   const dfl=T.closest("[data-dfly]");if(dfl&&state.sgg&&DGEO[state.sgg]){const bb=DGEO[state.sgg].b[dfl.dataset.dfly];if(bb){const w=bb[2]-bb[0],h=bb[3]-bb[1];navPush();flyTo(fit([bb[0]-w*.15,bb[1]-h*.15,w*1.3,h*1.3]),450);if(MOB.matches)setSnap("peek");}return;}
   const fdt=T.closest("[data-foldt]");if(fdt){bToggle(fdt.dataset.foldt);renderBrief();return;}
   const dtb=T.closest("[data-dtab]");if(dtb){state.dtab=dtb.dataset.dtab;renderDrawer();const tb=drawer.querySelector(".dtabs");if(tb&&drawer.scrollTop>tb.offsetTop)drawer.scrollTop=tb.offsetTop;return;}
-  const rq=T.closest("[data-repq]");if(rq){state.repQ=rq.dataset.repq;if(state.sido)renderDrawer();else renderBrief();return;}
+  const rq=T.closest("[data-repq]");if(rq){state.repQ=rq.dataset.repq;if(state.sido)renderDrawer();else renderBrief();repDashRefresh();return;}
   const rc=T.closest("[data-repcopy],[data-repsay]");if(rc){const say=rc.hasAttribute("data-repsay"),c=rc.dataset.repcopy||rc.dataset.repsay,lab=rc.textContent,done=ok=>{rc.textContent=ok?"✅ 복사됨":"복사 실패";setTimeout(()=>{rc.textContent=lab;},1400);};
     try{navigator.clipboard.writeText(say?repSay(c):repTSV(c)).then(()=>done(true),()=>done(false));}catch(e){done(false);}return;}
   const bw=T.closest("[data-buyw]");if(bw){state.buyW=+bw.dataset.buyw;renderDrawer();return;}
@@ -4148,6 +4241,7 @@ addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("#q").focus();$("#q").select();return;}
   const a=document.activeElement.id;
   if(e.key==="Escape"&&!$("#cmpv").hidden){cmpClose();return;}
+  if(e.key==="Escape"&&!$("#repm").hidden){repDashClose();return;}
   if(e.key==="Escape"&&!$("#guide").hidden){guideClose();return;}
   if(e.key==="Escape"&&state.view==="cy"){location.hash="";return;}
   if(e.key==="Escape"&&RADPICK){pickMode(false);toast("선택을 취소했어요");return;}
