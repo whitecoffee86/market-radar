@@ -219,6 +219,11 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
         run: python collect/supply.py
+      - name: 사다리·수요 요약 (시군구별 84㎡ 매매·전세 목록, 청약 접수 거주 구분)
+        # 위에서 받은 단지 요약·전세 요약·K-apt 세대수·청약 전체 파일을 작게 묶는다. 호출 없음.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        run: python collect/test_ladder.py && python collect/ladder.py
       - name: 바뀐 데이터 저장
         id: save
         if: ${{ !inputs.probe }}
