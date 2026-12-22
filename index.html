@@ -268,20 +268,24 @@ details.pldx{margin-top:10px}details.pldx>summary{cursor:pointer;font-weight:700
 .mapnav .nf{background:none;color:var(--ink);border:1px solid var(--line)!important}.mapnav .nf:hover{background:var(--soft)}
 .mapnav .nf.on{background:color-mix(in srgb,var(--s1) 14%,var(--card));border-color:color-mix(in srgb,var(--s1) 45%,var(--line))!important;color:var(--s1)}
 .mapnav .nf b{background:var(--s1);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;display:inline-grid;place-items:center;padding:0 5px}
-.fltp{position:absolute;z-index:7;width:min(360px,calc(100% - 16px));padding:12px 14px 12px;border-radius:16px;max-height:calc(100% - 120px);overflow:auto}
-.fltp .fh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.fltp .fh b{font-size:15px;font-weight:800}
+.fltp{position:absolute;z-index:7;width:min(360px,calc(100% - 16px));padding:10px 14px 12px;border-radius:16px;max-height:calc(100% - 24px);overflow:auto}
+.fltp .fh{display:flex;align-items:center;justify-content:space-between;width:auto;margin-bottom:2px;padding:0 0 6px;cursor:default}.fltp .fh b{font-size:15px;font-weight:800}
 .fltp .fx{border:0;background:var(--soft);border-radius:8px;width:28px;height:28px;cursor:pointer;color:var(--ink2)}
-.fltp .fg{padding:9px 0;border-top:1px solid var(--line)}.fltp .fg:first-of-type{border-top:0}
-.fltp .fl{font-size:13px;font-weight:700;margin-bottom:6px;display:flex;align-items:baseline;gap:8px}.fltp .fl span{font-size:11px;font-weight:500;color:var(--ink3)}
-.fltp .fc{display:flex;flex-wrap:wrap;gap:5px}
-.fltp .fc button{border:1px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums}
-.fltp .fc button:hover{border-color:var(--ink3);color:var(--ink)}
-.fltp .fc button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}
-.fltp .fg.off .fc button{opacity:.45;cursor:not-allowed}
+.fltp .fg{padding:8px 0;border-top:1px solid var(--line)}.fltp .fg:first-of-type{border-top:0}
+.fltp .fgl{font-size:13px;font-weight:700;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}.fltp .fgl span{font-size:11px;font-weight:500;color:var(--ink3)}
+.fltp .fch{display:flex;flex-wrap:wrap;gap:5px}
+.fltp .fch button{border:1px solid var(--line);background:var(--card);color:var(--ink2);font:inherit;font-size:13px;font-weight:600;padding:4px 9px;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums}
+.fltp .fch button:hover{border-color:var(--ink3);color:var(--ink)}
+.fltp .fch button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.fltp .fg.off .fch button{opacity:.45;cursor:not-allowed}
 .fltp .ff{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2)}
 .fltp .ff b{color:var(--s1);font-size:14px}
 .fltp .ff button{border:1px solid var(--line);background:var(--soft);font:inherit;font-size:12px;font-weight:700;border-radius:8px;padding:5px 10px;cursor:pointer;color:var(--ink2)}.fltp .ff button:disabled{opacity:.45;cursor:default}
-.fltp .fn{margin-top:8px;font-size:11px;color:var(--ink3);line-height:1.5}
+.fltp .fn{margin:8px 0 0;font-size:11px;color:var(--ink3);line-height:1.5}
+#fltp .fh{position:sticky;top:-10px;z-index:2;margin:-10px -14px 0;padding:10px 14px 6px;background:var(--panel);border-radius:16px 16px 0 0}   /* 창이 길어 안에서 스크롤될 때도 제목·닫기와 결과 수·초기화는 늘 보인다 */
+#fltp .ff{position:sticky;bottom:-12px;z-index:2;margin:0 -14px;padding:10px 14px;background:var(--panel)}
+#fltp .fn{margin:0 0 2px}
+@media (min-width:761px) and (max-height:700px){#fltp{padding-bottom:0}#fltp .fn{display:none}#fltp .ff{bottom:0;border-radius:0 0 16px 16px}}
 .mapnav .nh{background:none;color:var(--ink)}.mapnav .nh:hover{background:var(--soft)}.mapnav .nb:hover{opacity:.88}
 @media (max-width:760px){.mapnav{left:8px;padding:3px;border-radius:12px}.mapnav button{font-size:13px;padding:6px 9px}.mapnav .nh .t{display:none}}
 #gTile .tl{opacity:0}#gTile .tl.in{opacity:1}
@@ -4216,20 +4220,25 @@ function fltPanel(){
   const n=A?A.apts.filter(a=>fltType(a)).length:0,tot=A?A.apts.length:0;
   const O=geo&&KIND.o?offiLoad(geo):null,on2=O?O.apts.filter(o=>o[5]&&fltOffi(o)).length:0;
   m.innerHTML='<div class="fh"><b>🔍 단지 필터</b><button class="fx" data-fltclose aria-label="닫기">✕</button></div>'+
-    '<div class="fg"><div class="fl">🏷️ 보기<span>지도에 보일 종류</span></div><div class="fc"><button type="button" data-kind="a" aria-pressed="'+KIND.a+'">🏠 아파트</button><button type="button" data-kind="o" aria-pressed="'+KIND.o+'">🏢 오피스텔</button></div></div>'+
-    Object.keys(FB).map(k=>{const G=FB[k],off=k==="h"&&!hasH;return '<div class="fg'+(off?" off":"")+'"><div class="fl">'+G.lab+'<span>'+(off?"자료 준비 중 · 신청한 K-apt 자료가 들어오면 켜집니다":G.note)+'</span></div><div class="fc">'+
+    '<div class="fg"><div class="fgl">🏷️ 보기<span>지도에 보일 종류</span></div><div class="fch"><button type="button" data-kind="a" aria-pressed="'+KIND.a+'">🏠 아파트</button><button type="button" data-kind="o" aria-pressed="'+KIND.o+'">🏢 오피스텔</button></div></div>'+
+    Object.keys(FB).map(k=>{const G=FB[k],off=k==="h"&&!hasH;return '<div class="fg'+(off?" off":"")+'"><div class="fgl">'+G.lab+'<span>'+(off?"자료 준비 중 · 신청한 K-apt 자료가 들어오면 켜집니다":G.note)+'</span></div><div class="fch">'+
       G.o.map((o,i)=>'<button type="button" data-flt="'+k+":"+i+'" aria-pressed="'+FLT[k].includes(i)+'"'+(off?" disabled":"")+">"+o[0]+"</button>").join("")+"</div></div>";}).join("")+
     '<div class="ff"><span>'+(A?(fltN()?"<b>"+n.toLocaleString("ko-KR")+"곳</b> / "+tot.toLocaleString("ko-KR")+"곳이 조건에 맞아요":"이 구 단지 "+tot.toLocaleString("ko-KR")+"곳 · 칸을 눌러 고르세요"):"단지 자료를 불러오는 중")+(KIND.o?(O?" · 🏢 오피스텔 "+on2.toLocaleString("ko-KR")+"곳":O===false?" · 🏢 오피스텔 자료 준비 중":" · 🏢 불러오는 중"):"")+'</span><button type="button" data-fltreset'+(fltN()?"":" disabled")+">초기화</button></div>"+
     '<p class="fn">같은 항목은 여러 칸을 고를 수 있어요(또는). 가격은 고른 면적대의 최근 3년 실거래 기준이고, 핀 가격도 그 면적대로 바뀝니다.</p>';}
+function popFit(m,top,w){                                                                           // PC: 열린 창이 화면 아래로 넘치면 넘치는 만큼만 위로 올리고, 그래도 길면 창 안에서 스크롤
+  const st=m.scrollTop;m.style.maxHeight="none";m.style.top=top+"px";const H=w.height,T=12,nat=m.offsetHeight,mr=m.getBoundingClientRect(),rl=$("#rail"),rr=rl?rl.getBoundingClientRect():null;
+  let bot=H-12;if(rr&&rr.width&&rr.left<mr.right&&rr.right>mr.left){const b2=rr.top-w.top-8;if(b2<bot&&b2-T>=nat)bot=b2;}   // 아래 재생 막대는 들어갈 자리가 있을 때만 피한다
+  const t=Math.max(T,Math.min(top,Math.round(bot-nat)));m.style.top=t+"px";m.style.maxHeight=Math.max(160,Math.round(bot-t))+"px";m.scrollTop=st;}
 function fltPlace(){const m=$("#fltp"),b=$("#mapnav").getBoundingClientRect(),w=wrap.getBoundingClientRect(),top=Math.round(b.bottom-w.top+8);m.style.top=top+"px";m.style.left=Math.max(8,Math.round(b.left-w.left))+"px";
-  if(MOB.matches){if(snap!=="peek")setSnap("peek");const g=sheetGeo(),sheetTop=g.H-g.tabH-visOf("peek",g);m.style.maxHeight=Math.max(220,sheetTop-(w.top+top)-10)+"px";}else m.style.maxHeight="";}   // 휴대폰: 아래 시트에 가리지 않게
-function fltApply(){fltSave();fltPanel();navKey="";mapNav();drawPins();}
+  if(MOB.matches){if(snap!=="peek")setSnap("peek");const g=sheetGeo(),sheetTop=g.H-g.tabH-visOf("peek",g);m.style.maxHeight=Math.max(220,sheetTop-(w.top+top)-10)+"px";}else popFit(m,top,w);}   // 휴대폰: 아래 시트에 가리지 않게
+function fltClose(){$("#fltp").hidden=true;const b=$("[data-fltbtn]");if(b)b.setAttribute("aria-expanded","false");}
+function fltApply(){const m=$("#fltp"),st=m.scrollTop;fltSave();fltPanel();navKey="";mapNav();drawPins();if(!m.hidden){fltPlace();m.scrollTop=st;}}
 document.addEventListener("click",e=>{
-  if(e.target.closest("[data-fltbtn]")){e.stopPropagation();const m=$("#fltp");m.hidden=!m.hidden;e.target.closest("[data-fltbtn]").setAttribute("aria-expanded",String(!m.hidden));if(!m.hidden){fltPanel();fltPlace();}return;}
+  if(e.target.closest("[data-fltbtn]")){e.stopPropagation();const m=$("#fltp");m.hidden=!m.hidden;e.target.closest("[data-fltbtn]").setAttribute("aria-expanded",String(!m.hidden));if(!m.hidden){fltPanel();fltPlace();const r=m.getBoundingClientRect();if(!MOB.matches&&(r.bottom>innerHeight||r.top<0))m.scrollIntoView({block:"nearest",behavior:REDUCED?"auto":"smooth"});}return;}   // 세로로 쌓이는 화면(좁은 창)에서는 창이 다 보이게 페이지를 내려 준다
   const f=e.target.closest("#fltp [data-flt]");if(f){const [k,i]=f.dataset.flt.split(":"),j=+i,L=FLT[k];L.includes(j)?L.splice(L.indexOf(j),1):L.push(j);fltApply();return;}
   if(e.target.closest("#fltp [data-fltreset]")){FLT={p:[],a:[],y:[],h:[]};fltApply();return;}
   const kd=e.target.closest("#fltp [data-kind]");if(kd){KIND[kd.dataset.kind]=!KIND[kd.dataset.kind];if(!KIND.a&&!KIND.o)KIND.a=true;if(KIND.o&&state.sgg)offiLoad(state.sgg);fltApply();return;}
-  if(e.target.closest("#fltp [data-fltclose]")||(!e.target.closest("#fltp")&&!$("#fltp").hidden)){$("#fltp").hidden=true;}
+  if(e.target.closest("#fltp [data-fltclose]")||(!e.target.closest("#fltp")&&!$("#fltp").hidden)){fltClose();}
 });
 /* 📌 내 사업지: 사업지 위치·적정가·메모를 이 브라우저(localStorage)에만 둔다. 서버·저장소·공유 링크로 나가지 않는다.
    지도에 깃발로 보이고, 누르면 그 자리 '분양가 가늠'이 우리 분양가(적정가)를 넣은 채로 열린다 */
@@ -4253,20 +4262,20 @@ function sitePanel(){const m=$("#sitep");if(m.hidden)return;
   const f=SITEFORM;
   m.innerHTML='<div class="fh"><b>📌 내 사업지</b><button class="fx" data-siteclose aria-label="닫기">✕</button></div>'+
     '<p class="fn" style="margin:0 0 8px">이 브라우저에만 저장돼요. 서버·공유 링크로 나가지 않고, 다른 기기나 팀원에게는 안 보여요.</p>'+
-    (f?'<div class="sform"><div class="fl">새 사업지<span>'+f.lat.toFixed(5)+", "+f.lon.toFixed(5)+'</span></div>'+
+    (f?'<div class="sform"><div class="fgl">새 사업지<span>'+f.lat.toFixed(5)+", "+f.lon.toFixed(5)+'</span></div>'+
       '<input id="sfn" type="text" placeholder="이름 (예: 양주 ○○지구)" autocomplete="off" value="'+esc(f.n||"")+'">'+
       '<div class="srow"><label>84㎡ 적정가 <input id="sf84" type="text" inputmode="decimal" placeholder="억" value="'+esc(f.p84||"")+'"></label><label>59㎡ 적정가 <input id="sf59" type="text" inputmode="decimal" placeholder="억" value="'+esc(f.p59||"")+'"></label></div>'+
       '<input id="sfm" type="text" placeholder="메모 (선택)" autocomplete="off" value="'+esc(f.memo||"")+'">'+
       '<div class="ff" style="border:0;padding-top:4px"><button type="button" data-sitecancel>취소</button><button type="button" class="pri" data-siteadd>저장</button></div></div>'
-     :'<div class="fc" style="margin-bottom:8px"><button type="button" data-sitepick>📍 지도에 찍어 추가</button><button type="button" data-sitepaste>📋 여러 곳 붙여넣기</button><button type="button" data-siteshow aria-pressed="'+SITESHOW+'">'+(SITESHOW?"🙈 지도에서 숨기기":"👁️ 지도에 보이기")+'</button></div>')+
-    (state.sitePaste&&!f?'<div class="sform"><div class="fl">붙여넣기<span>한 줄에 한 곳: 이름, 위도, 경도, 84적정가, 59적정가, 메모 (엑셀 칸 그대로 붙여도 돼요)</span></div><textarea id="sfp" rows="5" placeholder="양주 ○○지구	37.785	127.045	6.2	4.8	TF 검토"></textarea><div class="ff" style="border:0;padding-top:4px"><button type="button" data-sitepaste>닫기</button><button type="button" class="pri" data-siteimport>불러오기</button></div></div>':"")+
+     :'<div class="fch" style="margin-bottom:8px"><button type="button" data-sitepick>📍 지도에 찍어 추가</button><button type="button" data-sitepaste>📋 여러 곳 붙여넣기</button><button type="button" data-siteshow aria-pressed="'+SITESHOW+'">'+(SITESHOW?"🙈 지도에서 숨기기":"👁️ 지도에 보이기")+'</button></div>')+
+    (state.sitePaste&&!f?'<div class="sform"><div class="fgl">붙여넣기<span>한 줄에 한 곳: 이름, 위도, 경도, 84적정가, 59적정가, 메모 (엑셀 칸 그대로 붙여도 돼요)</span></div><textarea id="sfp" rows="5" placeholder="양주 ○○지구	37.785	127.045	6.2	4.8	TF 검토"></textarea><div class="ff" style="border:0;padding-top:4px"><button type="button" data-sitepaste>닫기</button><button type="button" class="pri" data-siteimport>불러오기</button></div></div>':"")+
     (SITES.length?'<ul class="slist">'+SITES.map(s=>'<li><button class="sopen" data-siteopen="'+s.id+'"><b>📌 '+esc(s.n)+"</b><small>"+[s.p84?"84㎡ "+s.p84+"억":"",s.p59?"59㎡ "+s.p59+"억":"",s.memo||""].filter(Boolean).map(esc).join(" · ")+'</small></button><button class="sdel" data-sitedel="'+s.id+'" aria-label="'+esc(s.n)+' 지우기">✕</button></li>').join("")+"</ul>"
       :'<p class="mute" style="font-size:13px">아직 저장한 사업지가 없어요. 지도에 찍어 추가하거나, 분양가 가늠 화면에서 <b>📌 내 사업지로 저장</b>을 누르세요.</p>')+
     (SITES.length?'<p class="fn">누르면 그 자리 분양가 가늠이 적정가를 넣은 채로 열려요 · 지운 건 되돌릴 수 없어요</p>':"");
   siteDock();}
 function siteDock(){const m=$("#sitep"),d=$("#dock").getBoundingClientRect(),w=wrap.getBoundingClientRect();
   if(MOB.matches){const top=Math.round(d.bottom-w.top+8);m.style.top=top+"px";m.style.left="8px";const g=sheetGeo();m.style.maxHeight=Math.max(220,g.H-g.tabH-visOf("peek",g)-(w.top+top)-10)+"px";}
-  else{m.style.top=Math.round(d.bottom-w.top+8)+"px";m.style.left=Math.round(d.left-w.left)+"px";m.style.maxHeight="";}}
+  else{m.style.left=Math.round(d.left-w.left)+"px";popFit(m,Math.round(d.bottom-w.top+8),w);}}
 function siteToggle(open){const m=$("#sitep");m.hidden=open===undefined?!m.hidden:!open;if(!m.hidden){if(MOB.matches)setSnap("peek");sitePanel();}toolSync();}
 function toolSync(){document.querySelectorAll("[data-tool]").forEach(b=>{const t=b.dataset.tool;b.classList.toggle("on",t==="prc"?(RADPICK==="prc"||prcBusy()):t==="rad"?(RADPICK===true||(radBusy()&&!prcBusy())):t==="cmp"?!$("#cmpv").hidden:t==="site"?!$("#sitep").hidden||RADPICK==="site":false);});
   const ss=$("#sitestamp");if(ss)ss.textContent=SITES.length?SITES.length+"곳 저장됨":"이 브라우저에만 저장";
@@ -4447,12 +4456,13 @@ addEventListener("keydown",e=>{
   if(e.key==="Escape"&&!$("#guide").hidden){guideClose();return;}
   if(e.key==="Escape"&&state.view==="cy"){location.hash="";return;}
   if(e.key==="Escape"&&RADPICK){pickMode(false);toast("선택을 취소했어요");return;}
+  if(e.key==="Escape"&&!$("#fltp").hidden){fltClose();return;}
   if(e.key==="Escape"&&!$("#sitep").hidden&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)){siteToggle(false);return;}
   if(e.key==="Escape"&&radBusy()&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)){pinClear();return;}
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)||document.activeElement.isContentEditable;
   if((e.key==="Escape"||e.key==="Backspace")&&!typing&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&navTarget()){e.preventDefault();navBack();}
 });
-let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{ovSet();layout();applySheet();base=fit(curFrame());vb=base.slice();applyVB();navKey="";mapNav();drawLabels();if(state.cx)renderDrawer();else if(state.sido)drawCharts();},120);});
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{ovSet();layout();applySheet();base=fit(curFrame());vb=base.slice();applyVB();navKey="";mapNav();if(!$("#sitep").hidden)siteDock();drawLabels();if(state.cx)renderDrawer();else if(state.sido)drawCharts();},120);});
 
 function rdFind(q,cx){                                   // 아직 실거래에 없는(공사 중) 새 이름으로 찾기
   if(!RD||q.length<2)return [];const k=q.toLowerCase(),seen={},out=[];
