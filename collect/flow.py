@@ -93,7 +93,7 @@ def move_names(rows, ag):
     for r in rows:
         c = str(r.get("C1") or "")
         if c and c not in nm:
-            nm[c] = (r.get("C1_NM") or "").strip()
+            nm[c] = "".join((r.get("C1_NM") or "").split())      # '동  구'처럼 칸을 띄워 적은 이름이 있다
     sido = {}
     for c, n in nm.items():
         if len(c) == 2 and c != "00":
@@ -178,7 +178,9 @@ def build(key, old):
             raise RuntimeError(f"맞춘 시군구가 {len(g)}곳뿐")
         doc["mv"] = {"src": "통계청 국내인구이동통계 · 시군구별 이동자수 (KOSIS)", "note": "전입신고 기준 · 사람 수(세대 아님) · 매매·전월세 구분 없음",
                      "months": months, "cols": COLS, "g": g}
-        log(f"전입·전출: {months[0]}~{months[-1]} · 시군구 {len(g)}" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:12]}" if miss else ""))
+        lost = sorted(x["n"] for x in geo if x.get("t") == "sgg" and x["c"] not in g)
+        log(f"전입·전출: {months[0]}~{months[-1]} · 시군구 {len(g)}" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:40]}" if miss else "")
+            + (f" · 지도에 있는데 빈 곳 {len(lost)}: {lost[:40]}" if lost else ""))
     except Exception as e:  # noqa: BLE001
         log(f"::warning::전입·전출 받지 못함: {e}")
         if old.get("mv"):
