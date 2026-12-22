@@ -1,4 +1,4 @@
-name: KOSIS 표 찾기(초기분양률·전입전출)
+name: KOSIS 표 찾기(인허가·착공·분양 실적)
 on:
   workflow_dispatch:
 permissions:
