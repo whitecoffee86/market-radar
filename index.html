@@ -42,7 +42,7 @@
   --ink:#101923; --ink2:#4c5a69; --ink3:#66737f; --halo:#ffffff; --edge:#ffffff; --ctx:#eaeff4; --outline:rgba(16,25,35,.45); --park:#8fd19a; --parks:#4fa463; --parkt:#23703a;
   --g0:#4a7fe0; --g1:#aec6f4; --g2:#f6f7f9; --g3:#f7b9af; --g4:#e2574a; --na:#dadee4;
   --r1:#dcd3f7; --r2:#b7a4ee; --r3:#8b6fe0; --r4:#5f43c2;
-  --s1:#257de0; --s2:#f47230; --s3:#00b894; --sctx:#9aa3ad; --grid:#e9ecf0; --beacon:#f2b705;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --sctx:#9aa3ad; --grid:#e9ecf0; --beacon:#f2b705; --upt:#c23b2b; --dnt:#2b5fc4;
   --okbg:#dff3e6; --okfg:#17603a; --wbg:#fdf3d0; --wfg:#6b4e00; --onmid:#101923; --onend:#ffffff;
   --shadow:0 12px 40px rgba(16,30,50,.14),0 1px 0 rgba(255,255,255,.6) inset;
   --fd:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
@@ -55,7 +55,7 @@
   --ink:#e9eef4; --ink2:#a5b1bf; --ink3:#8996a5; --halo:#0a111a; --edge:#0a111a; --ctx:#141d29; --outline:rgba(233,238,244,.5); --park:#2f7a45; --parks:#4cae68; --parkt:#8fe0a6;
   --g0:#4d8df5; --g1:#2a4d8c; --g2:#263243; --g3:#873f3c; --g4:#f26a58; --na:#313b49;
   --r1:#3a3470; --r2:#5a4bb0; --r3:#8068e0; --r4:#ac97fa;
-  --s1:#338ced; --s2:#e76624; --s3:#00a888; --sctx:#7c8794; --grid:#232e3c;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --sctx:#7c8794; --grid:#232e3c; --upt:#f26a58; --dnt:#6aa0f7;
   --okbg:#123524; --okfg:#8fd9ad; --wbg:#3a2f0b; --wfg:#f3d77a; --onmid:#e9eef4; --onend:#0a111a;
   --shadow:0 14px 44px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.05) inset;
 }}
@@ -65,7 +65,7 @@
   --ink:#e9eef4; --ink2:#a5b1bf; --ink3:#8996a5; --halo:#0a111a; --edge:#0a111a; --ctx:#141d29; --outline:rgba(233,238,244,.5); --park:#2f7a45; --parks:#4cae68; --parkt:#8fe0a6;
   --g0:#4d8df5; --g1:#2a4d8c; --g2:#263243; --g3:#873f3c; --g4:#f26a58; --na:#313b49;
   --r1:#3a3470; --r2:#5a4bb0; --r3:#8068e0; --r4:#ac97fa;
-  --s1:#338ced; --s2:#e76624; --s3:#00a888; --sctx:#7c8794; --grid:#232e3c;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --sctx:#7c8794; --grid:#232e3c; --upt:#f26a58; --dnt:#6aa0f7;
   --okbg:#123524; --okfg:#8fd9ad; --wbg:#3a2f0b; --wfg:#f3d77a; --onmid:#e9eef4; --onend:#0a111a;
   --shadow:0 14px 44px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.05) inset;
 }
@@ -181,7 +181,7 @@ details.pldx{margin-top:10px}details.pldx>summary{cursor:pointer;font-weight:700
 .dt:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(16,25,35,.08)}.dt:focus-visible{outline:2px solid var(--s1);outline-offset:2px}.dt.on{border-color:var(--s1);box-shadow:0 0 0 1px var(--s1) inset}
 .dk{font-size:12px;font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dv{font-family:var(--fd);font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}.dv small{font-size:12px;font-weight:700;margin-left:1px;color:var(--ink2)}
 .dv.up{color:var(--g4)}.dv.dn{color:var(--g0,#3b6fd4)}.dd{font-size:11px;font-weight:700;color:var(--ink2)}.dd.up{color:var(--g4)}.dd.dn{color:var(--g0,#3b6fd4)}.dsp{width:100%;height:30px;display:block;margin-top:3px}.dt small{font-size:11px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsec .st{margin-bottom:6px}.mv2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mvh{font-size:12px;font-weight:700;margin-bottom:2px}.mvh.up,b.up{color:var(--g4)}.mvh.dn,b.dn{color:var(--g0,#3b6fd4)}
+.dsec .st{margin-bottom:6px}.mv2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mvh{font-size:12px;font-weight:700;margin-bottom:2px}.mvh.up,b.up{color:var(--upt)}.mvh.dn,b.dn{color:var(--dnt)}
 .mvr{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;width:100%;padding:5px 4px;border-radius:8px;font-size:12px}.mvr .mvb{grid-column:1/-1;order:1;height:4px}.mvr:hover{background:var(--soft)}.mvr:focus-visible{outline:2px solid var(--s1)}
 .mvn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.mvn small{display:block;font-size:11px;color:var(--ink3)}.mvb{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.mvb i{display:block;height:100%;border-radius:4px}.mvb i.up{background:var(--g4)}.mvb i.dn{background:var(--g0,#3b6fd4)}
 .mvr>b{font-variant-numeric:tabular-nums;font-size:12px;text-align:right}.mvr>b small{display:block;font-size:10px;font-weight:600;color:var(--ink3)}.cyr{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;padding:6px 4px;border-bottom:1px solid var(--line);border-radius:0}.cyr:last-child{border-bottom:0}
@@ -628,6 +628,30 @@ svg.radpick,svg.radpick *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .rctr{fill:var(--card);stroke:var(--s2);stroke-width:3}.rdot{fill:var(--s2)}
 #gRad,#gPrc{pointer-events:none}
 .wn .wnl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}.wn li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:6px;font-size:14px;line-height:1.55}.wn .wi{font-size:16px;line-height:1.3}.wn small{color:var(--ink3);font-size:12px}
+.wnsub{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 0 7px;font-size:13px}.wnsub b{font-weight:700}.wnsub span{flex:none;font-size:11px;color:var(--ink3)}
+.wnbal{display:flex;gap:2px;height:6px;margin:0 0 8px}.wnbal i{display:block;min-width:8px;border-radius:3px}.wnbal .up{background:var(--g4)}.wnbal .dn{background:var(--g0)}
+.wnt2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}.wnt2.one{grid-template-columns:minmax(0,1fr)}
+.wncol{border-radius:12px;padding:9px 5px 5px;background:color-mix(in srgb,var(--tone) 9%,transparent)}.wncol.up{--tone:var(--g4);--tt:var(--upt)}.wncol.dn{--tone:var(--g0);--tt:var(--dnt)}
+.wnch{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:0 6px 5px;font-size:12px;font-weight:700;color:var(--tt);white-space:nowrap}
+.wnch b{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}.wnch b small{margin-left:1px;font-size:12px;font-weight:600;color:var(--ink2);letter-spacing:0}
+.wnr{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;padding:4px 6px;border-radius:8px;font-size:12px;line-height:1.5;cursor:pointer}
+.wnr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wnr b{font-weight:700;color:var(--tt);font-variant-numeric:tabular-nums}
+.wnr:hover{background:color-mix(in srgb,var(--tone) 13%,transparent)}.wnr:focus-visible,.wnx:focus-visible,.wng:focus-visible,.wnmore:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.wnr.x{display:none}.wn.all .wnr.x{display:grid}
+.wnmore{all:unset;box-sizing:border-box;display:block;margin:6px auto 0;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;color:var(--ink2);cursor:pointer}.wnmore:hover{background:var(--soft);color:var(--ink)}.wnmore .b,.wn.all .wnmore .a{display:none}.wn.all .wnmore .b{display:inline}
+.wnk{margin-top:12px;padding:10px 5px 5px;border-radius:12px;background:var(--soft)}
+.wn{container-type:inline-size}
+.wnkh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;padding:0 6px 4px;font-size:13px}.wnkh b{font-weight:700;white-space:nowrap}.wnkh span{display:flex;align-items:center;gap:6px;min-width:0;margin-left:auto;font-size:11px;color:var(--ink3);white-space:nowrap}.wnkh em{font-style:normal;margin-left:-3px}
+@container (max-width:340px){.wnkh em{display:none}}
+.wnkh button{all:unset;box-sizing:border-box;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:11px;font-weight:700;color:var(--ink2);cursor:pointer}.wnkh button:hover{border-color:var(--ink3);color:var(--ink)}
+.wnx{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 10px;width:100%;padding:6px;border-radius:8px;cursor:pointer;color:inherit}a.wnx{text-decoration:none}
+.wnx:hover,.wng:hover{background:var(--soft)}
+.wnx .n{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wnx .n small{margin-left:5px;font-size:12px;font-weight:500;color:var(--ink2)}
+.wnx .p{font-size:13px;font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wnx .l{font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wnx .j{font-size:11px;font-weight:700;text-align:right;white-space:nowrap;color:var(--ink3);font-variant-numeric:tabular-nums}.wnx .j.up{color:var(--upt)}
+.wng{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:6px;border-radius:8px;color:inherit;text-decoration:none;font-size:13px;line-height:1.45}
+.wng time{padding-top:2px;font-size:11px;color:var(--ink3);font-variant-numeric:tabular-nums}.wng span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.wng:hover span{text-decoration:underline}
+.wng i{margin-right:6px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-style:normal;font-size:11px;font-weight:700;color:var(--ink2);white-space:nowrap}
 .wnc{display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}.wnc:hover{border-color:var(--ink3)}
 .site{cursor:pointer;pointer-events:auto}.sitep2{stroke:#6c3fd1;stroke-width:2.2;stroke-linecap:round}.sitef{fill:#7c4dff;stroke:#fff;stroke-width:1.2}.sited{fill:#6c3fd1;stroke:#fff;stroke-width:1.5}
 .siter{fill:#7c4dff;stroke:#fff;stroke-width:1.2}.sitet{font-size:11px;font-weight:700;fill:#fff;dominant-baseline:middle}.site:hover .siter,.site:hover .sitef{fill:#5b2fd0}
@@ -2896,8 +2920,9 @@ function wnItems(){
     out.push({ic:"📈",h:"<b>"+wk+" 주 아파트값</b> 전국 "+sgnP(nat)+" <small>("+tr(nat,natp)+")</small> · 서울 "+sgnP(se)+" <small>("+tr(se,sep)+")</small>"});
     const L=[];for(const c in A){if(c.length<5||!BY[c])continue;const c1=ch(A[c],w),c0=ch(A[c],w-1);if(c1==null||c0==null)continue;L.push({c,c1,c0});}
     const up=L.filter(x=>x.c0<=0&&x.c1>=.01).sort((p,q)=>q.c1-p.c1),dn=L.filter(x=>x.c0>=0&&x.c1<=-.01).sort((p,q)=>p.c1-q.c1);
-    if(up.length)out.push({ic:"🔺",h:"<b>오름으로 돌아선 곳 "+up.length+"곳</b> "+up.slice(0,5).map(x=>chip(x.c,nameOf(x.c)+" "+sgnP(x.c1))).join("")});
-    if(dn.length)out.push({ic:"🔻",h:"<b>내림으로 돌아선 곳 "+dn.length+"곳</b> "+dn.slice(0,5).map(x=>chip(x.c,nameOf(x.c)+" "+sgnP(x.c1))).join("")});
+    const trn=x=>({go:x.c,nm:shortN(x.c),full:nameOf(x.c),v:sgnP(x.c1)});
+    if(up.length)out.push({ic:"🔺",k:"up",wk,n:up.length,rows:up.map(trn),h:"<b>오름으로 돌아선 곳 "+up.length+"곳</b> "+up.slice(0,5).map(x=>chip(x.c,nameOf(x.c)+" "+sgnP(x.c1))).join("")});
+    if(dn.length)out.push({ic:"🔻",k:"dn",wk,n:dn.length,rows:dn.map(trn),h:"<b>내림으로 돌아선 곳 "+dn.length+"곳</b> "+dn.slice(0,5).map(x=>chip(x.c,nameOf(x.c)+" "+sgnP(x.c1))).join("")});
     const top=L.slice().sort((p,q)=>q.c1-p.c1).slice(0,3),bot=L.slice().sort((p,q)=>p.c1-q.c1).slice(0,3);
     if(top.length)out.push({ic:"🏆",h:"<b>이번 주 많이 오른 곳</b> "+top.map(x=>chip(x.c,nameOf(x.c)+" "+sgnP(x.c1))).join("")+" <b style='margin-left:4px'>많이 내린 곳</b> "+bot.map(x=>chip(x.c,nameOf(x.c)+" "+sgnP(x.c1))).join("")});
   }
@@ -2907,21 +2932,38 @@ function wnItems(){
     out.push({ic:"🧭",h:"<b>매수심리</b> "+f("전국","전국")+" · "+f("서울","서울")+(seo.length?" · 서울 권역 "+seo.map(x=>dmName(x.k)+" "+x.v.toFixed(0)).join(" · "):"")+" <small>(100 = 균형)</small>"});}
   const R=TR.recent;                                    // 2) 신고가: 마지막 수집에서 새로 잡힌 최고가 거래
   if(R&&R.high&&R.high.length){const H0=R.high.filter(r=>r[9]>0).map(r=>({r,j:r[8]/r[9]-1})).sort((p,q)=>q.j-p.j),H=H0.filter(x=>x.r[8]>=50000).concat(H0.filter(x=>x.r[8]<50000));   // 5억 넘는 단지를 먼저
-    out.push({ic:"🔥",h:"<b>새로 신고된 최고가 "+n0(R.high.length)+"건</b> <small>("+esc(String(R.asof||"").slice(5,10).replace("-","."))+" 수집)</small> "+H.slice(0,3).map(x=>chip(x.r[1]+"-a"+x.r[2],x.r[3]+" "+x.r[5]+"㎡ "+eok(x.r[8])+" (+"+Math.round(x.j*100)+"%)")).join("")});}
+    out.push({ic:"🔥",k:"hi",n:R.high.length,asof:String(R.asof||"").slice(5,10).replace("-","."),rows:H.slice(0,3).map(x=>({go:x.r[1]+"-a"+x.r[2],nm:x.r[3],ar:x.r[5],loc:[BY[x.r[1]]?shortN(x.r[1]):"",x.r[4]||""].filter(Boolean).join(" "),p:eok(x.r[8]),j:Math.round(x.j*100)})),
+      h:"<b>새로 신고된 최고가 "+n0(R.high.length)+"건</b> <small>("+esc(String(R.asof||"").slice(5,10).replace("-","."))+" 수집)</small> "+H.slice(0,3).map(x=>chip(x.r[1]+"-a"+x.r[2],x.r[3]+" "+x.r[5]+"㎡ "+eok(x.r[8])+" (+"+Math.round(x.j*100)+"%)")).join("")});}
   if(CY.data){const now=Date.now(),D=CY.data.apt.filter(a=>a.status==="ok"&&a.kind==="민영"&&!a.minor&&a.rcept&&a.rcept[1]&&now-new Date(a.rcept[1])<=10*864e5&&now>=new Date(a.rcept[1])).sort((p,q)=>(q.sum&&q.sum.r1Rate||0)-(p.sum&&p.sum.r1Rate||0));   // 3) 청약 결과(최근 10일)
     if(D.length)out.push({ic:"📝",h:"<b>최근 10일 청약 결과 "+D.length+"곳</b> "+D.slice(0,4).map(a=>'<a class="wnc" href="'+cyHref(a)+'">'+esc(a.name.length>12?a.name.slice(0,11)+"…":a.name)+" "+(a.sum.r1Rate!=null?rt(a.sum.r1Rate):"–")+(a.sum.shortUnits?" · 미달 "+n0(a.sum.shortUnits)+"세대":"")+"</a>").join("")});}
   if(CY.data){const lim=new Date(Date.now()-7*864e5).toISOString().slice(0,10),N=[];CY.data.apt.forEach(a=>(a.re||[]).forEach(r=>{if((r.notice||"")>=lim)N.push({a,r});}));   // 3-2) 무순위·잔여세대(7일)
-    if(N.length){N.sort((p,q)=>(q.r.units||0)-(p.r.units||0));out.push({ic:"🔁",h:"<b>지난 7일 무순위·잔여세대 공고 "+N.length+"건 · "+n0(N.reduce((t,x)=>t+(x.r.units||0),0))+"세대</b> "+N.slice(0,3).map(x=>'<a class="wnc" href="'+cyHref(x.a)+'">'+esc(x.a.name.length>12?x.a.name.slice(0,11)+"…":x.a.name)+" "+n0(x.r.units||0)+"세대</a>").join("")});}}
+    if(N.length){N.sort((p,q)=>(q.r.units||0)-(p.r.units||0));out.push({ic:"🔁",k:"re",n:N.length,units:N.reduce((t,x)=>t+(x.r.units||0),0),rows:N.slice(0,3).map(x=>({href:cyHref(x.a),nm:x.a.name,loc:[BY[x.a.geo]?shortN(x.a.geo):x.a.sido||"",x.r.kind||"",String(x.r.notice||"").slice(5).replace("-",".")+" 공고"].filter(Boolean).join(" · "),u:n0(x.r.units||0)})),h:"<b>지난 7일 무순위·잔여세대 공고 "+N.length+"건 · "+n0(N.reduce((t,x)=>t+(x.r.units||0),0))+"세대</b> "+N.slice(0,3).map(x=>'<a class="wnc" href="'+cyHref(x.a)+'">'+esc(x.a.name.length>12?x.a.name.slice(0,11)+"…":x.a.name)+" "+n0(x.r.units||0)+"세대</a>").join("")});}}
   if(US&&US.v&&US.v["00"]){const a=US.v["00"],n=a.length,m=US.months[n-1];   // 4) 미분양(월)
     if(a[n-1]!=null&&a[n-2]!=null)out.push({ic:"🏗️",h:"<b>"+(+m.slice(4))+"월 미분양</b> 전국 "+n0(a[n-1])+"호 <small>(전달보다 "+sgnP((a[n-1]/a[n-2]-1)*100,1)+")</small>"});}
   if(RT&&RT.m&&RT.m.base){const b=RT.m.base;let i=b.length-1;while(i>0&&b[i]==null)i--;let j=i;while(j>0&&b[j-1]===b[i])j--;   // 5) 기준금리가 바뀐 지 두 달 안이면
     if(j>0&&i-j<=2&&b[j-1]!=null)out.push({ic:"💰",h:"<b>기준금리 "+b[j-1].toFixed(2)+"% → "+b[i].toFixed(2)+"%</b> <small>("+ymS(RT.months[j])+")</small>"});}
   if(PF&&PF.items){const lim=new Date(Date.now()-7*864e5).toISOString().slice(0,10),P=PF.items.filter(x=>(x.d||"")>=lim);   // 6) 정부 발표(7일)
-    if(P.length)out.push({ic:"📜",h:"<b>지난 7일 정부 발표 "+P.length+"건</b> "+P.slice(0,2).map(x=>'<a class="wnc" href="'+esc(x.u||"#")+'" target="_blank" rel="noopener noreferrer">'+esc(x.t.length>26?x.t.slice(0,25)+"…":x.t)+"</a>").join("")});}
+    if(P.length)out.push({ic:"📜",k:"gov",n:P.length,rows:P.slice(0,2).map(x=>({href:x.u||"#",t:x.t,d:String(x.d||"").slice(5).replace("-","."),c:(x.c||[])[0]||""})),h:"<b>지난 7일 정부 발표 "+P.length+"건</b> "+P.slice(0,2).map(x=>'<a class="wnc" href="'+esc(x.u||"#")+'" target="_blank" rel="noopener noreferrer">'+esc(x.t.length>26?x.t.slice(0,25)+"…":x.t)+"</a>").join("")});}
   return out;}
 const DASHI_SKIP=["📈","🏆","🧭","🏗️","💰","📝"];
+let WNALL=false;                                                                                 // '모두 보기'를 눌러 둔 상태(다시 그려도 유지)
 function whatsNewHtml(){const L=wnItems().filter(x=>!DASHI_SKIP.includes(x.ic));if(!L.length)return "";
-  return '<div class="sec wn"><div class="st"><h3>🆕 이번 주 달라진 것</h3><span class="note">지난 발표·수집 이후 · 바뀐 것만</span></div><ul class="wnl">'+L.map(x=>'<li><span class="wi">'+x.ic+"</span><div>"+x.h+"</div></li>").join("")+"</ul></div>";}
+  const up=L.find(x=>x.k==="up"),dn=L.find(x=>x.k==="dn"),rest=L.filter(x=>!x.k);let h="";
+  if(up||dn){const nu=up?up.n:0,nd=dn?dn.n:0;                                                    // 방향이 바뀐 곳: 오름·내림을 나란히, 몇 곳씩인지가 먼저 보이게
+    const col=(t,lab)=>t?'<div class="wncol '+t.k+'"><div class="wnch"><span>'+lab+"</span><b>"+t.n+"<small>곳</small></b></div>"+t.rows.map((r,i)=>'<button class="wnr'+(i>=5?" x":"")+'" data-go="'+r.go+'" title="'+esc(r.full)+'"><span>'+esc(r.nm)+"</span><b>"+r.v+"</b></button>").join("")+"</div>":"";
+    h+='<div class="wnsub"><b>🔄 아파트값 방향이 바뀐 곳</b><span>'+(up||dn).wk+" 주 · 시군구</span></div>"+
+      (nu&&nd?'<div class="wnbal" role="img" aria-label="오름으로 '+nu+"곳, 내림으로 "+nd+'곳"><i class="up" style="flex:'+nu+'"></i><i class="dn" style="flex:'+nd+'"></i></div>':"")+
+      '<div class="wnt2'+(up&&dn?"":" one")+'">'+col(up,"▲ 오름으로")+col(dn,"▼ 내림으로")+"</div>"+
+      (Math.max(nu,nd)>5?'<button class="wnmore" data-wnmore aria-expanded="'+WNALL+'"><span class="a">'+(nu+nd)+'곳 모두 보기</span><span class="b">접기</span></button>':"");}
+  L.forEach(x=>{
+    if(x.k==="hi")h+='<div class="wnk"><div class="wnkh"><b>🔥 새로 신고된 최고가</b><span>'+n0(x.n)+"건"+(x.asof?"<em>· "+esc(x.asof)+" 수집</em>":"")+'<button type="button" data-layer="hi">지도에서 보기</button></span></div>'+
+      x.rows.map(r=>'<button class="wnx" data-go="'+esc(r.go)+'"><span class="n">'+esc(r.nm)+"<small>"+r.ar+'㎡</small></span><span class="p">'+r.p+'</span><span class="l">'+esc(r.loc)+'</span><span class="j up">직전 최고가 +'+r.j+"%</span></button>").join("")+"</div>";
+    else if(x.k==="re")h+='<div class="wnk"><div class="wnkh"><b>🔁 무순위·잔여세대 공고</b><span>지난 7일 · '+n0(x.n)+"건 · "+n0(x.units)+"세대</span></div>"+
+      x.rows.map(r=>'<a class="wnx" href="'+r.href+'"><span class="n">'+esc(r.nm)+'</span><span class="p">'+r.u+'세대</span><span class="l">'+esc(r.loc)+"</span></a>").join("")+"</div>";
+    else if(x.k==="gov")h+='<div class="wnk"><div class="wnkh"><b>📜 정부 발표</b><span>지난 7일 · '+n0(x.n)+"건</span></div>"+
+      x.rows.map(r=>'<a class="wng" href="'+esc(r.href)+'" target="_blank" rel="noopener noreferrer"><time>'+esc(r.d)+"</time><span>"+(r.c?"<i>"+esc(r.c)+"</i>":"")+esc(r.t)+"</span></a>").join("")+"</div>";});
+  if(rest.length)h+='<ul class="wnl" style="margin-top:12px">'+rest.map(x=>'<li><span class="wi">'+x.ic+"</span><div>"+x.h+"</div></li>").join("")+"</ul>";
+  return '<div class="sec wn'+(WNALL?" all":"")+'"><div class="st"><h3>🆕 이번 주 달라진 것</h3><span class="note">지난주와 달라진 것만</span></div>'+h+"</div>";}
 const HW={dem:["매수 우위","매도 우위"],hi:["신고가가 잦고","드묾"],sale:["오르고","내림"],rent:["오르고","내림"],vol:["늘고","줄어듦"],unsold:["줄고","늘어남"],cy:["경쟁률 10:1 넘고","3:1 못 미침"],mv:["입주 물량이 적고","많음"],inc:["연봉이 높고","낮음"]};
 function hwNote(m){const M=METRICS[m],p=state.period,f=M.f[p]||1,hi=M.th[2]*f,lo=M.th[1]*f,d=decOf(m,p),pl={w1:"1주",m1:"1개월",m3:"3개월",y1:"1년"}[p]||"";
   if(m==="sale"||m==="rent")return "‘오름’은 "+pl+" 사이 "+sgnP(hi,d)+" 넘게 오른 곳, ‘내림’은 "+sgnP(lo,d)+" 넘게 내린 곳";
@@ -4350,6 +4392,7 @@ document.addEventListener("click",e=>{
   const prBl=e.target.closest("[data-prcbld]");if(prBl){const done=ok=>{prBl.textContent=ok?"✅ 복사됨 · 빌더 '시장 레이더' 칸에 붙여 넣기":"복사 실패";setTimeout(()=>{prBl.textContent="🧾 시장조사 빌더로";},2600);};try{navigator.clipboard.writeText(PRC.bline||"").then(()=>done(true),()=>done(false));}catch(x){done(false);}return;}
   const isb=e.target.closest("[data-isu]");if(isb){const k=isb.dataset.isu;state.isuF=state.isuF===k?"":k;state.isuMore=null;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   const lm=e.target.closest("[data-ladm],[data-ladr],[data-ladmode],[data-ladfirst]");if(lm){if(lm.hasAttribute("data-ladr"))LAD={home:LAD.home,rhome:LAD.rhome,mode:LAD.mode,tgt:LAD.tgt,units:LAD.units};else if(lm.dataset.ladmode)LAD.mode=lm.dataset.ladmode;else if(lm.dataset.ladfirst)LAD.first=+lm.dataset.ladfirst;else{LAD.mult=+lm.dataset.ladm;delete LAD.inc;}ladSave();const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
+  const wm=e.target.closest("[data-wnmore]");if(wm){WNALL=wm.closest(".wn").classList.toggle("all");wm.setAttribute("aria-expanded",String(WNALL));return;}
   const plm=e.target.closest("[data-plgmore]");if(plm){state.plgMore=plm.dataset.plgmore||null;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   const ism=e.target.closest("[data-isumore]");if(ism){state.isuMore=ism.dataset.isumore;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   const p8m=e.target.closest("[data-prcm]");if(p8m){PRC.m=p8m.dataset.prcm;renderDrawer();return;}
