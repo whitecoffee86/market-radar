@@ -6,6 +6,10 @@
    시군구 안에서 옮긴 사람 / 같은 시도 다른 시군구에서 온 사람 / 다른 시도에서 온 사람 / 나간 사람.
 
 KOSIS 의 시군구 코드는 행정표준코드(종로구 11110)라 지도 코드(2018년 통계청 경계, 종로구 11010)와 다르다. 이름으로 맞춘다.
+③ 분양 대기 물량 가늠 (국토교통부 주택건설실적통계, 월 · 시도 단위까지만 나온다)
+   분양 목적(공공분양+민간분양) 착공 · 공동주택 분양 실적(일반분양+조합) · 분양 목적 인허가.
+   '착공은 했는데 아직 분양 승인이 안 난 물량'을 가늠하는 데 쓴다.
+
 7일에 한 번만 다시 받는다(FLOW_FORCE=1 이면 바로). 키 값은 로그에 찍지 않는다.
 """
 import datetime as dt
@@ -24,7 +28,8 @@ URL = os.environ.get("KOSIS_URL") or "https://kosis.kr/openapi/Param/statisticsP
 KST = dt.timezone(dt.timedelta(hours=9))
 HUG = ("414", "DT_41401N_008")          # 지역별 민간아파트 평균 초기분양률
 MOVE = ("101", "DT_1B26001_A01")        # 시군구별 이동자수
-QUARTERS, MONTHS = 48, 24
+START, PERMIT, SALE = ("116", "DT_MLTM_5386"), ("116", "DT_MLTM_1946"), ("116", "DT_MLTM_5557")   # 착공(월계) · 인허가(월별 누계) · 분양 실적(공동주택)
+QUARTERS, MONTHS, PIPE_MONTHS = 48, 24, 60
 ITEMS = ["T30", "T31", "T40", "T32", "T50"]     # 시군구 안 · 같은 시도에서 전입 · 다른 시도에서 전입 · 같은 시도로 전출 · 다른 시도로 전출
 COLS = ["시군구 안에서 이동", "같은 시도 다른 시군구에서 전입", "다른 시도에서 전입", "같은 시도 다른 시군구로 전출", "다른 시도로 전출"]
 AREA = {"전국": "00", "수도권": "cap", "기타지방": "etc"}                      # 권역 이름 → 열쇠 (5대광역시 및 세종 → met)
@@ -52,9 +57,10 @@ def num(v):
         return None
 
 
-def fetch(key, org, tbl, prd, n, itm="ALL"):
+def fetch(key, org, tbl, prd, n, itm="ALL", **more):
     q = {"method": "getList", "apiKey": key, "itmId": itm, "objL1": "ALL", "objL2": "", "format": "json", "jsonVD": "Y",
          "prdSe": prd, "newEstPrdCnt": n, "orgId": org, "tblId": tbl}
+    q.update(more)
     last = None
     for k in range(3):
         try:
@@ -170,6 +176,67 @@ def move_build(by_item, ag, geo):
     return months, out, sorted(set(miss)), {k: v for k, v in cityof.items() if k in out and (k, "e") not in val}
 
 
+# ── ③ 분양 대기 물량(시도·월)
+def _nm(v):
+    return "".join(str(v or "").split())
+
+
+def pipe_sector(rows, cumulative=False):
+    """착공·인허가 표(구분 × 부문 × 시도) → {시도 이름: {달: 분양 목적 호수}}. 공공분양은 공공 합계 줄, 민간분양은 민간 줄에서 한 번씩만 센다."""
+    by = {}
+    for r in rows:
+        k = (_nm(r.get("C1_NM")), _nm(r.get("C2_NM")))
+        v = num(r.get("DT"))
+        if v is not None:
+            by.setdefault(k, {}).setdefault(_nm(r.get("C3_NM")), {})[str(r.get("PRD_DE"))] = v
+    pub = next((by[k] for k in (("합", "공공분양"), ("공공부문", "공공분양")) if k in by), None)
+    prv = next((by[k] for k in (("민간", "민간분양"), ("민간부문", "민간분양")) if k in by), None)
+    if pub is None or prv is None:
+        raise RuntimeError(f"공공분양·민간분양 줄을 못 찾음: {sorted(by)[:24]}")
+    out = {}
+    for src in (pub, prv):
+        for sd, ser in src.items():
+            o = out.setdefault(sd, {})
+            for m, v in ser.items():
+                o[m] = o.get(m, 0) + v
+    if cumulative:                                    # 그해 1월부터의 누계 → 달마다 늘어난 양
+        for sd, ser in out.items():
+            out[sd] = {m: (v if m[4:] == "01" else (v - ser[prev] if (prev := f"{m[:4]}{int(m[4:]) - 1:02d}") in ser else None)) for m, v in ser.items()}
+    return out
+
+
+def pipe_sale(rows):
+    """분양 실적 표(권역 × 시도 × 순계·누계, 항목 합계·분양·임대·조합) → ({시도: {달: 분양+조합}}, {시도: {달: 일반분양}})"""
+    both, gen = {}, {}
+    for r in rows:
+        if _nm(r.get("C3_NM")) != "순계":
+            continue
+        c1, c2, itm, m, v = _nm(r.get("C1_NM")), _nm(r.get("C2_NM")), _nm(r.get("ITM_NM")), str(r.get("PRD_DE")), num(r.get("DT"))
+        if v is None or c2 == "소계" or (c2 == "합계" and c1 != "합계"):
+            continue
+        sd = "전국" if c2 == "합계" else c2
+        if itm in ("분양", "조합"):
+            both.setdefault(sd, {})[m] = both.get(sd, {}).get(m, 0) + v
+        if itm == "분양":
+            gen.setdefault(sd, {})[m] = v
+    return both, gen
+
+
+def pipe_build(st_rows, pm_rows, sale_rows, sido_code):
+    st, pm = pipe_sector(st_rows), pipe_sector(pm_rows, cumulative=True)
+    sale, gen = pipe_sale(sale_rows)
+    months = sorted({m for d in (st, sale) for ser in d.values() for m in ser})[-PIPE_MONTHS:]
+    key = {"전국": ["00"], "총계": ["00"], "합계": ["00"], "전남광주": ["24", "36"]}      # 통합 뒤로 광주·전남은 한 줄로 나온다 → 두 시도에 같은 값
+    out, merged = {}, {}
+    for name in sorted(set(st) | set(sale)):
+        codes = key.get(name) or ([sido_code[name]] if name in sido_code else [])
+        for c in codes:
+            out[c] = [[(None if (v := d.get(name, {}).get(m)) is None else int(round(v))) for m in months] for d in (st, sale, gen, pm)]
+            if len(codes) > 1:
+                merged[c] = "광주·전남 합계"
+    return months, out, merged
+
+
 def build(key, old):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from addr_geo import AddrGeo
@@ -203,6 +270,23 @@ def build(key, old):
         log(f"::warning::전입·전출 받지 못함: {e}")
         if old.get("mv"):
             doc["mv"] = old["mv"]
+    try:
+        st = fetch(key, *START, "M", PIPE_MONTHS, objL2="ALL", objL3="ALL")
+        pm = fetch(key, *PERMIT, "M", PIPE_MONTHS + 1, objL2="ALL", objL3="ALL")
+        sl = fetch(key, *SALE, "M", PIPE_MONTHS, objL2="ALL", objL3="ALL")
+        months, r, merged = pipe_build(st, pm, sl, sido_code)
+        if len(r) < 17 or "00" not in r:
+            raise RuntimeError(f"시도가 {len(r)}곳뿐")
+        doc["pipe"] = {"src": "국토교통부 주택건설실적통계 · 착공·분양·인허가 실적 (KOSIS)",
+                       "note": "시도 단위 · 호 · 착공·인허가는 공공분양+민간분양(임대 제외), 분양 실적은 공동주택 일반분양+조합",
+                       "months": months, "cols": ["착공(분양 목적)", "분양 실적(일반분양+조합)", "일반분양", "인허가(분양 목적)"], "r": r, "merged": merged}
+        n = r["00"]
+        log(f"분양 대기: {months[0]}~{months[-1]} · 시도 {len(r)} · 전국 최근 12개월 착공 {sum(x or 0 for x in n[0][-12:])} · 분양 {sum(x or 0 for x in n[1][-12:])}"
+            f" (일반 {sum(x or 0 for x in n[2][-12:])}) · 인허가 {sum(x or 0 for x in n[3][-12:])}" + (f" · 합쳐 나온 곳 {sorted(merged)}" if merged else ""))
+    except Exception as e:  # noqa: BLE001
+        log(f"::warning::착공·분양 실적 받지 못함: {e}")
+        if old.get("pipe"):
+            doc["pipe"] = old["pipe"]
     return doc
 
 
@@ -217,11 +301,11 @@ def main():
     if not key:
         log("::notice::KOSIS_API_KEY 가 없어 초기분양률·전입전출 수집을 건너뜁니다.")
         return 0
-    if old.get("hug") and old.get("mv") and not older(old.get("checked"), 7) and not os.environ.get("FLOW_FORCE"):
+    if old.get("hug") and old.get("mv") and old.get("pipe") and not older(old.get("checked"), 7) and not os.environ.get("FLOW_FORCE"):
         log("초기분양률·전입전출: 7일 안에 확인함 — 건너뜀")
         return 0
     doc = build(key, old)
-    if not doc.get("hug") and not doc.get("mv"):
+    if not doc.get("hug") and not doc.get("mv") and not doc.get("pipe"):
         log("::warning::하나도 받지 못해 지난 파일을 둡니다.")
         return 0
     OUT.parent.mkdir(parents=True, exist_ok=True)
