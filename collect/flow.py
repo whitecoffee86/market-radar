@@ -97,8 +97,7 @@ def move_names(rows, ag):
     sido = {}
     for c, n in nm.items():
         if len(c) == 2 and c != "00":
-            s = ag.sido_of(n, None)
-            sido[c] = "24" if s == "GJ" else s
+            sido[c] = ag.sido_of(n, None)                         # 'GJ' = 광주·전남(통합 뒤 한 시도로 묶여 나온다)
     out = {}
     for c, n in nm.items():
         if len(c) != 5 or not sido.get(c[:2]):
@@ -120,14 +119,18 @@ def move_build(by_item, ag, geo):
         if g.get("t") == "sgg":
             sgg.setdefault(g["c"][:2], {})[g["n"]] = g["c"]
     full = {c: names_[0] for _, c, names_ in __import__("addr_geo").SIDO_FULL}      # 지도 시도 코드 → '경기도'
-    exact, fuzzy, miss = {}, {}, []
+    exact, fuzzy, miss, city = {}, {}, [], {}
     for c, (sc, name) in names.items():
+        if sc == "GJ":                                            # 시·군이면 전남, 구면 광주
+            sc = "36" if name in sgg.get("36", {}) else "24"
         hit = sgg.get(sc, {}).get(name)
         if hit:
             exact[c] = hit
             continue
-        if any(k.startswith(name + " ") for k in sgg.get(sc, {})):
-            continue                                              # 구가 있는 시의 합계 줄(수원시): 구 줄을 쓴다
+        kids = [v for k, v in sgg.get(sc, {}).items() if k.startswith(name + " ")]
+        if kids:                                                  # 구가 있는 시(수원시): 이 통계는 시 단위까지만 나온다 → 구마다 시 값을 넣고 표시해 둔다
+            city[c] = (name, kids)
+            continue
         code = ag(full.get(sc, "") + " " + name, None)
         if code:
             fuzzy[c] = code
@@ -144,12 +147,27 @@ def move_build(by_item, ag, geo):
                 if code:
                     cell = val.setdefault((code, kind), [[None] * len(months) for _ in ITEMS])
                     cell[i][at[m]] = (cell[i][at[m]] or 0) + int(v)
+    cityof = {}
+    for i, itm in enumerate(ITEMS):                               # 시 단위 줄 → 그 시의 구들(구 줄이 따로 있으면 그쪽이 이긴다)
+        for r in by_item.get(itm, []):
+            c, m, v = str(r.get("C1") or ""), str(r.get("PRD_DE") or ""), num(r.get("DT"))
+            if v is None or m not in at or c not in city:
+                continue
+            for kid in city[c][1]:
+                if (kid, "e") in val:
+                    continue
+                cell = val.setdefault((kid, "c"), [[None] * len(months) for _ in ITEMS])
+                cell[i][at[m]] = int(v)
+                cityof[kid] = city[c][0]
     out = {}
-    for code in sorted({k[0] for k in val}):
+    for code in sorted({k[0] for k in val if k[1] != "c"}):
         e, f = val.get((code, "e")), val.get((code, "f"))
         # 달마다: 이름이 그대로 맞는 줄이 있으면 그 값, 없으면(2018년 뒤 생긴 구) 그 자리로 묶이는 줄의 합
         out[code] = [[(e[i][j] if e and e[i][j] is not None else (f[i][j] if f else None)) for j in range(len(months))] for i in range(len(ITEMS))]
-    return months, out, sorted(set(miss))
+    for (code, kind), cell in val.items():
+        if kind == "c" and code not in out:
+            out[code] = cell
+    return months, out, sorted(set(miss)), {k: v for k, v in cityof.items() if k in out and (k, "e") not in val}
 
 
 def build(key, old):
@@ -173,13 +191,13 @@ def build(key, old):
             doc["hug"] = old["hug"]
     try:
         by_item = {itm: fetch(key, *MOVE, "M", MONTHS, itm) for itm in ITEMS}
-        months, g, miss = move_build(by_item, ag, geo)
+        months, g, miss, cityof = move_build(by_item, ag, geo)
         if len(g) < 200:
             raise RuntimeError(f"맞춘 시군구가 {len(g)}곳뿐")
         doc["mv"] = {"src": "통계청 국내인구이동통계 · 시군구별 이동자수 (KOSIS)", "note": "전입신고 기준 · 사람 수(세대 아님) · 매매·전월세 구분 없음",
-                     "months": months, "cols": COLS, "g": g}
+                     "months": months, "cols": COLS, "g": g, "city": cityof}       # city: 구가 아니라 시 전체 값이 들어간 곳
         lost = sorted(x["n"] for x in geo if x.get("t") == "sgg" and x["c"] not in g)
-        log(f"전입·전출: {months[0]}~{months[-1]} · 시군구 {len(g)}" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:40]}" if miss else "")
+        log(f"전입·전출: {months[0]}~{months[-1]} · 시군구 {len(g)} (시 값으로 채운 구 {len(cityof)})" + (f" · 못 맞춘 이름 {len(miss)}: {miss[:40]}" if miss else "")
             + (f" · 지도에 있는데 빈 곳 {len(lost)}: {lost[:40]}" if lost else ""))
     except Exception as e:  # noqa: BLE001
         log(f"::warning::전입·전출 받지 못함: {e}")
