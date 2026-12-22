@@ -13,7 +13,9 @@ import json
 import os
 import re
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -28,6 +30,8 @@ BASS_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV6/getAphusBassIn
 CALLS = int(os.environ.get("KAPT_CALLS") or 3000)
 BUDGET = float(os.environ.get("KAPT_BUDGET") or 1200)        # 초
 REFRESH_DAYS = 60
+WORKERS = int(os.environ.get("KAPT_WORKERS") or 4)          # 기본 정보는 단지마다 한 번씩이라 4개씩 나란히 받는다(같은 시간에 약 4배)
+LOCK = threading.Lock()
 calls = 0
 
 
@@ -46,7 +50,8 @@ class Stop(Exception):
 
 def fetch(url, key, **q):
     global calls
-    calls += 1
+    with LOCK:
+        calls += 1
     q = {"serviceKey": key, "_type": "json", **q}
     for i in range(3):
         try:
@@ -211,18 +216,31 @@ def main():
     todo.sort(key=lambda c: (c in info, rows[c][1]))           # 아직 없는 것부터
     got = 0
     if not stop:
-        try:
-            for c in todo:
-                if calls >= CALLS or time.time() - t0 > BUDGET:
-                    break
-                b = fetch(BASS_URL, key, kaptCode=c)
-                its = items_of(b)
-                if its:
-                    info[c] = parse_bass(its[0])
-                    got += 1
-        except Stop as e:
-            stop = str(e)
-            log(f"::warning::기본 정보: {e}")
+        halt = threading.Event()
+
+        def one(c):
+            if halt.is_set() or calls >= CALLS or time.time() - t0 > BUDGET:
+                return None
+            try:
+                its = items_of(fetch(BASS_URL, key, kaptCode=c))
+            except Stop as e:
+                halt.set()
+                return ("!", str(e))
+            except Exception:                                   # 한 단지가 끝내 안 되면 건너뛰고 다음에
+                return None
+            return (c, parse_bass(its[0])) if its else None
+
+        with ThreadPoolExecutor(WORKERS) as ex:
+            for res in ex.map(one, todo):
+                if not res:
+                    continue
+                if res[0] == "!":
+                    if not stop:
+                        stop = res[1]
+                        log(f"::warning::기본 정보: {stop}")
+                    continue
+                info[res[0]] = res[1]
+                got += 1
     K["at"] = today.isoformat(timespec="minutes")
     K["note"] = "단지코드 → [세대수, 동 수, 사용승인일, 시공사, 난방, 지번 주소, 받은 날]"
     kf.write_text(json.dumps(K, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
