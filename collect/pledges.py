@@ -80,9 +80,15 @@ def winners(tc):
         page += 1
 
 
+HEADS = re.compile(r"[□■]\s*(?:목\s*표|주요\s*내용|이행\s*방법|이행\s*기간|추진\s*배경|현\s*황|재원\s*조달\s*방안[^:：]*)\s*[:：]?\s*")
+CORE = ("rail", "road", "school", "medical")
+
+
 def clean(s):
     s = re.sub(r"<[^>]+>", " ", s or "")
-    s = re.sub(r"\s+", " ", s).strip()
+    s = HEADS.sub("", s)
+    s = re.sub(r"\s*[□■○◦●▶]\s*", " · ", s)
+    s = re.sub(r"\s+", " ", s).strip(" ·")
     return s[:CUT] + ("…" if len(s) > CUT else "")
 
 
@@ -99,7 +105,9 @@ def pledges_of(tc, huboid):
         if not t:
             continue
         cont = clean(it.get(f"prmmCont{i}") or it.get(f"prmsCont{i}"))
-        th = [k for k, r in issues.THEMER if r.search(t + " " + cont)]
+        th = [k for k, r in issues.THEMER if r.search(t)]           # 주제는 제목으로, 제목에 없으면 내용에서 교통·학교·병원만
+        if not th:
+            th = [k for k, r in issues.THEMER if k in CORE and r.search(cont[:160])]
         out.append([int(it.get(f"prmsOrd{i}") or i), clean(it.get(f"prmsRealmName{i}")), t, cont, ",".join(th)])
     return out
 
@@ -120,7 +128,7 @@ def main():
         other = [r["c"] for r in recs if r["n"] == place]          # 대구로 옮긴 군위군 같은 곳
         return other if len(other) == 1 else []
 
-    W, G, S, miss, fails = [], {}, {}, [], 0
+    W, G, S, miss, fails, later = [], {}, {}, [], 0, []
     for tc in TYPES:
         ws = winners(tc)
         if ws is None:
@@ -133,7 +141,7 @@ def main():
             ps = pledges_of(tc, w.get("huboid"))
             time.sleep(0.15)
             if ps is None:
-                fails += 1
+                later.append((tc, w))
                 continue
             i = len(W)
             W.append([int(tc), sd, place, w.get("name", ""), w.get("jdName", ""), ps])
@@ -145,6 +153,21 @@ def main():
                     G.setdefault(c, []).append(i)
             elif sd:
                 S.setdefault(sd, []).append(i)
+    for tc, w in later:                                             # 끊긴 사람은 30초 쉬고 한 번 더
+        time.sleep(30)
+        ps = pledges_of(tc, w.get("huboid"))
+        if ps is None:
+            fails += 1
+            ps = []
+        sd = SD.get(w.get("sdName", ""), "")
+        place = w.get("sggName") or w.get("sdName") or ""
+        i = len(W)
+        W.append([int(tc), sd, place, w.get("name", ""), w.get("jdName", ""), ps])
+        if tc == "4":
+            for c in geos(sd, place):
+                G.setdefault(c, []).append(i)
+        elif sd:
+            S.setdefault(sd, []).append(i)
     if fails > len(W) // 5:
         log(f"공약 받기 실패가 {fails}건이라 저장하지 않습니다.")
         sys.exit(1)

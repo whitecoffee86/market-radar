@@ -20,7 +20,7 @@ WIN = {
 }
 PR = {
     "h2": {"prmsCnt": "2", "prmsOrd1": "1", "prmsRealmName1": "교통", "prmsTitle1": "신분당선 연장 조기 착공",
-           "prmmCont1": "<p>호매실까지  신분당선\n연장</p>", "prmsOrd2": "2", "prmsTitle2": "반값 생활비"},
+           "prmmCont1": "<p>□ 목 표 : 호매실까지  신분당선\n연장 ○ 국비 확보</p>", "prmsOrd2": "2", "prmsTitle2": "반값 생활비", "prmmCont2": "산업생태계 전환과 버스비 지원"},
     "h3": {"prmsOrd1": "1", "prmsTitle1": "옥정 대학병원 유치", "prmsRealmName1": "의료"},
 }
 
@@ -62,8 +62,8 @@ def main():
     sw = W[o["g"]["31011"][0]]
     assert sw[3] == "나시장" and o["g"]["31014"] == o["g"]["31011"], o["g"]       # 수원시장 공약은 모든 구에
     p = sw[5][0]
-    assert p[1] == "교통" and p[2] == "신분당선 연장 조기 착공" and p[3] == "호매실까지 신분당선 연장" and "rail" in p[4], p
-    assert sw[5][1][2] == "반값 생활비" and sw[5][1][4] == ""
+    assert p[1] == "교통" and p[2] == "신분당선 연장 조기 착공" and p[3] == "호매실까지 신분당선 연장 · 국비 확보" and "rail" in p[4], p
+    assert sw[5][1][2] == "반값 생활비" and sw[5][1][4] == "road", sw[5][1]   # 제목에 없으면 내용의 교통만, 생태계는 공원 아님
     assert "medical" in W[o["g"]["31260"][0]][5][0][4]
     assert W[o["g"]["23010"][0]][3] == "라구청장" and o["g"]["23020"] == o["g"]["23010"]   # 제물포구 → 중구·동구
     assert W[o["g"]["37310"][0]][3] == "마군수"                                          # 대구 군위군 → 지도의 경북 군위군
