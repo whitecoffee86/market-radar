@@ -1,4 +1,4 @@
-name: KOSIS 인구이동 표 찾기
+name: KOSIS 표 찾기(초기분양률·전입전출)
 on:
   workflow_dispatch:
 permissions:
