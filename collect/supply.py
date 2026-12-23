@@ -36,6 +36,7 @@ POP_URL = os.environ.get("SUPPLY_POP_URL") or "https://apis.data.go.kr/1741000/s
 FORCE = os.environ.get("SUPPLY_FORCE") == "1"
 KST = dt.timezone(dt.timedelta(hours=9))
 OLD_SINCE = "2020-01-01"
+OLD_V = 2                     # 시공사 분류 규칙이 바뀌면 올린다(과거 공고를 새 규칙으로 다시 받게) — 2: 자이르네는 GS건설에서 뺌
 START = "201501"
 SIDO = {"서울": "11", "부산": "21", "대구": "22", "인천": "23", "광주": "24", "대전": "25", "울산": "26", "세종": "29",
         "경기": "31", "강원": "32", "충북": "33", "충남": "34", "전북": "35", "전남": "36", "경북": "37", "경남": "38", "제주": "39"}
@@ -99,7 +100,7 @@ def ym_ok(s):
 # ── 1) 청약홈 과거 공고 ────────────────────────────────────────────────────
 def old_sites(key, until):
     old = load("supply_cy_old.json")
-    if old.get("apt") is not None and old.get("until") == until and not older(old.get("checked"), 30):
+    if old.get("apt") is not None and old.get("until") == until and old.get("v") == OLD_V and not older(old.get("checked"), 30):
         return old["apt"]
     if not key:
         log("공공데이터포털 키가 없어 청약홈 과거 공고는 지난 파일을 씁니다.")
@@ -121,7 +122,7 @@ def old_sites(key, until):
         out.append({"id": r["id"], "pbl": r["pbl"], "name": r["name"], "sido": r["sido"], "units": r["units"],
                     "movein": r["movein"], "kind": r["kind"], "rent": r["rent"], "top10": r["top10"],
                     "notice": r["notice"], "geo": ag(r["addr"], r["sido"]) if ag else None})
-    save("supply_cy_old.json", {"checked": now().isoformat(timespec="seconds"), "since": OLD_SINCE, "until": until,
+    save("supply_cy_old.json", {"v": OLD_V, "checked": now().isoformat(timespec="seconds"), "since": OLD_SINCE, "until": until,
                                 "note": "청약홈 분양 공고(입주 예정 계산용, 무순위·잔여 뺌)", "apt": out})
     log(f"  과거 공고 {len(rows)}건 중 {len(out)}곳 저장")
     return out

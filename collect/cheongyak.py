@@ -154,7 +154,7 @@ def norm_name(s):
 
 # ── 단지 한 곳 정리 ────────────────────────────────────────────────────────
 def base_record(d):
-    cls = classify(d.get("CNSTRCT_ENTRPS_NM"))
+    cls = classify(d.get("CNSTRCT_ENTRPS_NM"), d.get("HOUSE_NM"))
     return {
         "id": str(d.get("HOUSE_MANAGE_NO") or ""),
         "pbl": str(d.get("PBLANC_NO") or ""),
