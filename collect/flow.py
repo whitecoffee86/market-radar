@@ -298,9 +298,9 @@ def build(key, old):
         if old.get("mv"):
             doc["mv"] = old["mv"]
     try:
-        st = fetch_months(key, *START, PIPE_MONTHS, 36, objL2="ALL", objL3="ALL")
-        pm = fetch_months(key, *PERMIT, PIPE_MONTHS + 1, 30, objL2="ALL", objL3="ALL")
-        sl = fetch_months(key, *SALE, PIPE_MONTHS, 60, objL2="ALL", objL3="ALL")
+        st = fetch_months(key, *START, PIPE_MONTHS, 18, objL2="ALL", objL3="ALL")          # 분류에 지금은 안 쓰는 코드도 곱해져서 넉넉히 잘게 나눈다
+        pm = fetch_months(key, *PERMIT, PIPE_MONTHS + 1, 18, objL2="ALL", objL3="ALL")
+        sl = fetch_months(key, *SALE, PIPE_MONTHS, 30, objL2="ALL", objL3="ALL")
         months, r, merged = pipe_build(st, pm, sl, sido_code)
         if len(r) < 17 or "00" not in r:
             raise RuntimeError(f"시도가 {len(r)}곳뿐")
