@@ -18,7 +18,7 @@
 환경 변수
   DATA_GO_KR_KEY   공공데이터포털 키
   PERMIT_MINUTES   이번 실행에서 받을 시간(분). 비우면 한 번도 안 받은 법정동이 남아 있을 때 280분, 다 받은 뒤엔 45분
-  PERMIT_WORKERS   동시에 묻는 수(기본 12)
+  PERMIT_WORKERS   동시에 묻는 수(기본 20)    PERMIT_RATE  1초에 내보내는 호출 수(기본 4)
   PERMIT_ONLY      시군구 코드 앞자리(쉼표로 여럿) — 이 곳만 받기(시험)   PERMIT_FIRST  먼저 받을 시군구 코드 앞자리
   PERMIT_DIR, PERMIT_DATA_DIR, PERMIT_NOW, PERMIT_API_BASE, PERMIT_CODE_URL  시험용
 키와 키가 들어간 주소는 출력하지 않는다.
@@ -47,7 +47,7 @@ DATA = Path(os.environ.get("PERMIT_DATA_DIR") or HERE.parent / "data")
 BASE = (os.environ.get("PERMIT_API_BASE") or "https://apis.data.go.kr/1613000/HsPmsHubService").rstrip("/") + "/"
 CODE_URL = os.environ.get("PERMIT_CODE_URL") or "https://www.code.go.kr/etc/codeFullDown.do"
 MINUTES = max(5.0, min(300.0, float(os.environ.get("PERMIT_MINUTES") or 0))) if os.environ.get("PERMIT_MINUTES") else None   # 비우면 아래 main 에서 정한다
-WORKERS = int(os.environ.get("PERMIT_WORKERS") or 12)
+WORKERS = int(os.environ.get("PERMIT_WORKERS") or 20)      # 응답이 느리고 자주 끊겨 여럿이 기다리게 한다(내보내는 간격은 Pace 가 지킨다)
 ONLY = tuple(x.strip() for x in (os.environ.get("PERMIT_ONLY") or "").split(",") if x.strip())
 FIRST = tuple(x.strip() for x in (os.environ.get("PERMIT_FIRST") or "41,11,28").split(",") if x.strip())   # 수도권은 리까지 먼저
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -160,7 +160,7 @@ class Pace:
             self.next = time.monotonic() + 8
 
 
-pace = Pace(float(os.environ.get("PERMIT_RATE") or 5))
+pace = Pace(float(os.environ.get("PERMIT_RATE") or 4))
 remain = {}                      # 기능별로 오늘 남은 호출 수(응답 머리의 X-RateLimit-Remaining)
 
 
