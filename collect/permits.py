@@ -162,6 +162,7 @@ class Pace:
 
 pace = Pace(float(os.environ.get("PERMIT_RATE") or 4))
 remain = {}                      # 기능별로 오늘 남은 호출 수(응답 머리의 X-RateLimit-Remaining)
+sample = {}                      # 읽지 못한 응답의 첫 보기
 
 
 def api(op, key, **q):
@@ -186,13 +187,20 @@ def api(op, key, **q):
                 raise Quota()
             if "SERVICE_KEY_IS_NOT_REGISTERED" in raw or "SERVICE_ACCESS_DENIED" in raw:
                 raise SystemExit("::error::건축HUB 주택인허가정보: 키가 등록되지 않았거나 활용신청이 승인되지 않았습니다.")
-            d = json.loads(raw)
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                sample.setdefault("text", re.sub(r"\s+", " ", raw[:160]).replace(key, "***"))     # 왜 못 읽었는지 한 번만 적어 둔다(키는 가린다)
+                raise
             res = d.get("response") or d
             code = str((res.get("header") or {}).get("resultCode") or "")
             if code == "22":
                 raise Quota()
             if code not in ("00", "0", "03", "3"):
+                sample.setdefault("code", code + " " + str((res.get("header") or {}).get("resultMsg") or "")[:80])
                 raise ValueError("resultCode " + code)
+            with lock:
+                stat["ok"] += 1
             bod = res.get("body") or {}
             items = bod.get("items") or {}
             items = items.get("item") if isinstance(items, dict) else items
@@ -204,6 +212,7 @@ def api(op, key, **q):
         except urllib.error.HTTPError as e:
             with lock:
                 stat["http" + str(e.code)] += 1
+            sample.setdefault("http", str(e.code))
             if e.code in (401, 403):
                 raise SystemExit(f"::error::건축HUB 주택인허가정보: 인증 거부({e.code}).")
             if e.code == 429:                                   # 너무 잦게 물었다 → 간격을 벌리고 다시
@@ -626,9 +635,10 @@ def main():
                         if done % 500 == 0:
                             el = time.monotonic() - t0
                             log(f"  {done:,}개 받음 · {el / 60:.1f}분(분당 {done / max(el, 1) * 60:.0f}개) · 호출 {stat['calls']:,} · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}")
-                if stat["calls"] > 300 and stat["fail"] > 0.5 * max(1, done):          # 서버가 계속 끊으면 그만둔다
-                    log("::warning::건축HUB 응답이 계속 끊겨 이번 실행은 여기서 멈춥니다.")
+                if (stat["calls"] > 300 and stat["fail"] > 0.5 * max(1, done)) or (stat["calls"] >= 80 and not stat["ok"]):     # 서버가 계속 끊거나 한 번도 답이 없으면 그만둔다
+                    log(f"::warning::건축HUB 응답을 받지 못해 이번 실행은 여기서 멈춥니다(오늘 몫을 이미 다 썼을 수 있음). 응답 보기: {sample}")
                     stop.set()
+                    break
         finally:
             stop.set()
             for f in pending:
@@ -636,7 +646,8 @@ def main():
     stop.clear()
     el = time.monotonic() - t0
     log(f"기본개요: 법정동 {done:,}개 받음 · {el / 60:.1f}분 · 호출 {stat['calls']:,}(초당 {stat['calls'] / max(el, 1):.1f}) · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}"
-        + f" · 너무 잦다는 응답 {stat['slow']:,}번 · 오늘 남은 호출 {remain.get('getHpBasisOulnInfo', '?')}" + (" · 오늘 몫을 다 써서 멈춤" if quota else ""))
+        + f" · 너무 잦다는 응답 {stat['slow']:,}번 · 오늘 남은 호출 {remain.get('getHpBasisOulnInfo', '?')}" + (" · 오늘 몫을 다 써서 멈춤" if quota else "")
+        + (f" · 못 읽은 응답 {dict((k, v) for k, v in stat.items() if k not in ('calls', 'ok', 'retry', 'fail', 'slow'))} {sample}" if stat["fail"] else ""))
 
     sold = Sold(cy_notices(key))
     # 대기 후보의 동별개요(민간분양·공공분양·임대 세대)
