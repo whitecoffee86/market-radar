@@ -15,4 +15,5 @@ jobs:
       - name: 확인
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
         run: python collect/probe_hub.py
