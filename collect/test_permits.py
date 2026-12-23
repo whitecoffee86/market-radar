@@ -152,7 +152,10 @@ def dead_ask(q):
 
 
 o4 = P.build(state, {"4163011600": "경기도 양주시 덕계동"}, {"41630": "31260"}, sold, today)
+said, P.log = [], lambda m: said.append(m)          # 시험에서는 경고 줄을 찍지 않는다
 g4 = P.locate(o4, dead_ask)
+P.log = print
+assert len(said) == 1 and "다음 실행에서 다시" in said[0], said
 assert g4["asked"] == 0 and g4["none"] == 5 and P.load("permit_geo.json").get("miss") == {}, (g4, P.load("permit_geo.json"))
 assert all(r[12:] == [None, None, 0] for r in o4["by"]["31260"])
 print("permits 시험 통과:", len(lots), "개 대지 ·", {k: v[0] for k, v in st.items()})

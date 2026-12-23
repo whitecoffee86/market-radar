@@ -694,6 +694,13 @@ svg.radpick,svg.radpick *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://ww
 .site{cursor:pointer;pointer-events:auto}.sitep2{stroke:#6c3fd1;stroke-width:2.2;stroke-linecap:round}.sitef{fill:#7c4dff;stroke:#fff;stroke-width:1.2}.sited{fill:#6c3fd1;stroke:#fff;stroke-width:1.5}
 .siter{fill:#7c4dff;stroke:#fff;stroke-width:1.2}.sitet{font-size:11px;font-weight:700;fill:#fff;dominant-baseline:middle}.site:hover .siter,.site:hover .sitef{fill:#5b2fd0}
 #gSite{pointer-events:none}
+#gPmt,#gPmtL{pointer-events:none}.pmtp{cursor:pointer;pointer-events:auto;outline:none}.pmtp .c{fill:var(--s2);stroke:var(--card);stroke-width:2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
+.pmtp.ax .c{fill:var(--card);stroke:var(--s2);stroke-width:2;stroke-dasharray:3 2.2}.pmtld{stroke:var(--s2);stroke-width:1.5;stroke-linecap:round}#gPmtL .pmtp .c{stroke-width:1.2;filter:none}#gPmtL .pmtp.ax .c{stroke-width:1.4;stroke-dasharray:2 1.6}.pmtp:hover .c,.pmtp:focus-visible .c{stroke:var(--ink);stroke-dasharray:none}
+.pmtp.off{opacity:.6}.pmtp .lb{fill:var(--card);stroke:var(--s2);stroke-width:1.2;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}.pmtp .lt{font-size:11px;font-weight:700;fill:var(--ink);dominant-baseline:middle}.pmtp .lt tspan{font-weight:600;fill:var(--ink2)}
+.pmtsw{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:12px;font-weight:700;color:var(--ink);cursor:pointer}
+.pmtsw:focus-visible{outline:2px solid var(--s1);outline-offset:1px}.pmtsw .sw{flex:none;position:relative;width:30px;height:18px;border-radius:9px;background:var(--sctx);transition:background .15s}.pmtsw .sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.pmtsw[aria-pressed="true"] .sw{background:var(--s2)}.pmtsw[aria-pressed="true"] .sw::after{transform:translateX(12px)}.pmtsw small{margin-left:auto;font-weight:500;color:var(--ink3);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pmtsw small i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--s2);margin-right:3px;vertical-align:-1px}.pmtsw small i.ax{background:var(--card);outline:1.6px dashed var(--s2);outline-offset:-1.6px}
 .sitepn .sform{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:var(--soft);margin-bottom:10px}
 .sitepn input,.sitepn textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:7px 9px}
 .sitepn .srow{display:grid;grid-template-columns:1fr 1fr;gap:6px}.sitepn .srow label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink3);font-weight:600}
@@ -1125,7 +1132,7 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   <div class="stage">
     <div class="mapwrap" id="mapwrap">
       <svg id="map" role="group" aria-label="지역별 지도">
-        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gPark"></g><g id="gRad"></g><g id="gInset"></g><g id="gLbl"></g><g id="gPoi"></g><g id="gPin"></g><g id="gPrc"></g><g id="gSite"></g>
+        <g id="gTile"></g><g id="gCtx"></g><g id="gArea"></g><g id="gDong"></g><g id="gOut"></g><g id="gPark"></g><g id="gRad"></g><g id="gInset"></g><g id="gPmtL"></g><g id="gLbl"></g><g id="gPoi"></g><g id="gPin"></g><g id="gPmt"></g><g id="gPrc"></g><g id="gSite"></g>
       </svg>
       <div class="legend glass" id="legend"></div>
       <nav class="mapnav glass" id="mapnav" aria-label="지도 이동" hidden></nav>
@@ -1607,10 +1614,10 @@ function ldrLoad(){if(LDR!==null||LDRING)return;LDRING=true;getJ("data/ladder.js
 const dmdIn=(c,S)=>g=>S.city?US.cof[g]===US.cof[c]:g===c;
 /* 초기분양률(HUG, 시도·분기)과 전입·전출(통계청, 시군구·월): data/flow.json */
 let FLW=null,FLWING=false;
-let PMT=null,PMTING=false,PMTALL=false;                                        // 분양 대기 단지(건축HUB 사업계획승인 → 청약홈 공고와 맞춰 거른 것)
-function pmtLoad(){if(PMT!==null||PMTING)return;PMTING=true;getJ("data/permits.json").then(d=>{PMT=d&&d.by&&d.cov?d:false;},()=>{PMT=false;}).then(()=>{PMTING=false;if((state.sgg||state.sido)&&!state.cx)drawerSoon();});}
+let PMT=null,PMTING=false,PMTALL=false,PMTPIN=true,PMTPTS=null;try{PMTPIN=localStorage.getItem("mh_pmtpin")!=="0";}catch(e){}                                        // 분양 대기 단지(건축HUB 사업계획승인 → 청약홈 공고와 맞춰 거른 것)
+function pmtLoad(){if(PMT!==null||PMTING)return;PMTING=true;getJ("data/permits.json").then(d=>{PMT=d&&d.by&&d.cov?d:false;},()=>{PMT=false;}).then(()=>{PMTING=false;PMTPTS=null;pmtPins();if((state.sgg||state.sido)&&!state.cx)drawerSoon();});}
 function pmtOf(c,pick){if(!PMT)return null;const gs=pick?Object.keys(PMT.cov).filter(pick):c.length===5?[c]:Object.keys(PMT.cov).filter(g=>g.slice(0,2)===c);let done=0,total=0;const L=[];
-  gs.forEach(g=>{const v=PMT.cov[g];if(v){done+=v[0];total+=v[1];}(PMT.by[g]||[]).forEach(r=>L.push({g,n:r[0],d:r[1],w:r[2],h:r[3],s:r[4],ap:r[5],st:r[6],dn:r[7],k:r[8],late:r[9],sp:r[10],est:r[11]||0}));});
+  gs.forEach(g=>{const v=PMT.cov[g];if(v){done+=v[0];total+=v[1];}(PMT.by[g]||[]).forEach(r=>L.push({g,n:r[0],d:r[1],w:r[2],h:r[3],s:r[4],ap:r[5],st:r[6],dn:r[7],k:r[8],late:r[9],sp:r[10],est:r[11]||0,lat:r[12],lng:r[13],ax:r[14]||0}));});
   const W=L.filter(r=>!r.late),now=new Date(),lim=String((now.getFullYear()+2)*100+now.getMonth()+1),N=W.filter(r=>!r.st||r.st<=lim);     // N: 착공 예정이 2년 안이거나 미정인 곳(신호등에 쓰는 물량)
   return {L,W,N,late:L.filter(r=>r.late),u:W.reduce((x,r)=>x+r.s,0),u2:N.reduce((x,r)=>x+r.s,0),done,total,full:total>0&&done>=total*.98};}
 const pmtName=r=>{const n=String(r.n||"").replace(/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청[남북]|전라[남북]|전북|전남광주|경상[남북]|제주)\S*\s+(\S+시\s+)?(\S+[구군]\s+)?(?=\S+[동읍면리가]\s)/,"").replace(/\s*(신축|건설)\s*공사$/,"").replace(/\s*\((아파트|공동주택)[^)]*\)\s*$/,"").replace(/\s+(공동주택|아파트)$/,"").trim();
@@ -1768,6 +1775,7 @@ function pmtHtml(c){
   if(!Q.done)return head+'<p class="mute">이 지역 자료는 아직 받는 중이에요. <span class="note">전국 법정동 '+Math.round(PMT.done/PMT.total*100)+'% 반영</span></p></section>';
   const num=v=>Math.round(v).toLocaleString("ko-KR"),KN={m:"민간",p:"공공",j:"정비·조합"},W=Q.W.slice().sort((a,b)=>b.s-a.s),byK={};W.forEach(r=>{byK[r.k]=(byK[r.k]||0)+1;});
   let h=head+'<div class="pmthero"><div class="v"><b>'+num(Q.u)+"세대<small>"+W.length+"곳</small></b><span>"+(W.length?"사업승인 뒤 착공·분양 기록이 없는 30세대 이상 단지"+(W.some(r=>r.est)?" · 일반분양 기준":""):"승인받고 분양을 기다리는 단지가 없어요")+'</span></div><div class="pmtks">'+["m","p","j"].filter(k=>byK[k]).map(k=>'<span class="pmtk">'+KN[k]+" "+byK[k]+"</span>").join("")+"</div></div>";
+  if(W.some(r=>r.lat!=null))h+='<button class="pmtsw" data-pmtpin aria-pressed="'+PMTPIN+'"><span class="sw"></span>📍 지도에 핀 표시<small><span><i></i>번지 위치</span><span><i class="ax"></i>동 중심(대략)</span></small></button>';
   if(W.length){                                                                              // 언제 나오나: 착공 예정(≈분양 시기)을 반기별로
     const now=new Date(),y0=now.getFullYear(),h0=now.getMonth()<6?0:1,B=[];for(let i=0;i<5;i++){const k=y0*2+h0+i;B.push({k,lab:"’"+String(Math.floor(k/2)).slice(2)+(k%2?" 하":" 상"),v:0,n:0});}
     B.push({k:1e9,lab:"그 뒤",v:0,n:0});const TBD={k:-1,lab:"미정",v:0,n:0,tbd:1};
@@ -1780,7 +1788,7 @@ function pmtHtml(c){
   if(W.length){const lim=c.length===2?6:7;h+='<p class="pmtcap">'+(c.length===2?"큰 단지부터":"단지 목록")+"<small>분양 세대 많은 순</small></p>"+W.map((r,i)=>row(r,i,lim)).join("")+(W.length>lim?'<button class="wnmore" data-pmtmore aria-expanded="'+PMTALL+'"><span class="a">'+W.length+'곳 모두 보기</span><span class="b">접기</span></button>':"");}
   if(Q.late.length)h+='<details class="inf pmtlate"><summary>⏳ 착공 예정일이 1년 넘게 지난 곳 '+Q.late.length+"</summary>"+Q.late.slice().sort((a,b)=>b.s-a.s).slice(0,30).map(r=>row(r,0,0)).join("")+'<p class="note">착공 기록이 빠졌거나(이미 공사 중일 수 있어요) 사업이 밀린 곳이에요. 위 숫자와 신호등에는 넣지 않았어요.</p></details>';
   if(!Q.full)h+='<p class="pmtcov">⏳ 이 지역 법정동 '+Q.total.toLocaleString("ko-KR")+"곳 중 "+Q.done.toLocaleString("ko-KR")+"곳까지 받았어요. 다 받으면 단지가 더 늘 수 있어요.</p>";
-  h+='<details class="inf"><summary>ⓘ 어떻게 골랐나</summary><p class="note" style="margin-top:8px">국토교통부 건축HUB의 주택 사업계획승인 기록에서 <b>2019년 이후 승인된 30세대 이상 공동주택</b>을 대지별로 묶은 뒤, ① 착공·사용검사 기록이 있는 곳 ② 청약홈 분양 공고(2020년~)와 주소·블록·이름이 맞는 곳 ③ 준공 예정일이 지났거나 반년 안인 곳 ④ 임대만 짓는 곳을 뺐어요. 남은 곳이 ‘승인은 났는데 아직 분양 공고가 없는 단지’예요.<br><br><b>읽을 때 주의</b> · 착공일이 비어 있는 기록이 많아 이미 공사 중인 단지가 섞일 수 있어요(조합원만 모집했거나 청약홈을 거치지 않은 분양 포함) · 재개발·재건축·조합 사업은 조합원 몫을 빼야 해서, 이미 분양한 같은 종류 단지의 ‘청약홈 공급 세대 ÷ 승인 세대’ 중앙값'+(PMT.jr?"("+Math.round(PMT.jr*100)+"%, "+PMT.jrN+"곳)":"")+'을 곱해 일반분양을 어림했어요(‘약’이 붙은 숫자). 리모델링은 늘어나는 세대만 셌어요 · 승인을 받고도 미뤄지거나 취소되는 사업이 있어요 · 이름은 승인 서류의 이름이라 분양할 때 이름과 달라요 · 법정동마다 따로 받아 최신 승인이 반영되기까지 최대 일주일쯤 걸려요.<br>'+esc(PMT.source||"")+" · "+esc(String(PMT.asof||"").slice(0,10))+" 기준</p></details>";
+  h+='<details class="inf"><summary>ⓘ 어떻게 골랐나</summary><p class="note" style="margin-top:8px">국토교통부 건축HUB의 주택 사업계획승인 기록에서 <b>2019년 이후 승인된 30세대 이상 공동주택</b>을 대지별로 묶은 뒤, ① 착공·사용검사 기록이 있는 곳 ② 청약홈 분양 공고(2020년~)와 주소·블록·이름이 맞는 곳 ③ 준공 예정일이 지났거나 반년 안인 곳 ④ 임대만 짓는 곳을 뺐어요. 남은 곳이 ‘승인은 났는데 아직 분양 공고가 없는 단지’예요.<br><br><b>읽을 때 주의</b> · 착공일이 비어 있는 기록이 많아 이미 공사 중인 단지가 섞일 수 있어요(조합원만 모집했거나 청약홈을 거치지 않은 분양 포함) · 재개발·재건축·조합 사업은 조합원 몫을 빼야 해서, 이미 분양한 같은 종류 단지의 ‘청약홈 공급 세대 ÷ 승인 세대’ 중앙값'+(PMT.jr?"("+Math.round(PMT.jr*100)+"%, "+PMT.jrN+"곳)":"")+'을 곱해 일반분양을 어림했어요(‘약’이 붙은 숫자). 리모델링은 늘어나는 세대만 셌어요 · 승인을 받고도 미뤄지거나 취소되는 사업이 있어요 · 이름은 승인 서류의 이름이라 분양할 때 이름과 달라요 · 법정동마다 따로 받아 최신 승인이 반영되기까지 최대 일주일쯤 걸려요 · 지도 핀은 번지가 있으면 그 자리에, 택지지구 블록처럼 번지가 없으면 동 중심 둘레에 대략 놓았어요(점선 핀).<br>'+esc(PMT.source||"")+" · "+esc(String(PMT.asof||"").slice(0,10))+" 기준</p></details>";
   return h+"</section>";}
 function incHtml(c){
   incLoad();
@@ -2007,7 +2015,7 @@ function viewLive(){
   clearTimeout(vcT);vcT=setTimeout(()=>{if(LVB&&!down&&!zraf){applyVB();drawLabels();}},350);}   // 혹시 멈춘 채 남으면 정리
 function viewCommit(){applyVB();}
 /* --u(글씨·핀을 화면 크기 그대로 두는 배율)는 그걸 쓰는 층에만 건다: 지도 타일·지역 면까지 다시 계산하지 않게 */
-const UG=[gLbl,$("#gPoi"),gPin,$("#gPark"),$("#gRad"),$("#gPrc"),$("#gSite")];
+const UG=[gLbl,$("#gPoi"),gPin,$("#gPmt"),$("#gPmtL"),$("#gPark"),$("#gRad"),$("#gPrc"),$("#gSite")];
 function applyVB(){if(LVB){LVB=null;svg.style.transform="";}svg.setAttribute("viewBox",vb.map(n=>n.toFixed(2)).join(" "));if(typeof tileShow==="function")tileShow();const uu=unit().toFixed(4);if(uu!==applyVB.u){applyVB.u=uu;UG.forEach(g=>g.style.setProperty("--u",uu));}if(typeof tileQueue==="function")tileQueue();if(typeof poiQueue==="function")poiQueue();if(!applyVB.q){applyVB.q=1;setTimeout(()=>{applyVB.q=0;mapNav();},180);}}
 function flyTo(t,ms){
   cancelAnimationFrame(anim);if(typeof zoomStop==="function")zoomStop();
@@ -4362,7 +4370,7 @@ function poiEl(o,nm,lab,k){
   g.addEventListener("pointerleave",()=>{tip.hidden=true;});
   return o._c[key]=g;}
 function poiDraw(){
-  parkDraw();const vis=poiVisible();$("#zpoi").classList.toggle("on",vis);
+  parkDraw();pmtPins();const vis=poiVisible();$("#zpoi").classList.toggle("on",vis);
   if(!PG){gPoi.textContent="";PG={ln:el("g",{class:"plines2"},gPoi),0:el("g",{},gPoi),1:el("g",{},gPoi),2:el("g",{},gPoi),3:el("g",{},gPoi)};}
   const clear=()=>{for(const k in PG)poiSync(PG[k],[]);};
   if(!vis){clear();return;}const P=poiLoad();if(!P){clear();return;}
@@ -4463,6 +4471,35 @@ let SITEFORM=null;                                          // 지금 쓰는 추
 const siteSave=()=>{try{localStorage.setItem("mh_sites",JSON.stringify(SITES));localStorage.setItem("mh_siteshow",SITESHOW?"1":"0");}catch(e){}};
 const siteAt=(lon,lat)=>SITES.find(s=>kmTo({lon,lat},s.lon,s.lat)<.05);
 const eokIn=v=>{const x=parseFloat(String(v||"").replace(/[^0-9.]/g,""));return x>0?x:null;};
+/* 🚧 분양 대기 단지 핀: 번지로 찾은 곳은 찬 점, 번지가 없어 동 중심에 놓은 곳은 점선 점. 크기 = 분양 세대. 전국을 한눈에 볼 땐 그리지 않는다 */
+function pmtPts(){if(PMTPTS)return PMTPTS;PMTPTS=[];if(!PMT)return PMTPTS;
+  Object.keys(PMT.by).forEach(g=>{(PMT.by[g]||[]).forEach(r=>{if(r[9]||r[12]==null||r[13]==null)return;const p=poiXY(r[13],r[12]);PMTPTS.push({g,x:p[0],y:p[1],n:r[0],d:r[1],w:r[2],h:r[3],s:r[4],ap:r[5],st:r[6],k:r[8],est:r[11]||0,ax:r[14]||0});});});
+  PMTPTS.sort((a,b)=>b.s-a.s);return PMTPTS;}
+function pmtPins(){const G=$("#gPmt"),GL=$("#gPmtL");if(!G)return;G.textContent="";GL.textContent="";if(!PMTPIN||!PMT||state.view==="cy"||metric()==="cy")return;
+  const W=Math.max(1,svgSize().width),k=W/vb[2]*180/111.32;if(!state.sido&&k<3)return;             // k: 화면 1km가 몇 px인지 · 전국을 한눈에 볼 땐 그리지 않는다
+  const mx=vb[2]*.02,my=vb[3]*.02,u=unit(),sm=MOB.matches,far=!state.sgg&&k<12,KN={m:"민간",p:"공공",j:"정비·조합"},num=v=>Math.round(v).toLocaleString("ko-KR");
+  const own=o=>state.sgg?o.g===state.sgg:!state.sido||o.g.slice(0,2)===state.sido;                    // 지금 보는 지역의 단지인가
+  const L=pmtPts().filter(o=>o.x>=vb[0]-mx&&o.x<=vb[0]+vb[2]+mx&&o.y>=vb[1]-my&&o.y<=vb[1]+vb[3]+my&&((!far&&k>=6)||own(o))).slice(0,500);   // 멀리서 볼 땐 지금 보는 지역 것만(시도는 작은 점으로 지역 이름 밑에), 가까이 보면 이웃 지역도 흐리게
+  L.forEach(o=>{o._r=far?Math.max(2.8,Math.min(6,2+Math.sqrt(o.s)/11)):own(o)?Math.max(4,Math.min(9.5,3+Math.sqrt(o.s)/6.5)):Math.max(3.2,Math.min(7,2.4+Math.sqrt(o.s)/9));});
+  const boxes=PINBOX.map(b=>b.slice()).concat(L.map(o=>[o.x/u-o._r,o.y/u-o._r,o._r*2,o._r*2]));         // 이름표는 동 말풍선·단지 핀·다른 점을 피해서 놓는다
+  const free=(x,y,w,h)=>{if(boxes.some(b=>x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1]))return false;boxes.push([x,y,w,h]);return true;};
+  let labs=sm?8:18;
+  L.forEach(o=>{const r=o._r,nm=pmtName(o),units=(o.est?"약 ":"")+num(o.s)+"세대",mine=own(o);
+    const t=el("g",{class:"pmtp"+(o.ax?" ax":"")+(mine?"":" off"),role:"button",tabindex:"0","aria-label":"분양 대기 "+nm+" "+units+(o.ax?" (위치는 동 중심)":""),style:"transform:translate("+o.x.toFixed(3)+"px,"+o.y.toFixed(3)+"px) scale(var(--u,1))"},far?GL:G);
+    el("circle",{class:"c",r:r.toFixed(1)},t);
+    if(labs>0&&mine&&(state.sgg?k>=6:k>=14)){const sn=nm.length>10?nm.slice(0,9)+"…":nm,tw=[...sn+" "+num(o.s)].reduce((w,ch)=>w+(/[\x00-\x7f]/.test(ch)?6.4:11),0)+14,X=o.x/u,Y=o.y/u;
+      let at=[[r+4,-9],[-(r+4)-tw,-9],[-tw/2,-r-23],[-tw/2,r+5]].find(q=>free(X+q[0]-1,Y+q[1]-1,tw+2,20)),lead=false;
+      if(!at)for(const d of [30,52,76,102,130]){                                           // 바로 옆이 막혀 있으면 조금 떨어진 빈자리에 놓고 선으로 잇는다
+        at=[-25,25,155,205,-65,65,115,245,0,180,90,270].map(a=>[d*Math.cos(a*Math.PI/180)*(1+tw/160)-tw/2,d*Math.sin(a*Math.PI/180)-9]).find(q=>free(X+q[0]-1,Y+q[1]-1,tw+2,20));if(at){lead=true;break;}}
+      if(at){labs--;if(lead)el("line",{class:"pmtld",x1:0,y1:0,x2:(at[0]+tw/2).toFixed(1),y2:(at[1]+9).toFixed(1),style:"transform:translate("+o.x.toFixed(3)+"px,"+o.y.toFixed(3)+"px) scale(var(--u,1))"},GL);   // 잇는 선은 말풍선·단지 핀 밑으로
+        const lb=el("g",{transform:"translate("+at[0].toFixed(1)+","+at[1].toFixed(1)+")"},t);el("rect",{class:"lb",x:0,y:0,width:tw,height:18,rx:9},lb);
+        const tx=el("text",{class:"lt",x:7,y:9.5},lb);tx.textContent=sn+" ";el("tspan",{},tx).textContent=num(o.s);}}
+    const open=e=>{if(e){e.stopPropagation();e.preventDefault();}if(dragged)return;tip.hidden=true;
+      if(sm||(e&&e.pointerType==="touch"))toast("🚧 "+esc(nm)+" · "+units+(o.st?" · 착공 예정 "+ymS(o.st):""));
+      if(state.sgg!==o.g){navPush();go(o.g);}else{const sec=document.querySelector(".drawer .pmt");if(sec)sec.scrollIntoView({block:"start",behavior:REDUCED?"auto":"smooth"});}};
+    t.addEventListener("click",open);t.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")open(e);});
+    t.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tip.innerHTML="<b>🚧 "+esc(nm)+"</b><br>"+esc(shortN(o.g))+" "+esc(o.d)+" · "+KN[o.k]+" · "+units+(o.est||o.s<o.h?" <span>(전체 "+num(o.h)+")</span>":"")+"<br>"+(o.st?"착공 예정 "+ymS(o.st):"승인 "+ymS(o.ap))+(o.ax?"<br><span>번지가 없어 동 중심에 놓았어요(대략)</span>":"")+(state.sgg!==o.g?"<br><span>누르면 이 시군구로</span>":"");placeTip(e);});
+    t.addEventListener("pointerleave",()=>{tip.hidden=true;});});}
 function drawSites(){const g=$("#gSite");if(!g)return;g.textContent="";if(!SITESHOW||state.view==="cy")return;
   SITES.forEach(s=>{const xy=poiXY(s.lon,s.lat),t=el("g",{class:"site",role:"button",tabindex:"0","aria-label":s.n+" 분양가 가늠 열기",style:"transform:translate("+xy[0].toFixed(3)+"px,"+xy[1].toFixed(3)+"px) scale(var(--u,1))"},g);
     el("path",{d:"M0 0 L0 -26",class:"sitep2"},t);el("path",{d:"M0 -26 L16 -21 L0 -16 Z",class:"sitef"},t);el("circle",{r:3.2,class:"sited"},t);
@@ -4567,6 +4604,7 @@ document.addEventListener("click",e=>{
   const lm=e.target.closest("[data-ladm],[data-ladr],[data-ladmode],[data-ladfirst]");if(lm){if(lm.hasAttribute("data-ladr"))LAD={home:LAD.home,rhome:LAD.rhome,mode:LAD.mode,tgt:LAD.tgt,units:LAD.units};else if(lm.dataset.ladmode)LAD.mode=lm.dataset.ladmode;else if(lm.dataset.ladfirst)LAD.first=+lm.dataset.ladfirst;else{LAD.mult=+lm.dataset.ladm;delete LAD.inc;}ladSave();const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   if(e.target.closest("[data-timwreset]")){TIM_K.forEach(k=>delete LAD[k]);ladSave();const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
   const jf=e.target.closest("[data-janfirst]");if(jf){LAD.jfirst=+jf.dataset.janfirst;ladSave();const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
+  const pp=e.target.closest("[data-pmtpin]");if(pp){PMTPIN=!PMTPIN;try{localStorage.setItem("mh_pmtpin",PMTPIN?"1":"0");}catch(x){}pp.setAttribute("aria-pressed",String(PMTPIN));pmtPins();return;}
   const pm=e.target.closest("[data-pmtmore]");if(pm){PMTALL=pm.closest(".pmt").classList.toggle("all");pm.setAttribute("aria-expanded",String(PMTALL));return;}
   const wm=e.target.closest("[data-wnmore]");if(wm){WNALL=wm.closest(".wn").classList.toggle("all");wm.setAttribute("aria-expanded",String(WNALL));return;}
   const plm=e.target.closest("[data-plgmore]");if(plm){state.plgMore=plm.dataset.plgmore||null;const st=drawer.scrollTop;renderDrawer();drawer.scrollTop=st;return;}
