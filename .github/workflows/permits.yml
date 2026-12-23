@@ -27,7 +27,7 @@ concurrency:
 jobs:
   permits:
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ fromJSON(inputs.minutes || '45') + 20 }}
+    timeout-minutes: 330           # 받는 시간은 수집기가 스스로 지킨다(아래 PERMIT_MINUTES, 최대 300분)
     outputs:
       changed: ${{ steps.save.outputs.changed }}
     steps:
