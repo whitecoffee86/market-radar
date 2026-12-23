@@ -325,9 +325,11 @@ def derive(rows):
         us = main["us"] or max((t["us"] for t in fam), default="")
         ob = 1 if us and us < main["ap"] else 0                    # 준공 예정일이 마지막 승인보다 앞 → 옛 일정(다시 승인받은 사업이거나, 다 짓고 난 뒤의 변경)
         la = 1 if any((t["st"] and t["st"] >= start) or (t["ud"] and t["ud"] >= start) for t in v) else 0     # 대지 전체에서 승인 뒤 착공·사용검사가 적힌 줄이 있나
+        old_cut = year_add(start, -8)
+        re_ = 1 if any((t["hh"] >= MIN_HH and t["ap"] and t["ap"] < old_cut) or (t["ud"] and t["ud"] < old_cut) for t in v) else 0   # 같은 대지에 오래된 단지 기록 → 재건축·리모델링
         out.append({"k": k, "pk": [t["pk"] for t in sorted(fam, key=lambda t: (t["ap"], t["cr"]), reverse=True)][:4], "n": (good or names or [""])[0],
                     "h": main["hh"], "dn": main["dn"], "a0": start, "a1": main["ap"], "ss": "" if ob and ss < main["ap"] else ss,
-                    "st": st, "us": "" if ob else us, "ud": ud, "ob": ob, "la": la, "gb": main["gb"], "bun": main["bun"], "ji": main["ji"],
+                    "st": st, "us": "" if ob else us, "ud": ud, "ob": ob, "la": la, "re": re_, "gb": main["gb"], "bun": main["bun"], "ji": main["ji"],
                     "sp": (main["sp"] + " " + main["bl"] + " " + main["lot"]).strip(), "tk": toks.get(k) or ""})
     return out
 
@@ -358,7 +360,7 @@ def zone_words(sp, place):
 
 
 class Sold:
-    """청약홈 공고 색인. match(lot, geo, 법정동 이름) → 맞는 공고 이름 또는 None"""
+    """청약홈 공고 색인. match(lot, geo, 법정동 이름) → 맞는 공고({'name','units',…}) 또는 None"""
 
     def __init__(self, apts):
         self.by = collections.defaultdict(list)
@@ -368,7 +370,7 @@ class Sold:
                 continue
             addr, name = s_(a.get("addr")), s_(a.get("name"))
             text = (addr + " " + name).upper()
-            self.by[g].append({"name": name, "addr": addr, "text": text, "units": a.get("units") or 0, "nn": norm_name(name),
+            self.by[g].append({"name": name, "addr": addr, "text": text, "units": a.get("units") or 0, "nn": norm_name(name), "id": a.get("id"),
                                "toks": set(filter(None, [block_token(x) for x in re.findall(r"[A-Z가-힣]{0,4}\s?-?\s?\d+(?:\s?-\s?\d+)?(?:\(\d+\))?\s?(?:BL|B/L|블록|블럭|블락)", text)]))})
 
     @staticmethod
@@ -392,13 +394,13 @@ class Sold:
             in_dong = any(d and d in a["addr"] for d in dongs)
             near = a["units"] and h and abs(a["units"] - h) <= max(3, 0.05 * h)
             if lot.get("bun") not in (None, "", "0000") and in_dong and int(lot["bun"]) in self.jibun_after(a["addr"], dong):
-                return a["name"]
+                return a
             if lot.get("tk") and lot["tk"] in a["toks"] and (in_dong or near or any(w in a["text"] for w in zw)):
-                return a["name"]
+                return a
             if len(nn) >= 5 and a["nn"] and (nn == a["nn"] or (min(len(nn), len(a["nn"])) >= 6 and (nn in a["nn"] or a["nn"] in nn) and (in_dong or near))):
-                return a["name"]
+                return a
             if in_dong and a["units"] and h >= 100 and abs(a["units"] - h) <= 2:
-                return a["name"]
+                return a
         return None
 
 
@@ -407,7 +409,7 @@ def cy_notices(key):
     out = []
     try:
         full = json.loads((DATA / "cheongyak_full.json").read_text(encoding="utf-8"))
-        out += [{"geo": a.get("geo"), "name": a.get("name"), "addr": a.get("addr"), "units": a.get("units")} for a in full.get("apt") or []]
+        out += [{"geo": a.get("geo"), "name": a.get("name"), "addr": a.get("addr"), "units": a.get("units"), "id": a.get("id")} for a in full.get("apt") or []]
         geo_by_id = {a.get("id"): a.get("geo") for a in full.get("apt") or []}
         out += [{"geo": geo_by_id.get(r.get("apt")), "name": r.get("name"), "addr": "", "units": 0} for r in full.get("renotice") or [] if geo_by_id.get(r.get("apt"))]
     except (OSError, ValueError):
@@ -443,7 +445,7 @@ JOHAP_NAME = re.compile(r"재건축|재개발|정비|조합|가로주택|리모�
 
 def classify(lot, split, sold, today):
     """→ (상태, 종류). 상태: wait 대기 · late 착공 예정일이 1년 넘게 지남 · sold 분양함 · built 착공·준공 · stale 낡은 기록 · rent 임대"""
-    kind = "j" if JOHAP_NAME.search(lot["n"] + lot["sp"]) else "p" if PUB_NAME.search(lot["n"]) else "m"
+    kind = "j" if JOHAP_NAME.search(lot["n"] + lot["sp"]) or lot.get("re") else "p" if PUB_NAME.search(lot["n"]) else "m"
     if RENT_NAME.search(lot["n"]) and "분양" not in lot["n"]:
         return "rent", "r"
     if split:
@@ -500,6 +502,7 @@ def build(state, codes, geo_of, sold, today):
     cov = collections.defaultdict(lambda: [0, 0])
     cnt = collections.Counter()
     dong = state.get("dong") or {}
+    ratios = []                                    # 정비·조합 사업: 청약홈 공급 세대 ÷ 승인 세대(이미 분양한 곳에서)
     for code, name in codes.items():
         g = geo_of.get(code[:5])
         if not g:
@@ -515,20 +518,33 @@ def build(state, codes, geo_of, sold, today):
             hit = sold.match(lot, g, place) if sold else None
             status, kind = classify(lot, split, hit, today)
             cnt[status] += 1
+            if status == "sold" and kind == "j" and hit and hit.get("units") and lot["h"] >= 100 and JOHAP_NAME.search(lot["n"] + lot["sp"]) and hit["units"] <= lot["h"]:
+                ratios.append(hit["units"] / lot["h"])
             if status not in ("wait", "late"):
                 continue
             tail = " ".join(place.split(" ")[-2:] if re.search(r"(읍|면)$", (place.split(" ") + ["", ""])[-2]) else place.split(" ")[-1:])
             where = lot["sp"] if lot["bun"] in ("", "0000") else (str(int(lot["bun"])) + ("-" + str(int(lot["ji"])) if lot["ji"] not in ("", "0000") and int(lot["ji"]) else "") + "번지")
             sale = min(lot["h"], split[0] + split[1]) if split and (split[0] + split[1]) > 0 else lot["h"]
-            by[g].append([lot["n"], tail, where, lot["h"], sale, ym(lot["a1"]), ym(lot["ss"]) if lot["ss"] >= lot["a1"] else "", ym(lot["us"]), kind, 1 if status == "late" else 0, 1 if split else 0])
+            remodel = 1 if split and kind == "j" and sale <= 0.5 * lot["h"] else 0      # 늘어나는 세대만 분양 → 그대로 둔다
+            by[g].append([lot["n"], tail, where, lot["h"], sale, ym(lot["a1"]), ym(lot["ss"]) if lot["ss"] >= lot["a1"] else "", ym(lot["us"]), kind, 1 if status == "late" else 0, 1 if split else 0,
+                          0 if remodel or kind != "j" else 1])
+    ratios.sort()
+    jr = round(ratios[len(ratios) // 2], 2) if len(ratios) >= 15 else None
     for g in by:
-        by[g].sort(key=lambda r: (r[9], -r[3]))
+        for r in by[g]:
+            if r[11] and jr:
+                r[4] = int(round(r[4] * jr))          # 일반분양 추정
+            else:
+                r[11] = 0
+        by[g].sort(key=lambda r: (r[9], -r[4]))
     done = sum(v[0] for v in cov.values())
     total = sum(v[1] for v in cov.values())
     return {"v": 1, "asof": today.isoformat(timespec="seconds"), "source": "국토교통부 건축HUB 주택인허가정보 · 한국부동산원 청약홈",
             "note": "2019년 이후 사업계획승인을 받은 30세대 이상 공동주택 가운데, 착공·사용검사 기록과 청약홈 분양 공고가 없고 준공 예정일이 아직 먼 곳. "
-                    "착공일이 비어 있는 기록이 있어 이미 공사 중인 곳이 섞일 수 있음. 임대만 짓는 곳은 뺌.",
-            "cols": ["name", "dong", "where", "hh", "sale", "apprv", "startPlan", "donePlan", "kind", "late", "split"],
+                    "착공일이 비어 있는 기록이 있어 이미 공사 중인 곳이 섞일 수 있음. 임대만 짓는 곳은 뺌. "
+                    "재개발·재건축·조합 사업(est=1)의 sale 은 이미 분양한 같은 종류 단지의 '청약홈 공급 세대 ÷ 승인 세대' 중앙값(jr)을 곱한 일반분양 추정.",
+            "cols": ["name", "dong", "where", "hh", "sale", "apprv", "startPlan", "donePlan", "kind", "late", "split", "est"],
+            "jr": jr, "jrN": len(ratios),
             "kinds": {"m": "민간", "p": "공공", "j": "정비·조합·리모델링"},
             "done": done, "total": total, "cov": {g: v for g, v in cov.items()}, "by": dict(by), "count": dict(cnt)}
 
@@ -675,7 +691,8 @@ def main():
     save("permits.json", out)
     n_wait = sum(1 for v in out["by"].values() for r in v if not r[9])
     n_late = sum(1 for v in out["by"].values() for r in v if r[9])
-    log(f"법정동 {out['done']:,}/{out['total']:,}개({out['done'] / max(1, out['total']) * 100:.0f}%) 반영 · 사업 분류 {out['count']} · 분양 대기 {n_wait:,}곳 · 예정일 지난 곳 {n_late:,}곳")
+    log(f"법정동 {out['done']:,}/{out['total']:,}개({out['done'] / max(1, out['total']) * 100:.0f}%) 반영 · 사업 분류 {out['count']} · 분양 대기 {n_wait:,}곳 · 예정일 지난 곳 {n_late:,}곳"
+        f" · 정비·조합 일반분양 비율 {out['jr']}(표본 {out['jrN']}곳)")
     if os.environ.get("PERMIT_SHOW"):
         for g in os.environ["PERMIT_SHOW"].split(","):
             log(f"── {g} ({out['cov'].get(g)})")
@@ -690,7 +707,7 @@ def main():
                     split = next((dong[p] for p in lot["pk"] if p in dong and sum(dong[p]) > 0), None)
                     hit = sold.match(lot, g, codes[code])
                     log(f"   [{classify(lot, split, hit, today)[0]}] {codes[code].split(' ')[-1]} {lot['n'] or lot['sp']} {lot['h']}세대 승인 {lot['a0']}~{lot['a1']} 착공예정 {lot['ss']} 착공 {lot['st']} "
-                        f"준공예정 {lot['us']} 사용검사 {lot['ud']} · {lot['k']} · 세대 {split} · 공고 {hit}")
+                        f"준공예정 {lot['us']} 사용검사 {lot['ud']} · {lot['k']} · 세대 {split} · 공고 {hit and hit['name']}")
 
 
 if __name__ == "__main__":

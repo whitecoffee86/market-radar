@@ -50,9 +50,11 @@ rows = [
     row(14, 500, "20200101", "다 지은 단지", bun="0500", ss="20200601", us="20230101"),
     row(15, 500, "20250101", "다 지은 단지", bun="0500"),                                                                    # 다 짓고 난 뒤의 변경 승인
     row(16, 0, "20250301", "", bun="0500", pu=" ", ud="20250401"),                                                         # 같은 대지에 사용검사가 적힌 줄
+    row(17, 1001, "19960501", "강변아파트", bun="0600", ud="19980301"),                                                      # 옛 단지
+    row(18, 1113, "20260301", "강변아파트", bun="0600", ss="20290601", us="20330101"),                                       # 같은 대지에 새 승인(이름만으로는 재건축·리모델링인지 모름)
 ]
 lots = {l["k"]: l for l in P.derive(rows)}
-assert set(lots) == {"J0152-0000", "BA7", "B주복2", "BA8", "J0930-0000", "BA25", "BA15", "J0707-0001", "BA30", "J0500-0000"}, sorted(lots)
+assert set(lots) == {"J0152-0000", "BA7", "B주복2", "BA8", "J0930-0000", "BA25", "BA15", "J0707-0001", "BA30", "J0500-0000", "J0600-0000"}, sorted(lots)
 assert lots["BA15"]["a0"] == "20181231" and lots["BA15"]["a1"] == "20260202" and lots["BA15"]["pk"][0] == "10", lots["BA15"]
 assert lots["J0930-0000"]["st"] == "20231006" and lots["BA7"]["h"] == 1335 and lots["BA7"]["tk"] == "A7"
 
@@ -65,8 +67,8 @@ sold = P.Sold([
 ])
 place = "경기도 양주시 덕계동"
 m = {k: sold.match(l, "31260", place) for k, l in lots.items()}
-assert m["J0152-0000"] and "지웰" in m["J0152-0000"], m
-assert m["BA8"] and "로제비앙" in m["BA8"], m
+assert m["J0152-0000"] and "지웰" in m["J0152-0000"]["name"], m
+assert m["BA8"] and "로제비앙" in m["BA8"]["name"] and m["BA8"]["units"] == 361, m
 assert m["BA7"] is None and m["B주복2"] is None and m["J0707-0001"] is None and m["BA15"] is None, m
 
 # ④ 분류
@@ -78,6 +80,7 @@ assert st["BA25"] == ("stale", "p") and st["BA30"] == ("rent", "r"), st
 assert st["J0707-0001"] == ("late", "m"), st
 assert st["BA15"] == ("late", "m") and lots["BA15"]["us"] == "", st           # 옛 일정은 지났고 2026년에 다시 승인만 → 확실하지 않은 쪽
 assert st["J0500-0000"][0] == "built", st
+assert lots["J0600-0000"]["re"] == 1 and lots["BA7"]["re"] == 0 and st["J0600-0000"] == ("wait", "j"), (lots["J0600-0000"], st["J0600-0000"])   # 옛 단지가 있던 대지 → 정비 쪽
 
 # ⑤ 동별개요 세대 나누기
 sp = P.split_of([{"mgmHsrgstPk": "2", "hhldCntCvlLotou": 500}, {"mgmHsrgstPk": "2", "hhldCntCvlLotou": 513, "hhldCntPubRentTot": 0, "hhldCntCvlRent": 322},
@@ -89,9 +92,11 @@ state = {"v": P.STATE_V, "codes": {"4163011600": {"d": "20261223", "n": len(rows
 out = P.build(state, {"4163011600": "경기도 양주시 덕계동", "4163011700": "경기도 양주시 회정동"}, {"41630": "31260"}, sold, today)
 assert out["done"] == 1 and out["total"] == 2 and out["cov"]["31260"] == [1, 2], out["cov"]
 L = out["by"]["31260"]
-assert [r[0] for r in L] == ["양주회천지구 A7블록 공동주택", "양주 회천지구 주복2BL 공동주택", "양주덕계[양주회천A-15BL]", "양주시 덕계지구 공동주택"], [r[0] for r in L]
+assert [r[0] for r in L] == ["강변아파트", "양주 회천지구 주복2BL 공동주택", "양주회천지구 A7블록 공동주택", "양주덕계[양주회천A-15BL]", "양주시 덕계지구 공동주택"], [r[0] for r in L]   # 분양 세대 많은 순, 예정일 지난 곳은 뒤
+L = L[1:]
 assert [r[9] for r in L] == [0, 0, 1, 1], L
-assert L[0][1] == "덕계동" and L[0][3] == 1335 and L[0][4] == 1013 and L[0][5] == "202610" and L[0][6] == "202705" and L[0][9] == 0 and L[0][10] == 1, L[0]
+assert L[1][1] == "덕계동" and L[1][3] == 1335 and L[1][4] == 1013 and L[1][5] == "202610" and L[1][6] == "202705" and L[1][9] == 0 and L[1][10] == 1 and L[1][11] == 0, L[1]
+assert out["jr"] is None and out["jrN"] == 0, (out["jr"], out["jrN"])
 assert L[3][2] == "707-1번지" and L[3][9] == 1, L[3]
 assert out["count"]["sold"] == 2 and out["count"]["rent"] == 1, out["count"]
 
@@ -106,4 +111,11 @@ assert P.classify(dict(lot, n="용인 상현 LH매입임대주택", h=96), [96, 
 assert P.classify(dict(lots["BA7"], a1="20251201", ss="20250901", us="20281201"), None, None, today)[0] == "wait"       # 승인보다 앞선 착공 예정일은 안 본다
 assert P.classify(dict(lots["BA7"], a1="20240101", ss="", us="20290101"), None, None, today)[0] == "wait"
 assert P.classify(dict(lots["BA7"], a1="20230101", ss="", us=""), None, None, today)[0] == "late"
+# ⑨ 정비·조합: 이미 분양한 같은 종류 단지의 '공급 ÷ 승인 세대' 중앙값으로 일반분양을 어림한다
+jl = [dict(lots["J0707-0001"], k="J%04d-0000" % i, bun="%04d" % i, ji="0000", n="시험%d구역 주택재개발 정비사업" % i, h=1000, a1="20240101", ss="20240601", us="20290101", pk=["j%d" % i]) for i in range(1, 17)]
+jl.append(dict(lots["BA7"], k="J0999-0000", bun="0999", ji="0000", n="대기구역 주택재개발 정비사업", h=2000, pk=["jw"], tk=""))
+sold_j = P.Sold([{"geo": "31260", "name": "시험%d구역 자이" % i, "addr": "경기도 양주시 덕계동 %d번지 일원" % i, "units": 300 + 10 * i} for i in range(1, 17)])
+outj = P.build({"v": P.STATE_V, "codes": {"4163011600": {"d": "20261223", "n": 1, "lots": jl}}, "dong": {}}, {"4163011600": "경기도 양주시 덕계동"}, {"41630": "31260"}, sold_j, today)
+assert outj["jrN"] == 16 and outj["jr"] == 0.39, (outj["jr"], outj["jrN"])
+assert outj["by"]["31260"] == [["대기구역 주택재개발 정비사업", "덕계동", "999번지", 2000, 780, "202610", "202705", "203008", "j", 0, 0, 1]], outj["by"]
 print("permits 시험 통과:", len(lots), "개 대지 ·", {k: v[0] for k, v in st.items()})
