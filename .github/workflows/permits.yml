@@ -1,0 +1,78 @@
+name: 주택 사업승인(분양 대기 단지) 받기
+
+on:
+  schedule:
+    - cron: "43 19 * * *"          # 매일 04:43 (한국 시간). 법정동이 2만 개라 하루에 다 못 받고, 받은 데까지 적어 두었다가 이어 받는다
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "몇 분 동안 받을지 (5~300)"
+        default: "45"
+      only:
+        description: "이 시군구만 받기(법정동 코드 앞자리, 쉼표로 여럿) — 비우면 전국을 차례대로"
+        default: ""
+      show:
+        description: "기록에 목록을 찍어 볼 시군구(지도 코드, 쉼표로 여럿)"
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: permits                   # 매일 수집과 다른 브랜치(permits)에 쓰므로 따로 돈다
+  cancel-in-progress: false
+
+jobs:
+  permits:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(inputs.minutes || '45') + 20 }}
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 지난 파일 가져오기
+        # 받은 데까지의 기록과 결과는 permits 브랜치에 한 벌만 둔다. 청약홈 공고는 data 브랜치에서 읽기만 한다.
+        run: |
+          rm -rf pdata data && mkdir pdata data
+          if git ls-remote --exit-code --heads origin permits >/dev/null 2>&1; then
+            git fetch --quiet --depth 1 origin permits
+            echo "P_OLD=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+            git archive FETCH_HEAD | tar -x -C pdata
+            echo "지난 파일: $(du -sh pdata | cut -f1)"
+          fi
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --quiet --depth 1 origin data
+            git show FETCH_HEAD:cheongyak_full.json > data/cheongyak_full.json || rm -f data/cheongyak_full.json
+          fi
+      - name: 시험
+        run: python collect/test_permits.py
+      - name: 건축HUB 주택인허가정보 → 분양 대기 단지
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          PERMIT_MINUTES: ${{ inputs.minutes || '45' }}
+          PERMIT_ONLY: ${{ inputs.only }}
+          PERMIT_SHOW_ALL: ${{ inputs.show }}
+        run: python collect/permits.py
+      - name: 저장
+        id: save
+        run: |
+          export GIT_INDEX_FILE="$RUNNER_TEMP/permits.index"
+          git --work-tree=pdata add -A .
+          tree=$(git write-tree)
+          if [ -n "$P_OLD" ] && [ "$tree" = "$(git rev-parse "$P_OLD^{tree}")" ]; then
+            echo "바뀐 것이 없습니다."; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          commit=$(git -c user.name="market-radar-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                   commit-tree "$tree" -m "permits: 주택 사업승인 $(TZ=Asia/Seoul date '+%F %H:%M')")
+          git push --quiet --force origin "$commit:refs/heads/permits"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: permits
+    if: ${{ needs.permits.outputs.changed == 'true' }}
+    uses: ./.github/workflows/pages.yml

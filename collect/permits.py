@@ -1,0 +1,647 @@
+#!/usr/bin/env python3
+"""주택 사업계획승인 → '승인은 났는데 아직 분양 공고가 없는 단지' → pdata/permits.json
+
+자료: 국토교통부 건축HUB 주택인허가정보(공공데이터포털). 법정동마다 따로 물어야 하고 한 번에 100줄만 준다.
+법정동이 2만 개라 한 번에 다 못 받는다 → 정해진 시간만큼 받고, 어디까지 받았는지 적어 두었다가 다음 실행에서 잇는다.
+
+ 1) 법정동 코드표 — 행정표준코드관리시스템(code.go.kr) '법정동코드 전체자료'(지금 쓰는 코드만). 30일에 한 번.
+ 2) 법정동의 기본개요(getHpBasisOulnInfo)를 끝까지 받아 대지(지번·블록)별로 묶고, 2019년 이후 승인된 30세대 이상
+    공동주택만 남긴다. 순서: 한 번도 안 받은 곳(동·읍·면 → 리) → 오래된 곳(승인 단지가 있는 곳 7일, 없는 곳 45일).
+ 3) 대기 후보의 동별개요(getHpDongOulnInfo)로 민간분양·공공분양·임대 세대를 나눈다.
+ 4) 청약홈 분양 공고(2020년~)와 주소·블록·이름을 맞춰 이미 분양한 단지를 뺀다.
+ 5) 남은 것 = 승인 뒤 착공·사용검사 기록이 없고, 준공 예정일이 아직 먼 단지 → 시군구(지도 코드)별 목록.
+
+이 자료의 한계(화면에도 적는다): 착공일이 비어 있는 줄이 많다(LH·일부 민간). 그래서 착공일만 믿지 않고 청약홈 공고와
+맞춰 거르고, 착공 예정일이 1년 넘게 지난 곳은 '기록이 빠졌거나 밀린 곳'으로 따로 센다.
+
+환경 변수
+  DATA_GO_KR_KEY   공공데이터포털 키
+  PERMIT_MINUTES   이번 실행에서 받을 시간(분, 기본 45)      PERMIT_WORKERS  동시에 묻는 수(기본 12)
+  PERMIT_ONLY      시군구 코드 앞자리(쉼표로 여럿) — 이 곳만 받기(시험)   PERMIT_FIRST  먼저 받을 시군구 코드 앞자리
+  PERMIT_DIR, PERMIT_DATA_DIR, PERMIT_NOW, PERMIT_API_BASE, PERMIT_CODE_URL  시험용
+키와 키가 들어간 주소는 출력하지 않는다.
+"""
+import collections
+import concurrent.futures as cf
+import datetime as dt
+import io
+import json
+import os
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+OUT = Path(os.environ.get("PERMIT_DIR") or HERE.parent / "pdata")
+DATA = Path(os.environ.get("PERMIT_DATA_DIR") or HERE.parent / "data")
+BASE = (os.environ.get("PERMIT_API_BASE") or "https://apis.data.go.kr/1613000/HsPmsHubService").rstrip("/") + "/"
+CODE_URL = os.environ.get("PERMIT_CODE_URL") or "https://www.code.go.kr/etc/codeFullDown.do"
+MINUTES = float(os.environ.get("PERMIT_MINUTES") or 45)
+WORKERS = int(os.environ.get("PERMIT_WORKERS") or 12)
+ONLY = tuple(x.strip() for x in (os.environ.get("PERMIT_ONLY") or "").split(",") if x.strip())
+FIRST = tuple(x.strip() for x in (os.environ.get("PERMIT_FIRST") or "41,11,28").split(",") if x.strip())
+KST = dt.timezone(dt.timedelta(hours=9))
+MIN_APPRV = "20190101"          # 이보다 전에 승인된 사업은 보지 않는다
+MIN_HH = 30
+FRESH_HIT, FRESH_NONE = 7, 45   # 다시 받는 주기(일): 승인 단지가 있는 법정동 / 없는 법정동
+MAX_PAGES = 80
+STATE_V = 2
+
+lock = threading.Lock()
+stop = threading.Event()
+stat = collections.Counter()
+
+
+def log(m):
+    print(m, flush=True)
+
+
+def now():
+    s = os.environ.get("PERMIT_NOW")
+    return dt.datetime.fromisoformat(s).replace(tzinfo=KST) if s else dt.datetime.now(KST)
+
+
+def ymd(d=None):
+    return (d or now()).strftime("%Y%m%d")
+
+
+def days_since(s, today=None):
+    try:
+        return ((today or now()).date() - dt.date(int(s[:4]), int(s[4:6]), int(s[6:8]))).days
+    except (ValueError, TypeError):
+        return 10 ** 6
+
+
+def load(name, default=None):
+    try:
+        return json.loads((OUT / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {} if default is None else default
+
+
+def save(name, obj):
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = OUT / (name + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(OUT / name)
+
+
+def get_key():
+    k = (os.environ.get("DATA_GO_KR_KEY") or "").strip()
+    return urllib.parse.unquote(k) if "%" in k else k
+
+
+# ── 1) 법정동 코드표 ─────────────────────────────────────────────────────────
+def parse_codes(blob):
+    """zip 안의 '법정동코드 전체자료.txt'(cp949, 탭) → {10자리 코드: 이름} · 지금 쓰는 읍면동·리만"""
+    z = zipfile.ZipFile(io.BytesIO(blob))
+    out = {}
+    for n in z.namelist():
+        for line in z.read(n).decode("cp949", "replace").splitlines()[1:]:
+            p = line.rstrip("\r\n").split("\t")
+            if len(p) >= 3 and p[2].strip() == "존재" and len(p[0]) == 10 and p[0].isdigit() and p[0][5:] != "00000":
+                out[p[0]] = re.sub(r"\s+", " ", p[1]).strip()
+    return out
+
+
+def load_codes():
+    old = load("bdong.json")
+    if old.get("codes") and days_since((old.get("checked") or "")[:10].replace("-", "")) < 30:
+        return old["codes"]
+    try:
+        req = urllib.request.Request(CODE_URL, data=urllib.parse.urlencode({"codeseId": "법정동코드"}).encode(),
+                                     headers={"User-Agent": "Mozilla/5.0", "Referer": "https://www.code.go.kr/stdcode/regCodeL.do"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            codes = parse_codes(r.read())
+        if len(codes) < 15000:
+            raise ValueError(f"코드가 {len(codes)}개뿐")
+        save("bdong.json", {"checked": now().isoformat(timespec="seconds"), "source": "행정표준코드관리시스템 법정동코드 전체자료", "codes": codes})
+        log(f"법정동 코드표 새로 받음: {len(codes):,}개")
+        return codes
+    except Exception as e:  # noqa: BLE001
+        if old.get("codes"):
+            log(f"::warning::법정동 코드표를 새로 못 받아 지난 것을 씁니다({type(e).__name__}).")
+            return old["codes"]
+        raise SystemExit(f"::error::법정동 코드표를 받지 못했습니다({type(e).__name__} {e}).")
+
+
+# ── 2) 건축HUB 호출 ──────────────────────────────────────────────────────────
+class Quota(Exception):
+    pass
+
+
+def api(op, key, **q):
+    """한 쪽을 받아 (줄 목록, 전체 줄 수). 못 받으면 None. 하루 호출 한도에 걸리면 Quota."""
+    q = {"serviceKey": key, "_type": "json", "numOfRows": "100", "pageNo": "1", **q}
+    url = BASE + op + "?" + urllib.parse.urlencode(q)
+    for k in range(5):
+        if stop.is_set():
+            return None
+        try:
+            with lock:
+                stat["calls"] += 1
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=45) as r:
+                raw = r.read().decode("utf-8", "replace")
+            if "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS" in raw or "<returnReasonCode>22<" in raw:
+                raise Quota()
+            if "SERVICE_KEY_IS_NOT_REGISTERED" in raw or "SERVICE_ACCESS_DENIED" in raw:
+                raise SystemExit("::error::건축HUB 주택인허가정보: 키가 등록되지 않았거나 활용신청이 승인되지 않았습니다.")
+            d = json.loads(raw)
+            res = d.get("response") or d
+            code = str((res.get("header") or {}).get("resultCode") or "")
+            if code == "22":
+                raise Quota()
+            if code not in ("00", "0", "03", "3"):
+                raise ValueError("resultCode " + code)
+            bod = res.get("body") or {}
+            items = bod.get("items") or {}
+            items = items.get("item") if isinstance(items, dict) else items
+            if isinstance(items, dict):
+                items = [items]
+            return items or [], int(bod.get("totalCount") or 0)
+        except Quota:
+            raise
+        except urllib.error.HTTPError as e:
+            with lock:
+                stat["http" + str(e.code)] += 1
+            if e.code in (401, 403):
+                raise SystemExit(f"::error::건축HUB 주택인허가정보: 인증 거부({e.code}).")
+            if e.code == 429:
+                raise Quota()
+        except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError, OSError) as e:
+            with lock:
+                stat["retry"] += 1
+                stat[type(e).__name__] += 1
+        time.sleep(0.8 + 1.4 * k)
+    with lock:
+        stat["fail"] += 1
+    return None
+
+
+def all_pages(op, key, **q):
+    rows, page, total = [], 1, None
+    while True:
+        got = api(op, key, pageNo=str(page), **q)
+        if got is None:
+            return None, 0
+        items, total = got
+        rows += items
+        if not items or len(rows) >= total or page >= MAX_PAGES:
+            return rows, total
+        page += 1
+
+
+# ── 3) 줄 → 대지별 사업 ──────────────────────────────────────────────────────
+def s_(v):
+    return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
+
+
+def d8(v):
+    v = s_(v)
+    return v if len(v) == 8 and v.isdigit() and "1950" <= v[:4] <= "2060" else ""
+
+
+def i_(v):
+    try:
+        return int(float(v))
+    except (TypeError, ValueError):
+        return 0
+
+
+def block_token(*parts):
+    """'양주회천지구 A-18BL' '동탄2택지개발지구 A38블록' 'A-4(2)' → 'A18' 'A38' 'A4(2)'. 블록이 아니면 ''."""
+    s = re.sub(r"\s+", " ", " ".join(str(p or "") for p in parts)).upper().strip()
+    if not s:
+        return ""
+    m = re.findall(r"([A-Z가-힣]{0,4}\s?-?\s?\d+(?:\s?-\s?\d+)?(?:\(\d+\))?)\s?(?:BL|B/L|블록|블럭|블락|BLOCK)", s)
+    tok = m[-1] if m else ""
+    if not tok:
+        last = s.split(" ")[-1]
+        if re.fullmatch(r"[A-Z]{1,4}-?\d+(?:-\d+)?(?:\(\d+\))?", last):
+            tok = last
+    tok = re.sub(r"[^0-9A-Z가-힣()]", "", tok)
+    m2 = re.search(r"[A-Z]+\d.*$", tok)
+    return m2.group(0) if m2 else tok
+
+
+APT_NAME = re.compile(r"아파트|공동주택|주상복합|주택|APT|단지|타운|빌|캐슬|자이|힐스|푸르지오|더샵|래미안|아이파크|롯데|e편한|편한세상|LH|BL|블록")
+
+
+def tidy(r):
+    return {"pk": s_(r.get("mgmHsrgstPk")), "gb": s_(r.get("platGbCd")) or "0", "bun": s_(r.get("bun")) or "0000", "ji": s_(r.get("ji")) or "0000",
+            "sp": s_(r.get("splotNm")), "bl": s_(r.get("block")), "lot": s_(r.get("lot")), "nm": s_(r.get("bldNm")), "pu": s_(r.get("purpsCdNm")),
+            "dn": i_(r.get("mainBldCnt")), "hh": i_(r.get("totHhldCnt")), "ap": d8(r.get("apprvDay")), "ss": d8(r.get("stcnsSchedDay")),
+            "st": d8(r.get("stcnsDay")), "us": d8(r.get("useInsptSchedDay")), "ud": d8(r.get("useInsptDay")), "cr": d8(r.get("crtnDay"))}
+
+
+def lot_key(t):
+    tok = block_token(t["sp"], t["bl"], t["lot"])
+    if t["bun"] not in ("", "0000"):
+        return "J" + t["bun"] + "-" + t["ji"], tok
+    if tok:
+        return "B" + tok, tok
+    nm = re.sub(r"[^0-9A-Za-z가-힣]", "", t["nm"])
+    return ("N" + nm if len(nm) >= 4 else "P" + t["pk"]), tok
+
+
+def year_add(d, n):
+    return str(int(d[:4]) + n) + d[4:]
+
+
+def derive(rows):
+    """한 법정동의 줄 → 2019년 이후 승인된 30세대 이상 공동주택 사업(대지별 한 줄)"""
+    lots = collections.defaultdict(list)
+    toks = {}
+    for r in rows:
+        t = tidy(r)
+        k, tok = lot_key(t)
+        lots[k].append(t)
+        toks.setdefault(k, tok)
+    out = []
+    for k, v in lots.items():
+        big = [t for t in v if t["hh"] >= MIN_HH and t["ap"] and ("공동주택" in t["pu"] or "아파트" in t["pu"] or (not t["pu"] and APT_NAME.search(t["nm"] + t["bl"] + t["sp"])))]
+        if not big:
+            continue
+        main = max(big, key=lambda t: (t["ap"], t["cr"], t["hh"]))
+        if main["ap"] < MIN_APPRV:
+            continue
+        fam = [t for t in big if abs(t["hh"] - main["hh"]) <= 0.3 * main["hh"] and t["ap"] >= year_add(main["ap"], -8)]
+        start = min(t["ap"] for t in fam)
+        st = max((t["st"] for t in fam if t["st"] >= start), default="")
+        ud = max((t["ud"] for t in fam if t["ud"] >= start), default="")
+        names = [t["nm"] for t in sorted(fam, key=lambda t: (t["ap"], t["cr"]), reverse=True) if t["nm"]]
+        good = [n for n in names if not re.fullmatch(r"(LH|엘에이치)?\s?(아파트|공동주택)|[○OX0\s]*공동주택", n)]
+        ss = main["ss"] or max((t["ss"] for t in fam), default="")
+        us = main["us"] or max((t["us"] for t in fam), default="")
+        ob = 1 if us and us < main["ap"] else 0                    # 준공 예정일이 마지막 승인보다 앞 → 옛 일정(다시 승인받은 사업이거나, 다 짓고 난 뒤의 변경)
+        la = 1 if any((t["st"] and t["st"] >= start) or (t["ud"] and t["ud"] >= start) for t in v) else 0     # 대지 전체에서 승인 뒤 착공·사용검사가 적힌 줄이 있나
+        out.append({"k": k, "pk": [t["pk"] for t in sorted(fam, key=lambda t: (t["ap"], t["cr"]), reverse=True)][:4], "n": (good or names or [""])[0],
+                    "h": main["hh"], "dn": main["dn"], "a0": start, "a1": main["ap"], "ss": "" if ob and ss < main["ap"] else ss,
+                    "st": st, "us": "" if ob else us, "ud": ud, "ob": ob, "la": la, "gb": main["gb"], "bun": main["bun"], "ji": main["ji"],
+                    "sp": (main["sp"] + " " + main["bl"] + " " + main["lot"]).strip(), "tk": toks.get(k) or ""})
+    return out
+
+
+# ── 4) 청약홈 공고와 맞추기 ──────────────────────────────────────────────────
+def norm_name(s):
+    s = re.sub(r"\([^)]*\)|\[[^\]]*\]", "", str(s or ""))
+    s = re.sub(r"무순위|임의공급|잔여세대|추가입주자모집공고|입주자모집공고|조합원\s*취소분|계약취소주택|취소후재공급|공공분양주택|공공분양|신혼희망타운|본청약|사전청약|\d+회차|\d+차|신축공사|공동주택|아파트|주상복합", "", s)
+    return re.sub(r"[^0-9A-Za-z가-힣]", "", s).upper()
+
+
+GENERIC = re.compile(r"(택지개발사업지구|택지개발지구|공공주택지구|국제화계획지구|도시개발사업구역|도시개발구역|택지지구|신도시|지구|구역|블록|블럭)$")
+
+
+def zone_words(sp, place):
+    """'양주회천지구 A7블록' → {'양주회천','회천'} · 시군구 이름과 겹치는 말은 뺀다"""
+    out = set()
+    for w in re.findall(r"[가-힣]{2,}\d?", sp or ""):
+        w2 = w
+        for _ in range(3):
+            w2 = GENERIC.sub("", w2)
+        if len(w2) < 2:
+            continue
+        for c in {w2, w2[-2:], w2[-3:]}:
+            if len(c) >= 2 and c not in place and not re.fullmatch(r"(택지|개발|공공|주택|사업|도시|계획|국제|일원|단지)+", c):
+                out.add(c)
+    return out
+
+
+class Sold:
+    """청약홈 공고 색인. match(lot, geo, 법정동 이름) → 맞는 공고 이름 또는 None"""
+
+    def __init__(self, apts):
+        self.by = collections.defaultdict(list)
+        for a in apts:
+            g = a.get("geo")
+            if not g:
+                continue
+            addr, name = s_(a.get("addr")), s_(a.get("name"))
+            text = (addr + " " + name).upper()
+            self.by[g].append({"name": name, "addr": addr, "text": text, "units": a.get("units") or 0, "nn": norm_name(name),
+                               "toks": set(filter(None, [block_token(x) for x in re.findall(r"[A-Z가-힣]{0,4}\s?-?\s?\d+(?:\s?-\s?\d+)?(?:\(\d+\))?\s?(?:BL|B/L|블록|블럭|블락)", text)]))})
+
+    @staticmethod
+    def jibun_after(addr, dong):
+        """주소에서 동·리 이름 바로 뒤에 오는 본번들"""
+        out = set()
+        for m in re.finditer(re.escape(dong) + r"\s*(?:산\s*)?(\d+)(?:-(\d+))?", addr):
+            out.add(int(m.group(1)))
+        for m in re.finditer(r"(?<![\d-])(\d+)(?:-(\d+))?\s*번지", addr):
+            out.add(int(m.group(1)))
+        return out
+
+    def match(self, lot, geo, place):
+        parts = place.split(" ")
+        dong = parts[-1] if parts else ""
+        dongs = [p for p in parts[-2:] if re.search(r"(동|가|읍|면|리)$", p)] or [dong]
+        nn = norm_name(lot.get("n"))
+        zw = zone_words(lot.get("sp"), place)
+        h = lot.get("h") or 0
+        for a in self.by.get(geo, ()):
+            in_dong = any(d and d in a["addr"] for d in dongs)
+            near = a["units"] and h and abs(a["units"] - h) <= max(3, 0.05 * h)
+            if lot.get("bun") not in (None, "", "0000") and in_dong and int(lot["bun"]) in self.jibun_after(a["addr"], dong):
+                return a["name"]
+            if lot.get("tk") and lot["tk"] in a["toks"] and (in_dong or near or any(w in a["text"] for w in zw)):
+                return a["name"]
+            if len(nn) >= 5 and a["nn"] and (nn == a["nn"] or (min(len(nn), len(a["nn"])) >= 6 and (nn in a["nn"] or a["nn"] in nn) and (in_dong or near))):
+                return a["name"]
+            if in_dong and a["units"] and h and abs(a["units"] - h) <= max(2, 0.01 * h) and h >= 100:
+                return a["name"]
+        return None
+
+
+def cy_notices(key):
+    """청약홈 공고 목록: 2024년~ 은 data/cheongyak_full.json, 2020~2023년은 한 번 받아 pdata/cy_old.json 에 둔다."""
+    out = []
+    try:
+        full = json.loads((DATA / "cheongyak_full.json").read_text(encoding="utf-8"))
+        out += [{"geo": a.get("geo"), "name": a.get("name"), "addr": a.get("addr"), "units": a.get("units")} for a in full.get("apt") or []]
+        geo_by_id = {a.get("id"): a.get("geo") for a in full.get("apt") or []}
+        out += [{"geo": geo_by_id.get(r.get("apt")), "name": r.get("name"), "addr": "", "units": 0} for r in full.get("renotice") or [] if geo_by_id.get(r.get("apt"))]
+    except (OSError, ValueError):
+        log("::warning::data/cheongyak_full.json 이 없어 2024년 이후 공고와는 맞추지 못했습니다.")
+    old = load("cy_old.json")
+    if not old.get("apt") and key:
+        try:
+            import cheongyak
+            from addr_geo import AddrGeo
+            ag = AddrGeo()
+            rows = cheongyak.fetch(cheongyak.DETAIL + "getAPTLttotPblancDetail", key, {"cond[RCRIT_PBLANC_DE::GTE]": "2020-01-01", "cond[RCRIT_PBLANC_DE::LT]": "2024-01-01"})
+            apt = []
+            for d in rows:
+                r = cheongyak.base_record(d)
+                if r["id"]:
+                    apt.append({"geo": ag(r["addr"], r["sido"]), "name": r["name"], "addr": r["addr"], "units": r["units"]})
+            old = {"checked": now().isoformat(timespec="seconds"), "since": "2020-01-01", "until": "2024-01-01", "apt": apt}
+            save("cy_old.json", old)
+            log(f"청약홈 2020~2023년 공고 {len(apt):,}건 받아 둠")
+        except SystemExit as e:
+            log(f"::warning::청약홈 옛 공고를 받지 못했습니다: {str(e)[:120]}")
+        except Exception as e:  # noqa: BLE001
+            log(f"::warning::청약홈 옛 공고를 받지 못했습니다({type(e).__name__}).")
+    out += old.get("apt") or []
+    return out
+
+
+# ── 5) 분류 ──────────────────────────────────────────────────────────────────
+RENT_NAME = re.compile(r"임대|행복주택|영구|매입약정|기숙사|사원")
+PUB_NAME = re.compile(r"LH|엘에이치|공공|신혼희망|[가-힣]+도시공사|SH|GH|iH")
+JOHAP_NAME = re.compile(r"재건축|재개발|정비|조합|가로주택|리모델링|소규모")
+
+
+def classify(lot, split, sold, today):
+    """→ (상태, 종류). 상태: wait 대기 · late 착공 예정일이 1년 넘게 지남 · sold 분양함 · built 착공·준공 · stale 낡은 기록 · rent 임대"""
+    kind = "j" if JOHAP_NAME.search(lot["n"] + lot["sp"]) else "p" if PUB_NAME.search(lot["n"]) else "m"
+    if split:
+        cvl, pub, rent = split
+        if cvl + pub == 0 and rent > 0:
+            return "rent", "r"
+        if pub > 0 and pub >= cvl:
+            kind = "p"
+        elif cvl > 0 and kind == "p":
+            kind = "m"
+    elif RENT_NAME.search(lot["n"]):
+        return "rent", "r"
+    if lot["st"] or lot["ud"] or (lot.get("ob") and lot.get("la")):
+        return "built", kind
+    if sold:
+        return "sold", kind
+    if lot.get("ob"):                                                  # 옛 일정은 지났고 다시 승인만 받음 → 확실하지 않은 쪽으로
+        return "late", kind
+    t = today.strftime("%Y%m%d")
+    if lot["us"] and days_since(t, dt.datetime.strptime(lot["us"], "%Y%m%d").replace(tzinfo=KST)) < 180:     # 준공 예정일이 지났거나 반년 안
+        return "stale", kind
+    if days_since(lot["a1"], today) > 365 * 5:                       # 마지막 승인이 5년도 더 됨
+        return "stale", kind
+    if lot["ss"] and days_since(lot["ss"], today) > 365:
+        return "late", kind
+    if not lot["ss"] and not lot["us"] and days_since(lot["a1"], today) > 365 * 3:
+        return "late", kind
+    return "wait", kind
+
+
+def split_of(rows):
+    """동별개요 줄 → {관리번호: [민간분양, 공공분양, 임대]}"""
+    out = collections.defaultdict(lambda: [0, 0, 0])
+    for x in rows:
+        pk = s_(x.get("mgmHsrgstPk"))
+        g = lambda k: i_(x.get(k))  # noqa: E731
+        pub_rent = g("hhldCntPubRentTot") or (g("hhldCntPubRent_5") + g("hhldCntPubRent_10") + g("hhldCntPubRentEtc"))
+        o = out[pk]
+        o[0] += g("hhldCntCvlLotou")
+        o[1] += g("hhldCntPubLotou")
+        o[2] += g("hhldCntCvlRent") + g("hhldCntPeplRent") + pub_rent + g("hhldCntEmplRent") + g("hhldCntLaborWlfar")
+    return dict(out)
+
+
+def ym(d):
+    return d[:6] if d else ""
+
+
+def build(state, codes, geo_of, sold, today):
+    """상태 파일 → 화면용 permits.json"""
+    by = collections.defaultdict(list)
+    cov = collections.defaultdict(lambda: [0, 0])
+    cnt = collections.Counter()
+    dong = state.get("dong") or {}
+    for code, name in codes.items():
+        g = geo_of.get(code[:5])
+        if not g:
+            continue
+        cov[g][1] += 1
+        st = (state.get("codes") or {}).get(code)
+        if not st:
+            continue
+        cov[g][0] += 1
+        place = name
+        for lot in st.get("lots") or []:
+            split = next((dong[p] for p in lot["pk"] if p in dong and sum(dong[p]) > 0), None)
+            hit = sold.match(lot, g, place) if sold else None
+            status, kind = classify(lot, split, hit, today)
+            cnt[status] += 1
+            if status not in ("wait", "late"):
+                continue
+            tail = " ".join(place.split(" ")[-2:] if re.search(r"(읍|면)$", (place.split(" ") + ["", ""])[-2]) else place.split(" ")[-1:])
+            where = lot["sp"] if lot["bun"] in ("", "0000") else (str(int(lot["bun"])) + ("-" + str(int(lot["ji"])) if lot["ji"] not in ("", "0000") and int(lot["ji"]) else "") + "번지")
+            sale = (split[0] + split[1]) if split and (split[0] + split[1]) > 0 else lot["h"]
+            by[g].append([lot["n"], tail, where, lot["h"], sale, ym(lot["a0"]), ym(lot["ss"]), ym(lot["us"]), kind, 1 if status == "late" else 0, 1 if split else 0])
+    for g in by:
+        by[g].sort(key=lambda r: (r[9], -r[3]))
+    done = sum(v[0] for v in cov.values())
+    total = sum(v[1] for v in cov.values())
+    return {"v": 1, "asof": today.isoformat(timespec="seconds"), "source": "국토교통부 건축HUB 주택인허가정보 · 한국부동산원 청약홈",
+            "note": "2019년 이후 사업계획승인을 받은 30세대 이상 공동주택 가운데, 착공·사용검사 기록과 청약홈 분양 공고가 없고 준공 예정일이 아직 먼 곳. "
+                    "착공일이 비어 있는 기록이 있어 이미 공사 중인 곳이 섞일 수 있음. 임대만 짓는 곳은 뺌.",
+            "cols": ["name", "dong", "where", "hh", "sale", "apprv", "startPlan", "donePlan", "kind", "late", "split"],
+            "kinds": {"m": "민간", "p": "공공", "j": "정비·조합"},
+            "done": done, "total": total, "cov": {g: v for g, v in cov.items()}, "by": dict(by), "count": dict(cnt)}
+
+
+# ── 실행 ─────────────────────────────────────────────────────────────────────
+def order(codes, state, today):
+    st = state.get("codes") or {}
+    never0, never1, stale = [], [], []
+    for c in codes:
+        if ONLY and not c.startswith(ONLY):
+            continue
+        s = st.get(c)
+        if not s:
+            (never0 if c[8:] == "00" else never1).append(c)
+            continue
+        age = days_since(s.get("d"), today)
+        if age >= (FRESH_HIT if s.get("lots") else FRESH_NONE):
+            stale.append((-(age / (FRESH_HIT if s.get("lots") else FRESH_NONE)), c))
+    pri = lambda c: (next((i for i, p in enumerate(FIRST) if c.startswith(p)), len(FIRST)), c)  # noqa: E731
+    return sorted(never0, key=pri) + [c for _, c in sorted(stale)] + sorted(never1, key=pri)
+
+
+def crawl(code, key):
+    rows, total = all_pages("getHpBasisOulnInfo", key, sigunguCd=code[:5], bjdongCd=code[5:])
+    if rows is None:
+        return code, None
+    return code, {"d": ymd(), "n": total, "lots": derive(rows)}
+
+
+def main():
+    key = get_key()
+    if not key:
+        raise SystemExit("::error::DATA_GO_KR_KEY 가 없습니다.")
+    today = now()
+    t_end = time.monotonic() + MINUTES * 60
+    codes = load_codes()
+    regions = json.loads((HERE / "regions.json").read_text(encoding="utf-8"))
+    geo_of = {r["lawd"]: r["geo"] for r in regions}
+    miss = sorted({c[:5] for c in codes} - set(geo_of))
+    if miss:
+        log(f"지도 코드가 없는 시군구 {len(miss)}곳은 건너뜀: {', '.join(miss[:12])}")
+    codes = {c: n for c, n in codes.items() if c[:5] in geo_of}
+    state = load("permit_state.json")
+    if state.get("v") != STATE_V:
+        state = {"v": STATE_V, "codes": {}, "dong": {}}
+    state["codes"] = {c: s for c, s in state["codes"].items() if c in codes}        # 없어진 법정동은 버린다
+    todo = order(codes, state, today)
+    log(f"법정동 {len(codes):,}개 · 받은 적 있음 {len(state['codes']):,}개 · 이번에 받을 차례 {len(todo):,}개 · {MINUTES:.0f}분 · 동시 {WORKERS}")
+
+    quota = False
+    done = 0
+    t0 = time.monotonic()
+    with cf.ThreadPoolExecutor(WORKERS) as ex:
+        it = iter(todo)
+        pending = set()
+        try:
+            while True:
+                while len(pending) < WORKERS * 3 and time.monotonic() < t_end - 240 and not stop.is_set():
+                    c = next(it, None)
+                    if c is None:
+                        break
+                    pending.add(ex.submit(crawl, c, key))
+                if not pending:
+                    break
+                fin, pending = cf.wait(pending, timeout=30, return_when=cf.FIRST_COMPLETED)
+                for f in fin:
+                    try:
+                        code, res = f.result()
+                    except Quota:
+                        quota = True
+                        stop.set()
+                        continue
+                    if res is not None:
+                        state["codes"][code] = res
+                        done += 1
+                        if done % 1000 == 0:
+                            el = time.monotonic() - t0
+                            log(f"  {done:,}개 받음 · {el / 60:.1f}분 · 호출 {stat['calls']:,} · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}")
+                if stat["calls"] > 300 and stat["fail"] > 0.5 * max(1, done):          # 서버가 계속 끊으면 그만둔다
+                    log("::warning::건축HUB 응답이 계속 끊겨 이번 실행은 여기서 멈춥니다.")
+                    stop.set()
+        finally:
+            stop.set()
+            for f in pending:
+                f.cancel()
+    stop.clear()
+    el = time.monotonic() - t0
+    log(f"기본개요: 법정동 {done:,}개 받음 · {el / 60:.1f}분 · 호출 {stat['calls']:,}(초당 {stat['calls'] / max(el, 1):.1f}) · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}"
+        + (" · 하루 호출 한도에 닿음" if quota else ""))
+
+    sold = Sold(cy_notices(key))
+    # 대기 후보의 동별개요(민간분양·공공분양·임대 세대)
+    dong = state.setdefault("dong", {})
+    need = collections.OrderedDict()
+    for code, st in state["codes"].items():
+        g = geo_of.get(code[:5])
+        for lot in st.get("lots") or []:
+            if any(p in dong for p in lot["pk"]):
+                continue
+            status, _ = classify(lot, None, sold.match(lot, g, codes.get(code, "")), today)
+            if status in ("wait", "late", "rent"):
+                need.setdefault((code, lot["gb"], lot["bun"], lot["ji"]), []).append(lot)
+    calls0, got = stat["calls"], 0
+    if need and not quota:
+        def one(k):
+            code, gb, bun, ji = k
+            rows, _ = all_pages("getHpDongOulnInfo", key, sigunguCd=code[:5], bjdongCd=code[5:], platGbCd=gb, bun=bun, ji=ji)
+            return k, rows
+        with cf.ThreadPoolExecutor(WORKERS) as ex:
+            futs = []
+            for k in need:
+                if time.monotonic() > t_end - 90:
+                    break
+                futs.append(ex.submit(one, k))
+            for f in cf.as_completed(futs):
+                try:
+                    k, rows = f.result()
+                except Quota:
+                    quota = True
+                    stop.set()
+                    continue
+                if rows is None:
+                    continue
+                sp = split_of(rows)
+                for pk, v in sp.items():
+                    dong[pk] = v
+                for lot in need[k]:
+                    if not any(p in dong for p in lot["pk"]):
+                        dong[lot["pk"][0]] = [0, 0, 0]                 # 동별개요가 없는 사업 — 다시 묻지 않는다
+                got += 1
+        stop.clear()
+        log(f"동별개요: 대지 {got:,}/{len(need):,}곳 · 호출 {stat['calls'] - calls0:,}")
+    live_pk = {p for st in state["codes"].values() for lot in st.get("lots") or [] for p in lot["pk"]}
+    state["dong"] = {p: v for p, v in dong.items() if p in live_pk}
+
+    state["checked"] = today.isoformat(timespec="seconds")
+    save("permit_state.json", state)
+    out = build(state, codes, geo_of, sold, today)
+    out["quota"] = bool(quota)
+    save("permits.json", out)
+    n_wait = sum(1 for v in out["by"].values() for r in v if not r[9])
+    n_late = sum(1 for v in out["by"].values() for r in v if r[9])
+    log(f"법정동 {out['done']:,}/{out['total']:,}개({out['done'] / max(1, out['total']) * 100:.0f}%) 반영 · 사업 분류 {out['count']} · 분양 대기 {n_wait:,}곳 · 예정일 지난 곳 {n_late:,}곳")
+    if os.environ.get("PERMIT_SHOW"):
+        for g in os.environ["PERMIT_SHOW"].split(","):
+            log(f"── {g} ({out['cov'].get(g)})")
+            for r in out["by"].get(g, []):
+                log("   " + json.dumps(r, ensure_ascii=False))
+    if os.environ.get("PERMIT_SHOW_ALL"):
+        for g in os.environ["PERMIT_SHOW_ALL"].split(","):
+            for code, st in sorted(state["codes"].items()):
+                if geo_of.get(code[:5]) != g:
+                    continue
+                for lot in st.get("lots") or []:
+                    split = next((dong[p] for p in lot["pk"] if p in dong and sum(dong[p]) > 0), None)
+                    hit = sold.match(lot, g, codes[code])
+                    log(f"   [{classify(lot, split, hit, today)[0]}] {codes[code].split(' ')[-1]} {lot['n'] or lot['sp']} {lot['h']}세대 승인 {lot['a0']}~{lot['a1']} 착공예정 {lot['ss']} 착공 {lot['st']} "
+                        f"준공예정 {lot['us']} 사용검사 {lot['ud']} · {lot['k']} · 세대 {split} · 공고 {hit}")
+
+
+if __name__ == "__main__":
+    main()

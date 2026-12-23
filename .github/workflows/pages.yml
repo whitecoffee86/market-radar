@@ -35,6 +35,11 @@ jobs:
             git fetch --quiet --depth 1 origin data
             git archive FETCH_HEAD | tar -x -C _site/data
           fi
+          # 분양 대기 단지(건축HUB 주택인허가)는 permits 브랜치에 따로 쌓는다 — 화면에는 결과 파일 하나만 올린다.
+          if git ls-remote --exit-code --heads origin permits >/dev/null 2>&1; then
+            git fetch --quiet --depth 1 origin permits
+            git show FETCH_HEAD:permits.json > _site/data/permits.json || rm -f _site/data/permits.json
+          fi
           echo "배포: $(find _site -type f | wc -l)개 파일, $(du -sh _site | cut -f1)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
