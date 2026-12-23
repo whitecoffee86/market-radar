@@ -253,14 +253,23 @@ def pipe_build(st_rows, pm_rows, sale_rows, sido_code):
     st, pm = pipe_sector(st_rows), pipe_sector(pm_rows, cumulative=True)
     sale, gen = pipe_sale(sale_rows)
     months = sorted({m for d in (st, sale) for ser in d.values() for m in ser})[-PIPE_MONTHS:]
-    key = {"전국": ["00"], "총계": ["00"], "합계": ["00"], "전남광주": ["24", "36"]}      # 통합 뒤로 광주·전남은 한 줄로 나온다 → 두 시도에 같은 값
+    key = {"전국": ["00"], "총계": ["00"], "합계": ["00"]}
     out, merged = {}, {}
     for name in sorted(set(st) | set(sale)):
         codes = key.get(name) or ([sido_code[name]] if name in sido_code else [])
         for c in codes:
             out[c] = [[(None if (v := d.get(name, {}).get(m)) is None else int(round(v))) for m in months] for d in (st, sale, gen, pm)]
-            if len(codes) > 1:
-                merged[c] = "광주·전남 합계"
+    if any("전남광주" in d for d in (st, sale, gen, pm)):       # 통합 뒤로 광주·전남은 한 줄로 나온다 → 앞 달은 두 곳을 더해 잇고, 두 시도에 같은 값을 넣는다
+        def joined(d, m):
+            v = d.get("전남광주", {}).get(m)
+            if v is not None:
+                return int(round(v))
+            parts = [d.get(n, {}).get(m) for n in ("광주", "전남")]
+            return None if any(x is None for x in parts) else int(round(sum(parts)))
+        ser = [[joined(d, m) for m in months] for d in (st, sale, gen, pm)]
+        for c in ("24", "36"):
+            out[c] = [a[:] for a in ser]
+            merged[c] = "광주·전남 합계"
     return months, out, merged
 
 
