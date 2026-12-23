@@ -6,7 +6,8 @@
 
  1) 법정동 코드표 — 행정표준코드관리시스템(code.go.kr) '법정동코드 전체자료'(지금 쓰는 코드만). 30일에 한 번.
  2) 법정동의 기본개요(getHpBasisOulnInfo)를 끝까지 받아 대지(지번·블록)별로 묶고, 2019년 이후 승인된 30세대 이상
-    공동주택만 남긴다. 순서: 한 번도 안 받은 곳(동·읍·면 → 리) → 오래된 곳(승인 단지가 있는 곳 7일, 없는 곳 45일).
+    공동주택만 남긴다. 하루에 10,000번까지만 물을 수 있어(기능별) 첫 바퀴는 사흘쯤 걸린다.
+    순서: 한 번도 안 받은 곳(수도권 전부 → 다른 시도의 동·읍·면) → 오래된 곳(승인 단지가 있는 곳 7일, 없는 곳 45일) → 다른 시도의 리.
  3) 대기 후보의 동별개요(getHpDongOulnInfo)로 민간분양·공공분양·임대 세대를 나눈다.
  4) 청약홈 분양 공고(2020년~)와 주소·블록·이름을 맞춰 이미 분양한 단지를 뺀다.
  5) 남은 것 = 승인 뒤 착공·사용검사 기록이 없고, 준공 예정일이 아직 먼 단지 → 시군구(지도 코드)별 목록.
@@ -48,7 +49,7 @@ CODE_URL = os.environ.get("PERMIT_CODE_URL") or "https://www.code.go.kr/etc/code
 MINUTES = max(5.0, min(300.0, float(os.environ.get("PERMIT_MINUTES") or 0))) if os.environ.get("PERMIT_MINUTES") else None   # 비우면 아래 main 에서 정한다
 WORKERS = int(os.environ.get("PERMIT_WORKERS") or 12)
 ONLY = tuple(x.strip() for x in (os.environ.get("PERMIT_ONLY") or "").split(",") if x.strip())
-FIRST = tuple(x.strip() for x in (os.environ.get("PERMIT_FIRST") or "41,11,28").split(",") if x.strip())
+FIRST = tuple(x.strip() for x in (os.environ.get("PERMIT_FIRST") or "41,11,28").split(",") if x.strip())   # 수도권은 리까지 먼저
 KST = dt.timezone(dt.timedelta(hours=9))
 MIN_APPRV = "20190101"          # 이보다 전에 승인된 사업은 보지 않는다
 MIN_HH = 30
@@ -139,18 +140,48 @@ class Quota(Exception):
     pass
 
 
+class Pace:
+    """모든 호출을 한 줄로 세워 일정한 간격으로 내보낸다. 서버가 '너무 잦다'(429)고 하면 간격을 벌린다."""
+
+    def __init__(self, per_sec):
+        self.gap, self.next, self.lock = 1.0 / per_sec, 0.0, threading.Lock()
+
+    def wait(self):
+        with self.lock:
+            t = time.monotonic()
+            at = max(t, self.next)
+            self.next = at + self.gap
+        if at > t:
+            time.sleep(at - t)
+
+    def slow(self):
+        with self.lock:
+            self.gap = min(2.0, self.gap * 1.5)
+            self.next = time.monotonic() + 8
+
+
+pace = Pace(float(os.environ.get("PERMIT_RATE") or 5))
+remain = {}                      # 기능별로 오늘 남은 호출 수(응답 머리의 X-RateLimit-Remaining)
+
+
 def api(op, key, **q):
     """한 쪽을 받아 (줄 목록, 전체 줄 수). 못 받으면 None. 하루 호출 한도에 걸리면 Quota."""
     q = {"serviceKey": key, "_type": "json", "numOfRows": "100", "pageNo": "1", **q}
     url = BASE + op + "?" + urllib.parse.urlencode(q)
-    for k in range(5):
+    for k in range(6):
         if stop.is_set():
             return None
+        if remain.get(op, 10 ** 9) <= 20:                      # 오늘 몫을 거의 다 씀
+            raise Quota()
+        pace.wait()
         try:
             with lock:
                 stat["calls"] += 1
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=45) as r:
                 raw = r.read().decode("utf-8", "replace")
+                left = r.headers.get("X-RateLimit-Remaining")
+                if left and left.isdigit():
+                    remain[op] = int(left)
             if "LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS" in raw or "<returnReasonCode>22<" in raw:
                 raise Quota()
             if "SERVICE_KEY_IS_NOT_REGISTERED" in raw or "SERVICE_ACCESS_DENIED" in raw:
@@ -175,8 +206,18 @@ def api(op, key, **q):
                 stat["http" + str(e.code)] += 1
             if e.code in (401, 403):
                 raise SystemExit(f"::error::건축HUB 주택인허가정보: 인증 거부({e.code}).")
-            if e.code == 429:
-                raise Quota()
+            if e.code == 429:                                   # 너무 잦게 물었다 → 간격을 벌리고 다시
+                left = e.headers.get("X-RateLimit-Remaining")
+                if left and left.isdigit() and int(left) <= 0:
+                    remain[op] = 0
+                    raise Quota()
+                pace.slow()
+                with lock:
+                    stat["slow"] += 1
+                if stat["slow"] > 40:
+                    raise Quota()
+                time.sleep(6)
+                continue
         except (urllib.error.URLError, ConnectionError, TimeoutError, ValueError, OSError) as e:
             with lock:
                 stat["retry"] += 1
@@ -495,19 +536,19 @@ def build(state, codes, geo_of, sold, today):
 # ── 실행 ─────────────────────────────────────────────────────────────────────
 def order(codes, state, today):
     st = state.get("codes") or {}
-    never0, never1, stale = [], [], []
+    first, never0, never1, stale = [], [], [], []
     for c in codes:
         if ONLY and not c.startswith(ONLY):
             continue
         s = st.get(c)
         if not s:
-            (never0 if c[8:] == "00" else never1).append(c)
+            (first if c.startswith(FIRST) else never0 if c[8:] == "00" else never1).append(c)
             continue
         age = days_since(s.get("d"), today)
         if age >= (FRESH_HIT if s.get("lots") else FRESH_NONE):
             stale.append((-(age / (FRESH_HIT if s.get("lots") else FRESH_NONE)), c))
-    pri = lambda c: (next((i for i, p in enumerate(FIRST) if c.startswith(p)), len(FIRST)), c)  # noqa: E731
-    return sorted(never0, key=pri) + [c for _, c in sorted(stale)] + sorted(never1, key=pri)
+    pri = lambda c: (next((i for i, p in enumerate(FIRST) if c.startswith(p)), len(FIRST)), c[8:] != "00", c)  # noqa: E731
+    return sorted(first, key=pri) + sorted(never0) + [c for _, c in sorted(stale)] + sorted(never1)
 
 
 def crawl(code, key):
@@ -578,7 +619,7 @@ def main():
     stop.clear()
     el = time.monotonic() - t0
     log(f"기본개요: 법정동 {done:,}개 받음 · {el / 60:.1f}분 · 호출 {stat['calls']:,}(초당 {stat['calls'] / max(el, 1):.1f}) · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}"
-        + (" · 하루 호출 한도에 닿음" if quota else ""))
+        + f" · 너무 잦다는 응답 {stat['slow']:,}번 · 오늘 남은 호출 {remain.get('getHpBasisOulnInfo', '?')}" + (" · 오늘 몫을 다 써서 멈춤" if quota else ""))
 
     sold = Sold(cy_notices(key))
     # 대기 후보의 동별개요(민간분양·공공분양·임대 세대)
@@ -593,7 +634,8 @@ def main():
             if status in ("wait", "late", "rent"):
                 need.setdefault((code, lot["gb"], lot["bun"], lot["ji"]), []).append(lot)
     calls0, got = stat["calls"], 0
-    if need and not quota:
+    quota2 = False
+    if need:
         def one(k):
             code, gb, bun, ji = k
             rows, _ = all_pages("getHpDongOulnInfo", key, sigunguCd=code[:5], bjdongCd=code[5:], platGbCd=gb, bun=bun, ji=ji)
@@ -608,7 +650,7 @@ def main():
                 try:
                     k, rows = f.result()
                 except Quota:
-                    quota = True
+                    quota2 = True
                     stop.set()
                     continue
                 if rows is None:
@@ -621,7 +663,7 @@ def main():
                         dong[lot["pk"][0]] = [0, 0, 0]                 # 동별개요가 없는 사업 — 다시 묻지 않는다
                 got += 1
         stop.clear()
-        log(f"동별개요: 대지 {got:,}/{len(need):,}곳 · 호출 {stat['calls'] - calls0:,}")
+        log(f"동별개요: 대지 {got:,}/{len(need):,}곳 · 호출 {stat['calls'] - calls0:,} · 오늘 남은 호출 {remain.get('getHpDongOulnInfo', '?')}" + (" · 오늘 몫을 다 씀" if quota2 else ""))
     live_pk = {p for st in state["codes"].values() for lot in st.get("lots") or [] for p in lot["pk"]}
     state["dong"] = {p: v for p, v in dong.items() if p in live_pk}
 

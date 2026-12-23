@@ -2,7 +2,7 @@ name: 주택 사업승인(분양 대기 단지) 받기
 
 on:
   schedule:
-    - cron: "43 19 * * *"          # 매일 04:43 (한국 시간). 법정동이 2만 개라 하루에 다 못 받고, 받은 데까지 적어 두었다가 이어 받는다
+    - cron: "43 19 * * *"          # 매일 04:43 (한국 시간). 하루 10,000번까지만 물을 수 있어 첫 바퀴는 사흘쯤 — 받은 데까지 적어 두었다가 이어 받는다
   workflow_dispatch:
     inputs:
       minutes:
@@ -10,7 +10,7 @@ on:
         default: ""
       workers:
         description: "동시에 묻는 수"
-        default: "12"
+        default: "8"
       only:
         description: "이 시군구만 받기(법정동 코드 앞자리, 쉼표로 여럿) — 비우면 전국을 차례대로"
         default: ""
@@ -58,7 +58,7 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           PERMIT_MINUTES: ${{ inputs.minutes }}
-          PERMIT_WORKERS: ${{ inputs.workers || '12' }}
+          PERMIT_WORKERS: ${{ inputs.workers || '8' }}
           PERMIT_ONLY: ${{ inputs.only }}
           PERMIT_SHOW_ALL: ${{ inputs.show }}
         run: python collect/permits.py
