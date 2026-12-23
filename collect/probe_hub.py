@@ -1,4 +1,4 @@
-"""확인용 2: 법정동 코드 목록을 구하고, 시범 동 몇 곳의 주택인허가 줄을 대지(지번)별로 묶어 본다. 키와 주소는 출력하지 않는다."""
+"""확인용 3: 한 번에 받을 수 있는 줄 수, 호출 속도, 대기 단지의 동별개요(분양·임대 세대 구분)와 연결 고리. 키와 주소는 출력하지 않는다."""
 import collections
 import json
 import os
@@ -18,7 +18,11 @@ def call(op, **q):
     for k in range(4):
         try:
             with urllib.request.urlopen(urllib.request.Request(BASE + op + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
-                d = json.loads(r.read().decode("utf-8", "replace"))
+                raw = r.read().decode("utf-8", "replace")
+            try:
+                d = json.loads(raw)
+            except ValueError:
+                return None, 0, "JSON 아님: " + raw[:160].replace(key, "***")
             res = d.get("response") or d
             bod = res.get("body") or {}
             items = bod.get("items") or {}
@@ -32,65 +36,40 @@ def call(op, **q):
     return None, 0, "실패 " + last
 
 
-def all_rows(op, **q):
-    out, page, calls = [], 1, 0
-    while True:
-        items, total, code = call(op, pageNo=str(page), **q)
-        calls += 1
-        if items is None:
-            print("    !", code)
-            break
-        out += items
-        if len(out) >= total or not items or page >= 30:
-            break
-        page += 1
-        time.sleep(0.25)
-    return out, calls
+# ① 한 번에 몇 줄까지
+for n in ("100", "500", "1000", "3000"):
+    t = time.time()
+    items, total, code = call("getHpBasisOulnInfo", sigunguCd="41465", bjdongCd="10100", numOfRows=n)
+    print(f"numOfRows={n}: 받은 줄 {None if items is None else len(items)} / 전체 {total} · {code} · {time.time() - t:.2f}초")
+# ② 속도: 줄이 없는 동 20번
+t = time.time()
+for i in range(20):
+    call("getHpBasisOulnInfo", sigunguCd="41630", bjdongCd="11700", numOfRows="10")
+print(f"호출 20번 {time.time() - t:.1f}초")
 
-
-# ① 법정동 코드 목록
-t0 = time.time()
-import PublicDataReader as pdr  # noqa: E402
-
-df = pdr.code_bdong()
-print("법정동 코드표:", df.shape, list(df.columns), f"{time.time() - t0:.1f}초")
-print(df.head(3).to_dict("records"))
-live = df[df["말소일자"].astype(str).str.strip().isin(["", "nan", "None"])] if "말소일자" in df.columns else df
-code = live["법정동코드"].astype(str)
-print("살아 있는 코드", len(live), "· 읍면동·리(뒤 5자리가 00000 아님)", int((code.str[5:] != "00000").sum()), "· 리(끝 2자리 00 아님)", int((code.str[8:] != "00").sum()), "· 시군구", code.str[:5].nunique())
-
-
-def find(sgg, name):
-    m = live[(live["시군구명"].astype(str).str.contains(sgg)) & ((live["읍면동명"].astype(str) == name) | (live["동리명"].astype(str) == name))]
-    return [(str(r["법정동코드"])[:5], str(r["법정동코드"])[5:], f'{r["시군구명"]} {r["읍면동명"]} {r["동리명"]}'.replace("nan", "").strip()) for _, r in m.iterrows()]
-
-
-# ② 시범 동: 2019년부터의 줄을 대지별로 묶기
-pilots = [("강남구", "개포동"), ("양주시", "옥정동"), ("양주시", "덕계동"), ("양주시", "회정동"), ("화성시", "오산동"), ("화성시", "영천동"), ("수지구", "풍덕천동"), ("수지구", "신봉동"), ("평택시", "고덕동"), ("남양주시", "진접읍")]
-for sgg, name in pilots:
-    for g, b, label in find(sgg, name)[:2]:
-        rows, calls = all_rows("getHpBasisOulnInfo", sigunguCd=g, bjdongCd=b, startDate="20190101", endDate="20261231")
-        allc = call("getHpBasisOulnInfo", sigunguCd=g, bjdongCd=b, numOfRows="1")[1]
-        ap = sorted(str(r.get("apprvDay") or "") for r in rows)
-        cr = sorted(str(r.get("crtnDay") or "") for r in rows)
-        print(f"\n■ {label} ({g}-{b}) 전체 {allc}줄 · 2019~ {len(rows)}줄(호출 {calls}) · 승인일 {ap[0] if ap else ''}~{ap[-1] if ap else ''} · 생성일 {cr[0] if cr else ''}~{cr[-1] if cr else ''} · 용도 {collections.Counter(str(r.get('purpsCdNm')) for r in rows).most_common(4)}")
-        lots = collections.defaultdict(list)
-        for r in rows:
-            lots[(r.get("platGbCd"), r.get("bun"), r.get("ji"), r.get("splotNm"), r.get("block"), r.get("lot"))].append(r)
-        big = sorted(lots.items(), key=lambda kv: -max(int(x.get("totHhldCnt") or 0) for x in kv[1]))
-        print(f"   대지 {len(lots)}곳 · 세대수>0 인 대지 {sum(1 for _, v in lots.items() if any(int(x.get('totHhldCnt') or 0) > 0 for x in v))} · 30세대 이상 {sum(1 for _, v in lots.items() if any(int(x.get('totHhldCnt') or 0) >= 30 for x in v))}")
-        for kk, v in big[:7]:
-            hh = max(int(x.get("totHhldCnt") or 0) for x in v)
-            nm = collections.Counter(str(x.get("bldNm") or "").strip() for x in v if str(x.get("bldNm") or "").strip()).most_common(2)
-            g1 = lambda f: sorted({str(x.get(f)) for x in v if x.get(f) not in (None, "", " ")})
-            print(f"   · {v[0].get('platPlc')} [{kk[3] or ''} {kk[4] or ''} {kk[5] or ''}] 줄 {len(v)} · 세대 {hh} · 동수 {max(int(x.get('mainBldCnt') or 0) for x in v)} · 이름 {nm} · 승인 {g1('apprvDay')[:3]}…{g1('apprvDay')[-1:]} · 착공예정 {g1('stcnsSchedDay')[-2:]} · 착공 {g1('stcnsDay')[-2:]} · 사용검사예정 {g1('useInsptSchedDay')[-1:]} · 사용검사 {g1('useInsptDay')[-2:]}")
-        zero = [v for _, v in lots.items() if not any(int(x.get("totHhldCnt") or 0) > 0 for x in v)]
-        if zero:
-            z = zero[0]
-            print("   세대수 0 인 대지 예:", json.dumps({k: v for k, v in z[0].items() if v not in (None, "", " ", 0)}, ensure_ascii=False)[:420], "· 줄", len(z))
-            pk = z[0].get("mgmHsrgstPk")
-            d, _, _ = call("getHpDongOulnInfo", sigunguCd=g, bjdongCd=b, bun=str(z[0].get("bun") or ""), ji=str(z[0].get("ji") or ""), numOfRows="50")
-            if d:
-                hk = [k for k in d[0] if k.startswith("hhldCnt")]
-                print("   그 지번의 동별개요", len(d), "줄 · 세대 합", {k: sum(int(x.get(k) or 0) for x in d) for k in hk if sum(int(x.get(k) or 0) for x in d)}, "· 이름", collections.Counter(str(x.get("bldNm")) for x in d).most_common(2), "· 같은 PK 줄", sum(1 for x in d if x.get("mgmHsrgstPk") == pk))
-        time.sleep(0.3)
+# ③ 대기 단지의 동별개요
+rows = []
+for b in ("11400", "11600", "11700"):
+    it, total, _ = call("getHpBasisOulnInfo", sigunguCd="41630", bjdongCd=b, numOfRows="1000")
+    rows += it or []
+cand = [r for r in rows if int(r.get("totHhldCnt") or 0) >= 300 and str(r.get("apprvDay") or "") >= "20220101"]
+print("양주 3개 동 2022년 이후 승인 300세대 이상:", len(cand))
+print("기본개요 줄 예:", json.dumps(cand[0], ensure_ascii=False))
+for r in cand[:9]:
+    q = dict(sigunguCd=r["sigunguCd"], bjdongCd=r["bjdongCd"], platGbCd=str(r.get("platGbCd") or "0"), bun=str(r.get("bun") or ""), ji=str(r.get("ji") or ""), numOfRows="300")
+    d, total, code = call("getHpDongOulnInfo", **q)
+    d = d or []
+    same = [x for x in d if x.get("mgmHsrgstPk") == r.get("mgmHsrgstPk")]
+    hk = sorted({k for x in d for k in x if "hhld" in k.lower() or "Hhld" in k})
+    sums = {k: sum(int(float(x.get(k) or 0)) for x in same) for k in hk}
+    print(f"\n■ {r.get('bldNm')} · {r.get('platPlc')} [{r.get('splotNm') or ''} {r.get('block') or ''}] 세대 {r.get('totHhldCnt')} 승인 {r.get('apprvDay')} 착공예정 {r.get('stcnsSchedDay')} 착공 {r.get('stcnsDay')} 사용검사예정 {r.get('useInsptSchedDay')}")
+    print(f"   동별개요 {len(d)}/{total}줄 · 같은 관리번호 {len(same)}줄 · 세대 합(같은 관리번호) {({k: v for k, v in sums.items() if v})}")
+    if d and not same:
+        print("   관리번호 예:", r.get("mgmHsrgstPk"), "↔", collections.Counter(x.get("mgmHsrgstPk") for x in d).most_common(3), "· 이름", collections.Counter(str(x.get("bldNm")) for x in d).most_common(3))
+    if same:
+        print("   동별개요 줄 예:", json.dumps({k: v for k, v in same[0].items() if v not in (None, "", " ", 0)}, ensure_ascii=False)[:900])
+# ④ 다른 기능의 칸
+r = cand[0]
+for op in ("getHpPlatPlcInfo", "getHpJijiguInfo", "getHpFlrOulnInfo", "getHpHoOulnInfo", "getHpAtchJibunInfo", "getHpSubFcltInfo", "getHpHsrgstInfo"):
+    d, total, code = call(op, sigunguCd=r["sigunguCd"], bjdongCd=r["bjdongCd"], numOfRows="3")
+    print(f"\n{op}: {code} 전체 {total} ·", (json.dumps(d[0], ensure_ascii=False)[:500] if d else d))
