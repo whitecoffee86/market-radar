@@ -16,7 +16,8 @@
 
 환경 변수
   DATA_GO_KR_KEY   공공데이터포털 키
-  PERMIT_MINUTES   이번 실행에서 받을 시간(분, 기본 45)      PERMIT_WORKERS  동시에 묻는 수(기본 12)
+  PERMIT_MINUTES   이번 실행에서 받을 시간(분). 비우면 한 번도 안 받은 법정동이 남아 있을 때 280분, 다 받은 뒤엔 45분
+  PERMIT_WORKERS   동시에 묻는 수(기본 12)
   PERMIT_ONLY      시군구 코드 앞자리(쉼표로 여럿) — 이 곳만 받기(시험)   PERMIT_FIRST  먼저 받을 시군구 코드 앞자리
   PERMIT_DIR, PERMIT_DATA_DIR, PERMIT_NOW, PERMIT_API_BASE, PERMIT_CODE_URL  시험용
 키와 키가 들어간 주소는 출력하지 않는다.
@@ -44,7 +45,7 @@ OUT = Path(os.environ.get("PERMIT_DIR") or HERE.parent / "pdata")
 DATA = Path(os.environ.get("PERMIT_DATA_DIR") or HERE.parent / "data")
 BASE = (os.environ.get("PERMIT_API_BASE") or "https://apis.data.go.kr/1613000/HsPmsHubService").rstrip("/") + "/"
 CODE_URL = os.environ.get("PERMIT_CODE_URL") or "https://www.code.go.kr/etc/codeFullDown.do"
-MINUTES = max(5.0, min(300.0, float(os.environ.get("PERMIT_MINUTES") or 45)))
+MINUTES = max(5.0, min(300.0, float(os.environ.get("PERMIT_MINUTES") or 0))) if os.environ.get("PERMIT_MINUTES") else None   # 비우면 아래 main 에서 정한다
 WORKERS = int(os.environ.get("PERMIT_WORKERS") or 12)
 ONLY = tuple(x.strip() for x in (os.environ.get("PERMIT_ONLY") or "").split(",") if x.strip())
 FIRST = tuple(x.strip() for x in (os.environ.get("PERMIT_FIRST") or "41,11,28").split(",") if x.strip())
@@ -355,7 +356,7 @@ class Sold:
                 return a["name"]
             if len(nn) >= 5 and a["nn"] and (nn == a["nn"] or (min(len(nn), len(a["nn"])) >= 6 and (nn in a["nn"] or a["nn"] in nn) and (in_dong or near))):
                 return a["name"]
-            if in_dong and a["units"] and h and abs(a["units"] - h) <= max(2, 0.01 * h) and h >= 100:
+            if in_dong and a["units"] and h >= 100 and abs(a["units"] - h) <= 2:
                 return a["name"]
         return None
 
@@ -402,16 +403,19 @@ JOHAP_NAME = re.compile(r"재건축|재개발|정비|조합|가로주택|리모�
 def classify(lot, split, sold, today):
     """→ (상태, 종류). 상태: wait 대기 · late 착공 예정일이 1년 넘게 지남 · sold 분양함 · built 착공·준공 · stale 낡은 기록 · rent 임대"""
     kind = "j" if JOHAP_NAME.search(lot["n"] + lot["sp"]) else "p" if PUB_NAME.search(lot["n"]) else "m"
+    if RENT_NAME.search(lot["n"]) and "분양" not in lot["n"]:
+        return "rent", "r"
     if split:
         cvl, pub, rent = split
         if cvl + pub == 0 and rent > 0:
             return "rent", "r"
-        if pub > 0 and pub >= cvl:
-            kind = "p"
-        elif cvl > 0 and kind == "p":
-            kind = "m"
-    elif RENT_NAME.search(lot["n"]):
-        return "rent", "r"
+        if kind != "j":
+            if pub > 0 and pub >= cvl:
+                kind = "p"
+            elif cvl > 0 and kind == "p":
+                kind = "m"
+            if 0 < cvl + pub <= 0.5 * (lot.get("h") or 0) and rent < 0.3 * (lot.get("h") or 0):
+                kind = "j"                                                  # 늘어나는 세대만 분양(리모델링 등)
     if lot["st"] or lot["ud"] or (lot.get("ob") and lot.get("la")):
         return "built", kind
     if sold:
@@ -423,9 +427,10 @@ def classify(lot, split, sold, today):
         return "stale", kind
     if days_since(lot["a1"], today) > 365 * 5:                       # 마지막 승인이 5년도 더 됨
         return "stale", kind
-    if lot["ss"] and days_since(lot["ss"], today) > 365:
+    ss = lot["ss"] if lot["ss"] >= lot["a1"] else ""                    # 마지막 승인보다 앞선 착공 예정일은 옛 일정
+    if ss and days_since(ss, today) > 365:
         return "late", kind
-    if not lot["ss"] and not lot["us"] and days_since(lot["a1"], today) > 365 * 3:
+    if not ss and days_since(lot["a1"], today) > 365 * (3 if lot["us"] else 2):
         return "late", kind
     return "wait", kind
 
@@ -473,8 +478,8 @@ def build(state, codes, geo_of, sold, today):
                 continue
             tail = " ".join(place.split(" ")[-2:] if re.search(r"(읍|면)$", (place.split(" ") + ["", ""])[-2]) else place.split(" ")[-1:])
             where = lot["sp"] if lot["bun"] in ("", "0000") else (str(int(lot["bun"])) + ("-" + str(int(lot["ji"])) if lot["ji"] not in ("", "0000") and int(lot["ji"]) else "") + "번지")
-            sale = (split[0] + split[1]) if split and (split[0] + split[1]) > 0 else lot["h"]
-            by[g].append([lot["n"], tail, where, lot["h"], sale, ym(lot["a0"]), ym(lot["ss"]), ym(lot["us"]), kind, 1 if status == "late" else 0, 1 if split else 0])
+            sale = min(lot["h"], split[0] + split[1]) if split and (split[0] + split[1]) > 0 else lot["h"]
+            by[g].append([lot["n"], tail, where, lot["h"], sale, ym(lot["a1"]), ym(lot["ss"]) if lot["ss"] >= lot["a1"] else "", ym(lot["us"]), kind, 1 if status == "late" else 0, 1 if split else 0])
     for g in by:
         by[g].sort(key=lambda r: (r[9], -r[3]))
     done = sum(v[0] for v in cov.values())
@@ -483,7 +488,7 @@ def build(state, codes, geo_of, sold, today):
             "note": "2019년 이후 사업계획승인을 받은 30세대 이상 공동주택 가운데, 착공·사용검사 기록과 청약홈 분양 공고가 없고 준공 예정일이 아직 먼 곳. "
                     "착공일이 비어 있는 기록이 있어 이미 공사 중인 곳이 섞일 수 있음. 임대만 짓는 곳은 뺌.",
             "cols": ["name", "dong", "where", "hh", "sale", "apprv", "startPlan", "donePlan", "kind", "late", "split"],
-            "kinds": {"m": "민간", "p": "공공", "j": "정비·조합"},
+            "kinds": {"m": "민간", "p": "공공", "j": "정비·조합·리모델링"},
             "done": done, "total": total, "cov": {g: v for g, v in cov.items()}, "by": dict(by), "count": dict(cnt)}
 
 
@@ -517,7 +522,7 @@ def main():
     if not key:
         raise SystemExit("::error::DATA_GO_KR_KEY 가 없습니다.")
     today = now()
-    t_end = time.monotonic() + MINUTES * 60
+    t_begin = time.monotonic()
     codes = load_codes()
     regions = json.loads((HERE / "regions.json").read_text(encoding="utf-8"))
     geo_of = {r["lawd"]: r["geo"] for r in regions}
@@ -530,7 +535,9 @@ def main():
         state = {"v": STATE_V, "codes": {}, "dong": {}}
     state["codes"] = {c: s for c, s in state["codes"].items() if c in codes}        # 없어진 법정동은 버린다
     todo = order(codes, state, today)
-    log(f"법정동 {len(codes):,}개 · 받은 적 있음 {len(state['codes']):,}개 · 이번에 받을 차례 {len(todo):,}개 · {MINUTES:.0f}분 · 동시 {WORKERS}")
+    minutes = MINUTES or (280.0 if any(c not in state["codes"] for c in codes) else 45.0)
+    t_end = t_begin + minutes * 60
+    log(f"법정동 {len(codes):,}개 · 받은 적 있음 {len(state['codes']):,}개 · 이번에 받을 차례 {len(todo):,}개 · {minutes:.0f}분 · 동시 {WORKERS}")
 
     quota = False
     done = 0
@@ -558,9 +565,9 @@ def main():
                     if res is not None:
                         state["codes"][code] = res
                         done += 1
-                        if done % 1000 == 0:
+                        if done % 500 == 0:
                             el = time.monotonic() - t0
-                            log(f"  {done:,}개 받음 · {el / 60:.1f}분 · 호출 {stat['calls']:,} · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}")
+                            log(f"  {done:,}개 받음 · {el / 60:.1f}분(분당 {done / max(el, 1) * 60:.0f}개) · 호출 {stat['calls']:,} · 다시 시도 {stat['retry']:,} · 실패 {stat['fail']:,}")
                 if stat["calls"] > 300 and stat["fail"] > 0.5 * max(1, done):          # 서버가 계속 끊으면 그만둔다
                     log("::warning::건축HUB 응답이 계속 끊겨 이번 실행은 여기서 멈춥니다.")
                     stop.set()

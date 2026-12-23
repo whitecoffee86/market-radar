@@ -99,4 +99,11 @@ assert out["count"]["sold"] == 2 and out["count"]["rent"] == 1, out["count"]
 state2 = {"codes": {"4163011600": {"d": "20261201", "lots": [1]}, "4163011700": {"d": "20261220", "lots": []}}}
 o = P.order(["4163011600", "4163011700", "4163011800", "4136025321", "1168010300"], state2, today)
 assert o == ["1168010300", "4163011800", "4163011600", "4136025321"] or o == ["4163011800", "1168010300", "4163011600", "4136025321"], o
+# ⑧ 리모델링(늘어나는 세대만 분양)·이름에 임대·옛 착공 예정일
+lot = dict(lots["BA7"], n="수지초입마을아파트", h=1715, ss="20261201", a1="20240829")
+assert P.classify(lot, [95, 0, 0], None, today) == ("wait", "j")
+assert P.classify(dict(lot, n="용인 상현 LH매입임대주택", h=96), [96, 0, 0], None, today) == ("rent", "r")
+assert P.classify(dict(lots["BA7"], a1="20251201", ss="20250901", us="20281201"), None, None, today)[0] == "wait"       # 승인보다 앞선 착공 예정일은 안 본다
+assert P.classify(dict(lots["BA7"], a1="20240101", ss="", us="20290101"), None, None, today)[0] == "wait"
+assert P.classify(dict(lots["BA7"], a1="20230101", ss="", us=""), None, None, today)[0] == "late"
 print("permits 시험 통과:", len(lots), "개 대지 ·", {k: v[0] for k, v in st.items()})

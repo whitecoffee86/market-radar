@@ -6,8 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       minutes:
-        description: "몇 분 동안 받을지 (5~300)"
-        default: "45"
+        description: "몇 분 동안 받을지 (5~300) — 비우면 안 받은 곳이 남아 있을 때 280분, 다 받은 뒤엔 45분"
+        default: ""
+      workers:
+        description: "동시에 묻는 수"
+        default: "12"
       only:
         description: "이 시군구만 받기(법정동 코드 앞자리, 쉼표로 여럿) — 비우면 전국을 차례대로"
         default: ""
@@ -54,7 +57,8 @@ jobs:
       - name: 건축HUB 주택인허가정보 → 분양 대기 단지
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          PERMIT_MINUTES: ${{ inputs.minutes || '45' }}
+          PERMIT_MINUTES: ${{ inputs.minutes }}
+          PERMIT_WORKERS: ${{ inputs.workers || '12' }}
           PERMIT_ONLY: ${{ inputs.only }}
           PERMIT_SHOW_ALL: ${{ inputs.show }}
         run: python collect/permits.py
