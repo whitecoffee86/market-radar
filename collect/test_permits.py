@@ -143,4 +143,16 @@ outj = P.build({"v": P.STATE_V, "codes": {"4163011600": {"d": "20261223", "n": 1
 assert outj["jrN"] == 16 and outj["jr"] == 0.39, (outj["jr"], outj["jrN"])
 P.locate(outj, None)
 assert outj["by"]["31260"] == [["대기구역 주택재개발 정비사업", "덕계동", "999번지", 2000, 780, "202610", "202705", "203008", "j", 0, 0, 1, 37.83, 127.06, 1]], outj["by"]   # 번지 좌표가 없으면 동 중심(혼자면 그대로)
+# ⑩ 좌표 서버가 답하지 않으면 '못 찾음'으로 치지 않고 다음 실행으로 넘긴다
+P.OUT = Path(tempfile.mkdtemp())
+
+
+def dead_ask(q):
+    raise P.GeoFail("timeout")
+
+
+o4 = P.build(state, {"4163011600": "경기도 양주시 덕계동"}, {"41630": "31260"}, sold, today)
+g4 = P.locate(o4, dead_ask)
+assert g4["asked"] == 0 and g4["none"] == 5 and P.load("permit_geo.json").get("miss") == {}, (g4, P.load("permit_geo.json"))
+assert all(r[12:] == [None, None, 0] for r in o4["by"]["31260"])
 print("permits 시험 통과:", len(lots), "개 대지 ·", {k: v[0] for k, v in st.items()})

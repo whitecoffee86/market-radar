@@ -562,12 +562,42 @@ def build(state, codes, geo_of, sold, today):
 
 
 # ── 6) 위치(지도 핀) ─────────────────────────────────────────────────────────
+class GeoFail(Exception):
+    """좌표 검색이 답하지 않음(못 찾음과 다르다)"""
+
+
+def kakao_addr(key, query):
+    """카카오 로컬 주소 검색 → (경도, 위도) · 결과가 없으면 None · 서버가 답하지 않으면 GeoFail. 키는 출력하지 않는다."""
+    url = "https://dapi.kakao.com/v2/local/search/address.json?" + urllib.parse.urlencode({"query": query, "size": 1})
+    last = ""
+    for k in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "KakaoAK " + key}), timeout=10) as r:
+                docs = json.loads(r.read().decode("utf-8", "replace")).get("documents") or []
+            return (round(float(docs[0]["x"]), 5), round(float(docs[0]["y"]), 5)) if docs else None
+        except urllib.error.HTTPError as e:
+            if e.code == 400:
+                return None
+            last = "HTTP %d" % e.code
+            if e.code in (401, 403, 429):
+                break
+        except Exception as e:  # noqa: BLE001
+            last = type(e).__name__
+        time.sleep(1 + 2 * k)
+    raise GeoFail(last)
+
+
+GEO_V = 2
+
+
 def locate(out, ask=None, deadline=None):
     """대기 단지마다 끝의 {'q','dq'} 를 [위도, 경도, 대략] 으로 바꾼다.
     번지가 있으면 주소 검색(카카오 로컬), 블록처럼 번지가 없거나 못 찾으면 법정동 중심(대략=1).
     같은 동 중심에 여럿이 겹치면 둥글게 조금씩 벌린다. 찾은 좌표는 pdata/permit_geo.json 에 두고 다시 묻지 않는다."""
     import math
     cache = load("permit_geo.json")
+    if cache.get("v") != GEO_V:                       # 못 찾은 기록은 버리고(예전엔 통신 실패도 섞였다) 찾은 좌표만 잇는다
+        cache = {"v": GEO_V, "pos": cache.get("pos") or {}, "miss": {}}
     pos, miss = cache.setdefault("pos", {}), cache.setdefault("miss", {})
     recs = [r for v in out["by"].values() for r in v if isinstance(r[-1], dict)]
     want = []
@@ -575,25 +605,34 @@ def locate(out, ask=None, deadline=None):
         for q in (r[-1]["q"], r[-1]["dq"]):
             if q and q not in pos and miss.get(q, 0) < 2 and q not in want:
                 want.append(q)
-    asked = 0
+    asked = failed = 0
     if ask and want:
+        bad = {"n": 0, "why": ""}
+
         def one(q):
-            if deadline and time.monotonic() > deadline:
+            if (deadline and time.monotonic() > deadline) or bad["n"] >= 12:      # 시간이 다 됐거나 서버가 계속 답이 없으면 남은 곳은 다음 실행에서
                 return q, False
-            return q, ask(q)
-        try:
-            with cf.ThreadPoolExecutor(6) as ex:
-                for q, p in ex.map(one, want):
-                    if p is False:
-                        continue
-                    asked += 1
-                    if p:
-                        pos[q] = [p[0], p[1]]
-                        miss.pop(q, None)
-                    else:
-                        miss[q] = miss.get(q, 0) + 1
-        except Exception as e:  # noqa: BLE001  (키 오류·한도 등은 다음 실행에서 다시)
-            log(f"::warning::좌표 찾기를 중간에 멈췄습니다({type(e).__name__}: {str(e)[:60]}).")
+            try:
+                p = ask(q)
+                bad["n"] = 0
+                return q, p
+            except Exception as e:  # noqa: BLE001
+                bad["n"] += 1
+                bad["why"] = type(e).__name__ + " " + str(e)[:40]
+                return q, False
+        with cf.ThreadPoolExecutor(6) as ex:
+            for q, p in ex.map(one, want):
+                if p is False:
+                    failed += 1
+                    continue
+                asked += 1
+                if p:
+                    pos[q] = [p[0], p[1]]
+                    miss.pop(q, None)
+                else:
+                    miss[q] = miss.get(q, 0) + 1
+        if failed:
+            log(f"::warning::좌표를 묻지 못한 주소 {failed:,}개는 다음 실행에서 다시 찾습니다({bad['why'] or '시간이 다 됨'}).")
     groups = collections.defaultdict(list)
     n_exact = n_dong = 0
     for r in recs:
@@ -617,7 +656,7 @@ def locate(out, ask=None, deadline=None):
                 dy = dx = 0.0
             r += [round(lat + dy, 5), round(lon + dx, 5), 1]
             n_dong += 1
-    if asked or not (OUT / "permit_geo.json").exists():
+    if asked or cache.get("checked") is None:
         cache["checked"] = now().isoformat(timespec="seconds")
         save("permit_geo.json", cache)
     return {"exact": n_exact, "dong": n_dong, "none": len(recs) - n_exact - n_dong, "asked": asked}
@@ -767,8 +806,7 @@ def main():
     kakao = (os.environ.get("KAKAO_REST_KEY") or "").strip()
     ask = None
     if kakao:
-        import cy_geo
-        ask = lambda q: cy_geo.ask(kakao, cy_geo.ADDR, q)  # noqa: E731
+        ask = lambda q: kakao_addr(kakao, q)  # noqa: E731
     else:
         log("::warning::KAKAO_REST_KEY 가 없어 새 단지의 좌표는 찾지 못합니다(이미 찾아 둔 좌표만 씁니다).")
     geo_stat = locate(out, ask, time.monotonic() + 300)
