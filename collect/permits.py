@@ -578,6 +578,7 @@ def main():
     todo = order(codes, state, today)
     minutes = MINUTES or (280.0 if any(c not in state["codes"] for c in codes) else 45.0)
     t_end = t_begin + minutes * 60
+    t_crawl = t_end - max(240, min(900, minutes * 60 * 0.12))      # 끝의 일부는 동별개요(분양·임대 구분)에 남겨 둔다
     log(f"법정동 {len(codes):,}개 · 받은 적 있음 {len(state['codes']):,}개 · 이번에 받을 차례 {len(todo):,}개 · {minutes:.0f}분 · 동시 {WORKERS}")
 
     quota = False
@@ -588,7 +589,7 @@ def main():
         pending = set()
         try:
             while True:
-                while len(pending) < WORKERS * 3 and time.monotonic() < t_end - 240 and not stop.is_set():
+                while len(pending) < WORKERS * 3 and time.monotonic() < t_crawl and not stop.is_set():
                     c = next(it, None)
                     if c is None:
                         break
@@ -637,14 +638,14 @@ def main():
     quota2 = False
     if need:
         def one(k):
+            if time.monotonic() > t_end - 30:                   # 시간이 다 되면 남은 곳은 다음 실행에서
+                return k, None
             code, gb, bun, ji = k
             rows, _ = all_pages("getHpDongOulnInfo", key, sigunguCd=code[:5], bjdongCd=code[5:], platGbCd=gb, bun=bun, ji=ji)
             return k, rows
         with cf.ThreadPoolExecutor(WORKERS) as ex:
             futs = []
             for k in need:
-                if time.monotonic() > t_end - 90:
-                    break
                 futs.append(ex.submit(one, k))
             for f in cf.as_completed(futs):
                 try:
