@@ -11,12 +11,14 @@
  3) 대기 후보의 동별개요(getHpDongOulnInfo)로 민간분양·공공분양·임대 세대를 나눈다.
  4) 청약홈 분양 공고(2020년~)와 주소·블록·이름을 맞춰 이미 분양한 단지를 뺀다.
  5) 남은 것 = 승인 뒤 착공·사용검사 기록이 없고, 준공 예정일이 아직 먼 단지 → 시군구(지도 코드)별 목록.
+ 6) 지도 핀용 위치: 번지는 주소 검색(카카오 로컬), 블록처럼 번지가 없으면 법정동 중심에 '대략'으로.
 
 이 자료의 한계(화면에도 적는다): 착공일이 비어 있는 줄이 많다(LH·일부 민간). 그래서 착공일만 믿지 않고 청약홈 공고와
 맞춰 거르고, 착공 예정일이 1년 넘게 지난 곳은 '기록이 빠졌거나 밀린 곳'으로 따로 센다.
 
 환경 변수
   DATA_GO_KR_KEY   공공데이터포털 키
+  KAKAO_REST_KEY   카카오 로컬(주소 → 좌표). 없으면 이미 찾아 둔 좌표만 쓴다
   PERMIT_MINUTES   이번 실행에서 받을 시간(분). 비우면 한 번도 안 받은 법정동이 남아 있을 때 280분, 다 받은 뒤엔 45분
   PERMIT_WORKERS   동시에 묻는 수(기본 20)    PERMIT_RATE  1초에 내보내는 호출 수(기본 4)
   PERMIT_ONLY      시군구 코드 앞자리(쉼표로 여럿) — 이 곳만 받기(시험)   PERMIT_FIRST  먼저 받을 시군구 코드 앞자리
@@ -535,8 +537,9 @@ def build(state, codes, geo_of, sold, today):
             where = lot["sp"] if lot["bun"] in ("", "0000") else (str(int(lot["bun"])) + ("-" + str(int(lot["ji"])) if lot["ji"] not in ("", "0000") and int(lot["ji"]) else "") + "번지")
             sale = min(lot["h"], split[0] + split[1]) if split and (split[0] + split[1]) > 0 else lot["h"]
             remodel = 1 if split and kind == "j" and sale <= 0.5 * lot["h"] else 0      # 늘어나는 세대만 분양 → 그대로 둔다
+            jibun = "" if lot["bun"] in ("", "0000") else ("산 " if lot["gb"] == "1" else "") + str(int(lot["bun"])) + ("-" + str(int(lot["ji"])) if lot["ji"] not in ("", "0000") and int(lot["ji"]) else "")
             by[g].append([lot["n"], tail, where, lot["h"], sale, ym(lot["a1"]), ym(lot["ss"]) if lot["ss"] >= lot["a1"] else "", ym(lot["us"]), kind, 1 if status == "late" else 0, 1 if split else 0,
-                          0 if remodel or kind != "j" else 1])
+                          0 if remodel or kind != "j" else 1, {"q": (place + " " + jibun) if jibun else "", "dq": place}])        # 끝의 dict 는 locate() 가 좌표로 바꾼다
     ratios.sort()
     jr = round(ratios[len(ratios) // 2], 2) if len(ratios) >= 15 else None
     for g in by:
@@ -552,10 +555,72 @@ def build(state, codes, geo_of, sold, today):
             "note": "2019년 이후 사업계획승인을 받은 30세대 이상 공동주택 가운데, 착공·사용검사 기록과 청약홈 분양 공고가 없고 준공 예정일이 아직 먼 곳. "
                     "착공일이 비어 있는 기록이 있어 이미 공사 중인 곳이 섞일 수 있음. 임대만 짓는 곳은 뺌. "
                     "재개발·재건축·조합 사업(est=1)의 sale 은 이미 분양한 같은 종류 단지의 '청약홈 공급 세대 ÷ 승인 세대' 중앙값(jr)을 곱한 일반분양 추정.",
-            "cols": ["name", "dong", "where", "hh", "sale", "apprv", "startPlan", "donePlan", "kind", "late", "split", "est"],
+            "cols": ["name", "dong", "where", "hh", "sale", "apprv", "startPlan", "donePlan", "kind", "late", "split", "est", "lat", "lng", "approx"],
             "jr": jr, "jrN": len(ratios),
             "kinds": {"m": "민간", "p": "공공", "j": "정비·조합·리모델링"},
             "done": done, "total": total, "cov": {g: v for g, v in cov.items()}, "by": dict(by), "count": dict(cnt)}
+
+
+# ── 6) 위치(지도 핀) ─────────────────────────────────────────────────────────
+def locate(out, ask=None, deadline=None):
+    """대기 단지마다 끝의 {'q','dq'} 를 [위도, 경도, 대략] 으로 바꾼다.
+    번지가 있으면 주소 검색(카카오 로컬), 블록처럼 번지가 없거나 못 찾으면 법정동 중심(대략=1).
+    같은 동 중심에 여럿이 겹치면 둥글게 조금씩 벌린다. 찾은 좌표는 pdata/permit_geo.json 에 두고 다시 묻지 않는다."""
+    import math
+    cache = load("permit_geo.json")
+    pos, miss = cache.setdefault("pos", {}), cache.setdefault("miss", {})
+    recs = [r for v in out["by"].values() for r in v if isinstance(r[-1], dict)]
+    want = []
+    for r in recs:
+        for q in (r[-1]["q"], r[-1]["dq"]):
+            if q and q not in pos and miss.get(q, 0) < 2 and q not in want:
+                want.append(q)
+    asked = 0
+    if ask and want:
+        def one(q):
+            if deadline and time.monotonic() > deadline:
+                return q, False
+            return q, ask(q)
+        try:
+            with cf.ThreadPoolExecutor(6) as ex:
+                for q, p in ex.map(one, want):
+                    if p is False:
+                        continue
+                    asked += 1
+                    if p:
+                        pos[q] = [p[0], p[1]]
+                        miss.pop(q, None)
+                    else:
+                        miss[q] = miss.get(q, 0) + 1
+        except Exception as e:  # noqa: BLE001  (키 오류·한도 등은 다음 실행에서 다시)
+            log(f"::warning::좌표 찾기를 중간에 멈췄습니다({type(e).__name__}: {str(e)[:60]}).")
+    groups = collections.defaultdict(list)
+    n_exact = n_dong = 0
+    for r in recs:
+        m = r.pop()
+        p = pos.get(m["q"]) if m["q"] else None
+        if p:
+            r += [p[1], p[0], 0]
+            n_exact += 1
+        elif pos.get(m["dq"]):
+            groups[m["dq"]].append(r)
+        else:
+            r += [None, None, 0]
+    for dq, rs in groups.items():                      # 동 중심에 놓는 곳: 여럿이면 약 300m 원 위에 고르게
+        lon, lat = pos[dq]
+        rs.sort(key=lambda r: (r[2], r[0]))
+        for i, r in enumerate(rs):
+            if len(rs) > 1:
+                a = 2 * math.pi * i / len(rs)
+                dy, dx = 0.0027 * math.cos(a), 0.0027 * math.sin(a) / max(0.3, math.cos(math.radians(lat)))
+            else:
+                dy = dx = 0.0
+            r += [round(lat + dy, 5), round(lon + dx, 5), 1]
+            n_dong += 1
+    if asked or not (OUT / "permit_geo.json").exists():
+        cache["checked"] = now().isoformat(timespec="seconds")
+        save("permit_geo.json", cache)
+    return {"exact": n_exact, "dong": n_dong, "none": len(recs) - n_exact - n_dong, "asked": asked}
 
 
 # ── 실행 ─────────────────────────────────────────────────────────────────────
@@ -699,6 +764,15 @@ def main():
     save("permit_state.json", state)
     out = build(state, codes, geo_of, sold, today)
     out["quota"] = bool(quota)
+    kakao = (os.environ.get("KAKAO_REST_KEY") or "").strip()
+    ask = None
+    if kakao:
+        import cy_geo
+        ask = lambda q: cy_geo.ask(kakao, cy_geo.ADDR, q)  # noqa: E731
+    else:
+        log("::warning::KAKAO_REST_KEY 가 없어 새 단지의 좌표는 찾지 못합니다(이미 찾아 둔 좌표만 씁니다).")
+    geo_stat = locate(out, ask, time.monotonic() + 300)
+    log(f"위치: 번지로 찾음 {geo_stat['exact']:,}곳 · 동 중심(대략) {geo_stat['dong']:,}곳 · 못 찾음 {geo_stat['none']:,}곳 · 이번에 물은 주소 {geo_stat['asked']:,}개")
     save("permits.json", out)
     n_wait = sum(1 for v in out["by"].values() for r in v if not r[9])
     n_late = sum(1 for v in out["by"].values() for r in v if r[9])

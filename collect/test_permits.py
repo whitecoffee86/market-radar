@@ -89,7 +89,21 @@ assert sp == {"2": [1013, 0, 322], "6": [0, 1048, 426]}, sp
 
 # ⑥ 화면용 파일
 state = {"v": P.STATE_V, "codes": {"4163011600": {"d": "20261223", "n": len(rows), "lots": list(lots.values())}}, "dong": split}
+import tempfile  # noqa: E402
+
+P.OUT = Path(tempfile.mkdtemp())            # 좌표 캐시는 임시 폴더에
 out = P.build(state, {"4163011600": "경기도 양주시 덕계동", "4163011700": "경기도 양주시 회정동"}, {"41630": "31260"}, sold, today)
+asked = []
+
+
+def fake_ask(q):
+    asked.append(q)
+    return {"경기도 양주시 덕계동 707-1": (127.05012, 37.82511), "경기도 양주시 덕계동": (127.06, 37.83)}.get(q)
+
+
+gs = P.locate(out, fake_ask)
+assert gs == {"exact": 1, "dong": 4, "none": 0, "asked": 3}, gs          # 번지 2곳(1곳은 못 찾아 동 중심) + 동 이름 1번
+assert sorted(asked) == ["경기도 양주시 덕계동", "경기도 양주시 덕계동 600", "경기도 양주시 덕계동 707-1"], asked
 assert out["done"] == 1 and out["total"] == 2 and out["cov"]["31260"] == [1, 2], out["cov"]
 L = out["by"]["31260"]
 assert [r[0] for r in L] == ["강변아파트", "양주 회천지구 주복2BL 공동주택", "양주회천지구 A7블록 공동주택", "양주덕계[양주회천A-15BL]", "양주시 덕계지구 공동주택"], [r[0] for r in L]   # 분양 세대 많은 순, 예정일 지난 곳은 뒤
@@ -97,7 +111,17 @@ L = L[1:]
 assert [r[9] for r in L] == [0, 0, 1, 1], L
 assert L[1][1] == "덕계동" and L[1][3] == 1335 and L[1][4] == 1013 and L[1][5] == "202610" and L[1][6] == "202705" and L[1][9] == 0 and L[1][10] == 1 and L[1][11] == 0, L[1]
 assert out["jr"] is None and out["jrN"] == 0, (out["jr"], out["jrN"])
-assert L[3][2] == "707-1번지" and L[3][9] == 1, L[3]
+assert L[3][2] == "707-1번지" and L[3][9] == 1 and L[3][12:] == [37.82511, 127.05012, 0], L[3]
+assert all(len(r) == 15 for r in out["by"]["31260"]) and len(out["cols"]) == 15
+ap = [r for r in out["by"]["31260"] if r[14]]
+assert len(ap) == 4 and len({(r[12], r[13]) for r in ap}) == 4 and all(abs(r[12] - 37.83) < 0.004 and abs(r[13] - 127.06) < 0.005 for r in ap), ap   # 동 중심 둘레에 벌려 놓음
+asked.clear()
+out2 = P.build(state, {"4163011600": "경기도 양주시 덕계동", "4163011700": "경기도 양주시 회정동"}, {"41630": "31260"}, sold, today)
+assert P.locate(out2, fake_ask)["asked"] == 1 and asked == ["경기도 양주시 덕계동 600"], asked       # 찾은 곳은 다시 묻지 않고, 못 찾은 곳은 한 번 더
+assert out2["by"] == out["by"]
+asked.clear()
+out3 = P.build(state, {"4163011600": "경기도 양주시 덕계동", "4163011700": "경기도 양주시 회정동"}, {"41630": "31260"}, sold, today)
+assert P.locate(out3, fake_ask)["asked"] == 0 and P.locate(P.build(state, {"4163011600": "경기도 양주시 덕계동"}, {"41630": "31260"}, sold, today), None)["exact"] == 1   # 두 번 못 찾으면 그만 · 키가 없어도 찾아 둔 좌표는 씀
 assert out["count"]["sold"] == 2 and out["count"]["rent"] == 1, out["count"]
 
 # ⑦ 받을 순서: 안 받은 동 → 오래된 곳 → 안 받은 리
@@ -117,5 +141,6 @@ jl.append(dict(lots["BA7"], k="J0999-0000", bun="0999", ji="0000", n="대기구�
 sold_j = P.Sold([{"geo": "31260", "name": "시험%d구역 자이" % i, "addr": "경기도 양주시 덕계동 %d번지 일원" % i, "units": 300 + 10 * i} for i in range(1, 17)])
 outj = P.build({"v": P.STATE_V, "codes": {"4163011600": {"d": "20261223", "n": 1, "lots": jl}}, "dong": {}}, {"4163011600": "경기도 양주시 덕계동"}, {"41630": "31260"}, sold_j, today)
 assert outj["jrN"] == 16 and outj["jr"] == 0.39, (outj["jr"], outj["jrN"])
-assert outj["by"]["31260"] == [["대기구역 주택재개발 정비사업", "덕계동", "999번지", 2000, 780, "202610", "202705", "203008", "j", 0, 0, 1]], outj["by"]
+P.locate(outj, None)
+assert outj["by"]["31260"] == [["대기구역 주택재개발 정비사업", "덕계동", "999번지", 2000, 780, "202610", "202705", "203008", "j", 0, 0, 1, 37.83, 127.06, 1]], outj["by"]   # 번지 좌표가 없으면 동 중심(혼자면 그대로)
 print("permits 시험 통과:", len(lots), "개 대지 ·", {k: v[0] for k, v in st.items()})

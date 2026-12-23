@@ -57,6 +57,7 @@ jobs:
       - name: 건축HUB 주택인허가정보 → 분양 대기 단지
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}       # 대기 단지 주소 → 좌표(지도 핀)
           PERMIT_MINUTES: ${{ inputs.minutes }}
           PERMIT_WORKERS: ${{ inputs.workers || '20' }}
           PERMIT_ONLY: ${{ inputs.only }}
