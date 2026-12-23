@@ -1614,7 +1614,7 @@ function pmtOf(c,pick){if(!PMT)return null;const gs=pick?Object.keys(PMT.cov).fi
   const W=L.filter(r=>!r.late),now=new Date(),lim=String((now.getFullYear()+2)*100+now.getMonth()+1),N=W.filter(r=>!r.st||r.st<=lim);     // N: 착공 예정이 2년 안이거나 미정인 곳(신호등에 쓰는 물량)
   return {L,W,N,late:L.filter(r=>r.late),u:W.reduce((x,r)=>x+r.s,0),u2:N.reduce((x,r)=>x+r.s,0),done,total,full:total>0&&done>=total*.98};}
 const pmtName=r=>{const n=String(r.n||"").replace(/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청[남북]|전라[남북]|전북|전남광주|경상[남북]|제주)\S*\s+(\S+시\s+)?(\S+[구군]\s+)?(?=\S+[동읍면리가]\s)/,"").replace(/\s*(신축|건설)\s*공사$/,"").replace(/\s*\((아파트|공동주택)[^)]*\)\s*$/,"").replace(/\s+(공동주택|아파트)$/,"").trim();
-  return !n||n.length<3||/^((LH|엘에이치)\s?)?(아파트|공동주택|주상복합)$|^[○OX0\s]+|^미정$|^[A-Za-z]{1,3}-?\d+(BL|블록)?$/.test(n)?(r.w&&!/번지$/.test(r.w)?r.w:r.d+" "+r.w):n;};
+  return !n||n.length<3||n===r.d||/^((LH|엘에이치)\s?)?(아파트|공동주택|주상복합)$|^[○OX0\s]+|^미정$|^[A-Za-z]{1,3}-?\d+(BL|블록)?$/.test(n)?(r.w&&!/번지$/.test(r.w)?r.w:r.d+" "+r.w):n;};
 function flwLoad(){if(FLW!==null||FLWING)return;FLWING=true;getJ("data/flow.json").then(d=>{FLW=d;},()=>{FLW=false;}).then(()=>{FLWING=false;if(state.sgg&&!state.cx)drawerSoon();});}
 const qLab=q=>"’"+String(q).slice(2,4)+"."+(+String(q).slice(4))+"분기";
 const hugArea=sd=>["11","23","31"].includes(sd)?["cap","수도권"]:["21","22","24","25","26","29"].includes(sd)?["met","5대광역시·세종"]:["etc","기타지방"];
