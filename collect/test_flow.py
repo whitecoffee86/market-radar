@@ -81,4 +81,20 @@ assert r2["00"][1] == [None, 220] and r2["00"][2] == [None, 200] and r2["31"][1]
 assert r2["24"][0] == [None, 10] and r2["36"][1] == [None, 3] and merged2 == {"24": "광주·전남 합계", "36": "광주·전남 합계"}, merged2
 pm2 = flow.pipe_sector(pm_rows, cumulative=True)["경기"]
 assert pm2["202601"] == 15 and pm2["202602"] == 15 and pm2["202610"] is None, pm2                          # 1월은 그대로, 2월은 1월과의 차, 앞 달이 없으면 비움
+assert flow.ym_add("202601", -1) == "202512" and flow.ym_add("202610", -35) == "202311" and flow.ym_add("202512", 1) == "202601"
+calls = []
+
+
+def fake(key, org, tbl, prd, n, itm="ALL", **more):          # 최신 3달 → 그 앞 3달 → 그 앞 1달
+    calls.append((n, more.get("startPrdDe"), more.get("endPrdDe")))
+    if "startPrdDe" in more:
+        return [{"PRD_DE": flow.ym_add(more["endPrdDe"], -i)} for i in range(n)]
+    return [{"PRD_DE": flow.ym_add("202610", -i)} for i in range(n)]
+
+
+real, flow.fetch = flow.fetch, fake
+got = flow.fetch_months("k", "116", "T", 7, 3, objL2="ALL")
+flow.fetch = real
+assert calls == [(3, None, None), (3, "202605", "202607"), (1, "202604", "202604")], calls
+assert sorted(r["PRD_DE"] for r in got) == [flow.ym_add("202604", i) for i in range(7)], got
 print("flow 시험 통과:", len(g), "곳 · 분양 대기", len(r2), "시도")

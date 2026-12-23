@@ -61,6 +61,8 @@ def fetch(key, org, tbl, prd, n, itm="ALL", **more):
     q = {"method": "getList", "apiKey": key, "itmId": itm, "objL1": "ALL", "objL2": "", "format": "json", "jsonVD": "Y",
          "prdSe": prd, "newEstPrdCnt": n, "orgId": org, "tblId": tbl}
     q.update(more)
+    if "startPrdDe" in more:
+        q.pop("newEstPrdCnt")
     last = None
     for k in range(3):
         try:
@@ -73,6 +75,31 @@ def fetch(key, org, tbl, prd, n, itm="ALL", **more):
             last = e
             time.sleep(4 + 4 * k)
     raise RuntimeError(f"KOSIS 응답 없음: {type(last).__name__}")
+
+
+def ym_add(ym, k):
+    t = int(ym[:4]) * 12 + int(ym[4:]) - 1 + k
+    return f"{t // 12}{t % 12 + 1:02d}"
+
+
+def fetch_months(key, org, tbl, total, chunk, **more):
+    """KOSIS 는 한 번에 4만 칸(분류를 모두 곱한 수 × 달)까지만 준다 → 최신 chunk 달을 받고, 그 앞은 기간을 나눠 더 받는다."""
+    rows = fetch(key, org, tbl, "M", chunk, **more)
+    months = sorted({str(r.get("PRD_DE")) for r in rows if r.get("PRD_DE")})
+    got, end = len(months), months[0] if months else None
+    while end and got < total:
+        e, n = ym_add(end, -1), min(chunk, total - got)
+        try:
+            part = fetch(key, org, tbl, "M", n, startPrdDe=ym_add(e, -(n - 1)), endPrdDe=e, **more)
+        except RuntimeError as x:
+            if "30" in str(x):                         # 그 기간 자료 없음
+                break
+            raise
+        if not part:
+            break
+        rows += part
+        got, end = got + n, ym_add(e, -(n - 1))
+    return rows
 
 
 # ── ① 초기분양률
@@ -271,9 +298,9 @@ def build(key, old):
         if old.get("mv"):
             doc["mv"] = old["mv"]
     try:
-        st = fetch(key, *START, "M", PIPE_MONTHS, objL2="ALL", objL3="ALL")
-        pm = fetch(key, *PERMIT, "M", PIPE_MONTHS + 1, objL2="ALL", objL3="ALL")
-        sl = fetch(key, *SALE, "M", PIPE_MONTHS, objL2="ALL", objL3="ALL")
+        st = fetch_months(key, *START, PIPE_MONTHS, 36, objL2="ALL", objL3="ALL")
+        pm = fetch_months(key, *PERMIT, PIPE_MONTHS + 1, 30, objL2="ALL", objL3="ALL")
+        sl = fetch_months(key, *SALE, PIPE_MONTHS, 60, objL2="ALL", objL3="ALL")
         months, r, merged = pipe_build(st, pm, sl, sido_code)
         if len(r) < 17 or "00" not in r:
             raise RuntimeError(f"시도가 {len(r)}곳뿐")
