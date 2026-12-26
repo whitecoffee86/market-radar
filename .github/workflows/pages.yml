@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_call:
+    inputs:
+      artifact:
+        # 한 번의 실행에서 화면을 두 번 올릴 때(매일 수집: 빠른 수집 뒤 · 실거래 뒤) 파일 묶음 이름이 겹치지 않게 한다.
+        # 이름이 같으면 두 번째 배포가 "Multiple artifacts named github-pages" 로 실패한다(2026-12-26).
+        type: string
+        default: github-pages
   workflow_dispatch:
 
 permissions:
@@ -45,12 +51,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: ${{ inputs.artifact || 'github-pages' }}
       - id: deployment
         uses: actions/deploy-pages@v4
         continue-on-error: true
+        with:
+          artifact_name: ${{ inputs.artifact || 'github-pages' }}
       - name: 배포 다시 시도
         # 올린 파일 묶음을 GitHub 이 바로 못 찾아 실패하는 일이 있어(2026-12-18 두 번) 잠깐 기다렸다가 한 번 더 한다.
         if: steps.deployment.outcome == 'failure'
         run: sleep 45
       - if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ inputs.artifact || 'github-pages' }}

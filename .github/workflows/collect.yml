@@ -336,3 +336,5 @@ jobs:
     needs: heavy
     if: ${{ always() && !inputs.probe && needs.heavy.outputs.changed == 'true' }}
     uses: ./.github/workflows/pages.yml
+    with:
+      artifact: github-pages-2       # 같은 실행의 첫 배포(deploy_quick)와 파일 묶음 이름이 겹치지 않게
