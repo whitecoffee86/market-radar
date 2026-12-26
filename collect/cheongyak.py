@@ -483,6 +483,13 @@ def main():
         full = {"updated": now, **head, "renotice": notices, "apt": apts}
         full_path.write_text(dump(full, "apt"), encoding="utf-8")
         OUT.write_text(dump({"updated": now, **head, "apt": light}, "apt"), encoding="utf-8")
+    else:                               # 공고 내용은 그대로인데 가벼운 파일에 싣는 항목만 달라진 경우(예: 접수 전 단지의 일정)
+        try:
+            cur_light = json.loads(OUT.read_text(encoding="utf-8")).get("apt")
+        except (OSError, ValueError):
+            cur_light = None
+        if cur_light != json.loads(json.dumps(light)):
+            OUT.write_text(dump({"updated": updated, **head, "apt": light}, "apt"), encoding="utf-8")
     meta_path = OUT.parent / "meta.json"
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))

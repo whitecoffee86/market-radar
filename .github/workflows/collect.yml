@@ -30,9 +30,8 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: collect
-  cancel-in-progress: false
+# 같은 종류끼리만 줄을 선다: 오래 걸리는 실거래 수집(heavy)이 도는 동안에도 다음 빠른 수집(quick)은 기다리지 않는다.
+# (저장은 '바뀐 파일만 얹기'라 둘이 겹쳐도 서로 덮어쓰지 않는다 — collect/save_data.py)
 
 env:
   MODE: ${{ github.event.schedule == '17 2,8 * * *' && 'backfill' || inputs.mode || 'full' }}
@@ -43,6 +42,9 @@ jobs:
   quick:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    concurrency:
+      group: collect-quick
+      cancel-in-progress: false
     outputs:
       changed: ${{ steps.save.outputs.changed }}
     steps:
@@ -117,6 +119,7 @@ jobs:
       - name: 부동산원 주간 아파트 매매·전세 수급지수(매수심리)
         if: ${{ !inputs.probe }}
         continue-on-error: true
+        timeout-minutes: 12
         env:
           RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
         run: python collect/demand.py
@@ -139,6 +142,7 @@ jobs:
       - name: 부동산 뉴스 제목 (구글 뉴스 검색 RSS)
         if: ${{ !inputs.probe }}
         continue-on-error: true
+        timeout-minutes: 6
         run: python collect/news.py
       - name: 정부 부동산 정책 발표 (정책브리핑 보도자료)
         # 하루 세 번(02:17·11:17·17:17) 모두 돈다. 실패해도 지난 파일을 그대로 두고 다음 단계로 간다.
@@ -204,6 +208,9 @@ jobs:
     if: ${{ always() && !inputs.probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    concurrency:
+      group: collect-heavy
+      cancel-in-progress: false
     outputs:
       changed: ${{ steps.save1.outputs.changed == 'true' || steps.save2.outputs.changed == 'true' }}
     steps:

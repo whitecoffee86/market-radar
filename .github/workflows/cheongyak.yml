@@ -9,7 +9,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: collect                 # 매일 수집과 겹치지 않게(같은 data 브랜치를 쓴다)
+  group: collect-quick           # 매일 수집의 빠른 수집과만 줄을 선다(실거래 수집이 도는 중에도 바로 돈다)
   cancel-in-progress: false
 
 jobs:
