@@ -4297,10 +4297,17 @@ function syncTabs(){
 function tabGo(t){
   if(t==="cy"){if(state.view!=="cy")location.hash="cy";return;}
   if(state.view==="cy"){location.hash=mapHash;setTimeout(()=>tabGo(t),80);return;}
-  curTab=t;
+  const was=curTab;curTab=t;
   if(t==="map"){setSnap("peek",true);return;}
-  if(t==="brief"){setSnap("full",true);return;}
-  setSnap("full");const S=sheetEl(),n=S.querySelector('[data-sec="news"]');S.scrollTop=n?Math.max(0,n.offsetTop-6):0;
+  if(t==="brief"){if(state.sido&&!state.cx&&was==="news"&&state.dtab==="news"){state.dtab="sum";renderDrawer();}setSnap("full",true);return;}   // 뉴스를 보다가 '지역'을 누르면 요약으로
+  /* 뉴스: 전국은 접혀 있는 '📰 주요 뉴스'를 펴고 그 자리로, 지역은 '뉴스·메모' 탭으로 바꾼다.
+     (뉴스가 접힌 칸·다른 탭 안에 있어, 예전엔 찾지 못하고 맨 위에 그대로 서 있었다) */
+  if(state.sido){if(!state.cx&&state.dtab!=="news"){state.dtab="news";renderDrawer();}}
+  else if(!bOpen("news")&&brief.querySelector('[data-fold="news"]')){bToggle("news");renderBrief();}
+  setSnap("full");
+  const S=sheetEl();S.scrollTop=0;
+  const n=state.sido?S.querySelector(".dtabs"):(S.querySelector('[data-fold="news"]')||S.querySelector('[data-sec="news"]'));
+  if(n)S.scrollTop=Math.max(0,n.getBoundingClientRect().top-S.getBoundingClientRect().top-6);
 }
 /* 시트 끌기: 손잡이·살짝·반 상태에서는 시트가 움직이고, 전체 상태에서는 맨 위에서 아래로 끌 때만 내려간다 */
 let sdr=null;
