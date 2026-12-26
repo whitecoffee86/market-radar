@@ -2,8 +2,8 @@ name: 매일 수집
 
 on:
   schedule:
-    - cron: "17 17 * * *"        # 매일 02:17 (한국 시간 — GitHub 예약이 몇 시간씩 늦어 출근 전에 끝나도록 당김): 청약홈 + 실거래 최근 3개월 + 과거 달 채우기
-    - cron: "17 2,8 * * *"       # 11:17, 17:17: 실거래의 아직 안 받은 과거 달만 채운다(다 채우면 바로 끝남)
+    - cron: "17 17 * * *"        # 매일 02:17 (한국 시간 — GitHub 예약이 몇 시간씩 늦어 출근 전에 끝나도록 당김): 실거래 최근 3개월 + 과거 달 채우기
+    - cron: "17 2,8 * * *"       # 11:17, 17:17: 실거래는 아직 안 받은 과거 달만 채운다. 청약·시세는 세 번 모두 받는다
   workflow_dispatch:
     inputs:
       mode:
@@ -38,9 +38,11 @@ env:
   MODE: ${{ github.event.schedule == '17 2,8 * * *' && 'backfill' || inputs.mode || 'full' }}
 
 jobs:
-  collect:
+  # ① 빨리 받는 것(청약·주간 시세·심리·미분양·금리·뉴스·정책)을 먼저 받아 바로 저장한다.
+  #    뒤의 실거래가 오래 걸리거나 끊겨도 여기서 받은 것은 남는다. (예전엔 맨 끝에 한 번만 저장해, 90분을 넘기면 청약까지 버려졌다)
+  quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     outputs:
       changed: ${{ steps.save.outputs.changed }}
     steps:
@@ -79,6 +81,7 @@ jobs:
           python collect/test_dong_stats.py
           python collect/test_redev.py
           python collect/test_income.py
+          python collect/test_save_data.py
       - name: API 응답 확인
         if: ${{ inputs.probe }}
         env:
@@ -87,28 +90,169 @@ jobs:
           VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
         run: python collect/probe_rone.py
       - name: 청약홈 분양정보·경쟁률
-        if: ${{ !inputs.probe && env.MODE == 'full' }}
+        id: cy
+        continue-on-error: true
+        timeout-minutes: 15
+        if: ${{ !inputs.probe }}                    # 하루 세 번 모두 받는다(새 모집공고가 그날 안에 보이게)
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           SINCE: ${{ inputs.since }}
         run: python collect/cheongyak.py
+      - name: 분양 단지 좌표 (카카오 주소·키워드 검색)
+        # 지도 '청약' 층의 단지 표시용. 새 단지만 찾는다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+        run: python collect/cy_geo.py
+      - name: 부동산원 주간 아파트 매매·전세 가격지수
+        id: rone
+        continue-on-error: true
+        timeout-minutes: 10
+        if: ${{ !inputs.probe }}
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/rone.py
+      - name: 부동산원 주간 아파트 매매·전세 수급지수(매수심리)
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/demand.py
+      - name: 국토부 미분양주택현황 (부동산원 제공)
+        id: unsold
+        continue-on-error: true
+        timeout-minutes: 10
+        if: ${{ !inputs.probe }}
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/unsold.py
+      - name: 한국은행 금리
+        id: rates
+        continue-on-error: true
+        timeout-minutes: 5
+        if: ${{ !inputs.probe }}
+        env:
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+        run: python collect/rates.py
+      - name: 부동산 뉴스 제목 (구글 뉴스 검색 RSS)
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        run: python collect/news.py
+      - name: 정부 부동산 정책 발표 (정책브리핑 보도자료)
+        # 하루 세 번(02:17·11:17·17:17) 모두 돈다. 실패해도 지난 파일을 그대로 두고 다음 단계로 간다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python collect/policy_feed.py
+      - name: 시군구 소득 (국세청 근로소득 연말정산 · KOSIS)
+        # 1년에 한 번 나오는 통계라 30일에 한 번만 다시 확인한다. KOSIS_API_KEY 가 없으면 건너뛴다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+        run: python collect/income.py
+      - name: 초기분양률·전입전출 (HUG 민간아파트 초기분양률 · 통계청 인구이동 · KOSIS)
+        # 분기·월 통계라 7일에 한 번만 다시 확인한다. KOSIS_API_KEY 가 없으면 건너뛴다. 실패해도 지난 파일을 둔다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+        run: python collect/test_flow.py && python collect/flow.py
+      - name: 공급 파이프라인 (청약홈 입주예정·부동산원 인허가~준공·주민등록 인구)
+        # 입주 예정은 매번, 부동산원은 7일·청약홈 과거 공고와 인구는 30일에 한 번 새로 받는다. 실패해도 지난 파일을 둔다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/supply.py
+      - name: 재건축·재개발로 바뀐 단지 잇기
+        # 거래가 끊긴 옛 단지(신반포8)를 같은 자리 새 단지(메이플자이)나 분양 중인 새 이름(청약홈)과 잇는다. 외부 API 없음.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python collect/redev.py
+      - name: 사다리·수요 요약 (시군구별 84㎡ 매매·전세 목록, 청약 접수 거주 구분)
+        # 위에서 받은 단지 요약·전세 요약·K-apt 세대수·청약 전체 파일을 작게 묶는다. 호출 없음.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        run: python collect/test_ladder.py && python collect/ladder.py
+      - name: 바뀐 데이터 저장 (빠른 수집)
+        id: save
+        if: ${{ always() && !inputs.probe }}
+        run: |
+          python collect/save_data.py "data: $(TZ=Asia/Seoul date '+%F %H:%M') 빠른 수집"
+      - name: 실패한 단계 알림 (저장은 위에서 끝남)
+        if: ${{ always() && !inputs.probe && (steps.cy.outcome == 'failure' || steps.rone.outcome == 'failure' || steps.unsold.outcome == 'failure' || steps.rates.outcome == 'failure') }}
+        run: |
+          echo "::error::청약 ${{ steps.cy.outcome }} · 주간 시세 ${{ steps.rone.outcome }} · 미분양 ${{ steps.unsold.outcome }} · 금리 ${{ steps.rates.outcome }}"
+          exit 1
+
+  deploy_quick:
+    needs: quick
+    if: ${{ always() && !inputs.probe && needs.quick.outputs.changed == 'true' }}
+    uses: ./.github/workflows/pages.yml
+
+  # ② 오래 걸리는 것(실거래·전월세·전매·K-apt·오피스텔). 중간에 한 번, 끝에 한 번 저장한다.
+  heavy:
+    needs: quick
+    if: ${{ always() && !inputs.probe }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    outputs:
+      changed: ${{ steps.save1.outputs.changed == 'true' || steps.save2.outputs.changed == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 지난 데이터 가져오기
+        # 수집한 데이터는 main 이 아니라 data 브랜치에 한 벌만 둔다(매일 쌓이면 저장소가 커지므로 이력은 남기지 않는다).
+        run: |
+          rm -rf data && mkdir data
+          if git ls-remote --exit-code --heads origin data >/dev/null 2>&1; then
+            git fetch --quiet --depth 1 origin data
+            echo "DATA_OLD=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+            git archive FETCH_HEAD | tar -x -C data
+            echo "지난 데이터: $(find data -type f | wc -l)개 파일, $(du -sh data | cut -f1)"
+          else
+            echo "data 브랜치가 아직 없습니다. 처음부터 받습니다."
+          fi
       - name: 국토부 아파트 매매 실거래가
+        id: trades
+        continue-on-error: true
+        timeout-minutes: 60
         if: ${{ !inputs.probe }}
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           TR_MODE: ${{ env.MODE }}
           TR_CALLS: ${{ inputs.calls }}
         run: python collect/trades.py
-      - name: K-apt 세대수·동 수·사용승인일
-        # 단지 목록·기본 정보(공동주택관리정보시스템). 하루 한도가 있어 나눠 받고, 받은 데까지 실거래 단지와 잇는다.
+      - name: 단지 좌표 (카카오 주소 검색)
+        continue-on-error: true
+        timeout-minutes: 20
+        if: ${{ !inputs.probe }}
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          GEO_CALLS: ${{ inputs.geo_calls }}
+        run: python collect/geocode.py
+      - name: 동별 실거래 (행정동)
+        # 단지 좌표로 행정동(geo/dong)에 넣고 동마다 거래 건수·같은 단지 가격 변화를 셈한다. 실패해도 지난 파일을 둔다.
         if: ${{ !inputs.probe }}
         continue-on-error: true
-        timeout-minutes: 25
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          KAPT_CALLS: "8000"
-          KAPT_BUDGET: "1260"
-        run: python collect/kapt.py
+        timeout-minutes: 8
+        run: python collect/dong_stats.py
+      - name: 재건축·재개발로 바뀐 단지 잇기
+        # 거래가 끊긴 옛 단지(신반포8)를 같은 자리 새 단지(메이플자이)나 분양 중인 새 이름(청약홈)과 잇는다. 외부 API 없음.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python collect/redev.py
       - name: 국토부 아파트 전월세 실거래가
         # 최근 13개월만 굴려 가며 들고 있다. 활용신청 전이면 오류를 남기고 다음 단계로 간다.
         if: ${{ !inputs.probe }}
@@ -127,6 +271,34 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           SILV_MODE: ${{ env.MODE }}
         run: python collect/silv.py
+      - name: 사다리·수요 요약 (시군구별 84㎡ 매매·전세 목록, 청약 접수 거주 구분)
+        # 위에서 받은 단지 요약·전세 요약·K-apt 세대수·청약 전체 파일을 작게 묶는다. 호출 없음.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        run: python collect/test_ladder.py && python collect/ladder.py
+      - name: 바뀐 데이터 저장 (실거래)
+        id: save1
+        if: ${{ always() && !inputs.probe }}
+        run: |
+          python collect/save_data.py "data: $(TZ=Asia/Seoul date '+%F %H:%M') 실거래"
+      - name: K-apt 세대수·동 수·사용승인일
+        # 단지 목록·기본 정보(공동주택관리정보시스템). 하루 한도가 있어 나눠 받고, 받은 데까지 실거래 단지와 잇는다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KAPT_CALLS: "8000"
+          KAPT_BUDGET: "1260"
+        run: python collect/kapt.py
+      - name: 부동산원 매입자 연령대·거주지 (아파트 매매, 월별)
+        # 처음 한 번은 36개월을 받느라 10분 안팎, 그 뒤로는 최근 3달만 다시 받는다. 부동산원이 자주 끊겨 실패해도 다음 단계로 간다.
+        if: ${{ !inputs.probe }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python collect/buyers.py
       - name: 국토부 오피스텔 매매 실거래가
         # 최근 13개월. 건물마다 좌표를 한 번씩 찾아(카카오) 지도에 오피스텔 핀으로 쓴다.
         if: ${{ !inputs.probe }}
@@ -137,128 +309,23 @@ jobs:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
           OFFI_MODE: ${{ env.MODE }}
         run: python collect/offi.py
-      - name: 부동산원 주간 아파트 매매·전세 가격지수
-        if: ${{ !inputs.probe }}
-        env:
-          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
-        run: python collect/rone.py
-      - name: 부동산원 주간 아파트 매매·전세 수급지수(매수심리)
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        env:
-          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
-        run: python collect/demand.py
-      - name: 국토부 미분양주택현황 (부동산원 제공)
-        if: ${{ !inputs.probe }}
-        env:
-          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
-        run: python collect/unsold.py
-      - name: 부동산원 매입자 연령대·거주지 (아파트 매매, 월별)
-        # 처음 한 번은 36개월을 받느라 10분 안팎, 그 뒤로는 최근 3달만 다시 받는다. 부동산원이 자주 끊겨 실패해도 다음 단계로 간다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 25
-        env:
-          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
-        run: python collect/buyers.py
-      - name: 한국은행 금리
-        if: ${{ !inputs.probe }}
-        env:
-          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
-        run: python collect/rates.py
-      - name: 부동산 뉴스 제목 (구글 뉴스 검색 RSS)
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        run: python collect/news.py
-      - name: 정부 부동산 정책 발표 (정책브리핑 보도자료)
-        # 하루 세 번(02:17·11:17·17:17) 모두 돈다. 실패해도 지난 파일을 그대로 두고 다음 단계로 간다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 6
-        run: python collect/policy_feed.py
-      - name: 단지 좌표 (카카오 주소 검색)
-        if: ${{ !inputs.probe }}
-        env:
-          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
-          GEO_CALLS: ${{ inputs.geo_calls }}
-        run: python collect/geocode.py
-      - name: 분양 단지 좌표 (카카오 주소·키워드 검색)
-        # 지도 '청약' 층의 단지 표시용. 새 단지만 찾는다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 10
-        env:
-          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
-        run: python collect/cy_geo.py
-      - name: 시군구 소득 (국세청 근로소득 연말정산 · KOSIS)
-        # 1년에 한 번 나오는 통계라 30일에 한 번만 다시 확인한다. KOSIS_API_KEY 가 없으면 건너뛴다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 4
-        env:
-          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
-        run: python collect/income.py
-      - name: 초기분양률·전입전출 (HUG 민간아파트 초기분양률 · 통계청 인구이동 · KOSIS)
-        # 분기·월 통계라 7일에 한 번만 다시 확인한다. KOSIS_API_KEY 가 없으면 건너뛴다. 실패해도 지난 파일을 둔다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
-        run: python collect/test_flow.py && python collect/flow.py
-      - name: 재건축·재개발로 바뀐 단지 잇기
-        # 거래가 끊긴 옛 단지(신반포8)를 같은 자리 새 단지(메이플자이)나 분양 중인 새 이름(청약홈)과 잇는다. 외부 API 없음.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 3
-        run: python collect/redev.py
-      - name: 동별 실거래 (행정동)
-        # 단지 좌표로 행정동(geo/dong)에 넣고 동마다 거래 건수·같은 단지 가격 변화를 셈한다. 실패해도 지난 파일을 둔다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 8
-        run: python collect/dong_stats.py
-      - name: 공급 파이프라인 (청약홈 입주예정·부동산원 인허가~준공·주민등록 인구)
-        # 입주 예정은 매번, 부동산원은 7일·청약홈 과거 공고와 인구는 30일에 한 번 새로 받는다. 실패해도 지난 파일을 둔다.
-        if: ${{ !inputs.probe }}
-        continue-on-error: true
-        timeout-minutes: 12
-        env:
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
-        run: python collect/supply.py
-      - name: 사다리·수요 요약 (시군구별 84㎡ 매매·전세 목록, 청약 접수 거주 구분)
+      - name: 사다리·수요 요약 다시 (K-apt 세대수 반영) (시군구별 84㎡ 매매·전세 목록, 청약 접수 거주 구분)
         # 위에서 받은 단지 요약·전세 요약·K-apt 세대수·청약 전체 파일을 작게 묶는다. 호출 없음.
         if: ${{ !inputs.probe }}
         continue-on-error: true
         run: python collect/test_ladder.py && python collect/ladder.py
-      - name: 바뀐 데이터 저장
-        id: save
-        if: ${{ !inputs.probe }}
+      - name: 바뀐 데이터 저장 (실거래·K-apt·오피스텔)
+        id: save2
+        if: ${{ always() && !inputs.probe }}
         run: |
-          export GIT_INDEX_FILE="$RUNNER_TEMP/data.index"
-          git --work-tree=data add -A .
-          tree=$(git write-tree)
-          if [ -n "${DATA_OLD:-}" ] && [ "$tree" = "$(git rev-parse "$DATA_OLD^{tree}")" ]; then
-            echo "바뀐 데이터가 없습니다."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ -z "$(git ls-tree --name-only "$tree" | head -1)" ]; then
-            echo "저장할 데이터가 없습니다."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          commit=$(git -c user.name="market-radar-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                   commit-tree "$tree" -m "data: $(TZ=Asia/Seoul date '+%F %H:%M')")
-          if [ -n "${DATA_OLD:-}" ]; then
-            git push --quiet --force origin "$DATA_OLD:refs/heads/data-prev"     # 바로 전 것을 한 벌 남겨 둔다
-          fi
-          git push --quiet --force origin "$commit:refs/heads/data"
-          echo "저장: $(git ls-tree -r --name-only "$tree" | wc -l)개 파일"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          python collect/save_data.py "data: $(TZ=Asia/Seoul date '+%F %H:%M') 실거래·K-apt·오피스텔"
+      - name: 실패한 단계 알림 (저장은 위에서 끝남)
+        if: ${{ always() && steps.trades.outcome == 'failure' }}
+        run: |
+          echo "::error::아파트 매매 실거래 수집 실패"
+          exit 1
 
   deploy:
-    needs: collect
-    if: ${{ !inputs.probe && needs.collect.outputs.changed == 'true' }}
+    needs: heavy
+    if: ${{ always() && !inputs.probe && needs.heavy.outputs.changed == 'true' }}
     uses: ./.github/workflows/pages.yml

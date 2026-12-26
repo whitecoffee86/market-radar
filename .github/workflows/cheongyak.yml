@@ -45,20 +45,18 @@ jobs:
       - name: 사다리·수요 요약
         continue-on-error: true
         run: python collect/test_ladder.py && python collect/ladder.py
+      - name: 분양 단지 좌표 (카카오 주소·키워드 검색)
+        # 지도 '청약' 층의 단지 표시용. 새 단지만 찾는다.
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+        run: python collect/cy_geo.py
       - name: 바뀐 데이터 저장
         id: save
+        if: ${{ always() }}
         run: |
-          export GIT_INDEX_FILE="$RUNNER_TEMP/data.index"
-          git --work-tree=data add -A .
-          tree=$(git write-tree)
-          if [ "$tree" = "$(git rev-parse "$DATA_OLD^{tree}")" ]; then
-            echo "바뀐 데이터가 없습니다."; echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          commit=$(git -c user.name="market-radar-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                   commit-tree "$tree" -m "data: 청약 다시 받기 $(TZ=Asia/Seoul date '+%F %H:%M')")
-          git push --quiet --force origin "$DATA_OLD:refs/heads/data-prev"
-          git push --quiet --force origin "$commit:refs/heads/data"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
+          python collect/save_data.py "data: 청약 다시 받기 $(TZ=Asia/Seoul date '+%F %H:%M')"
 
   deploy:
     needs: cheongyak

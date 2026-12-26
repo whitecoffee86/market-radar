@@ -457,7 +457,9 @@ def main():
         "todo": todo, "top10": TOP10_NAMES, "builders": table,
     }
     drop = ("cmpet", "score", "special", "addr", "zip", "developer", "win", "contract", "pbl", "days")
-    light = [{k: v for k, v in a.items() if k not in drop} for a in apts]
+    keep_pending = ("days", "win")      # 접수 전·진행 단지는 화면에서 일정(1순위일·발표일)을 바로 보여 준다
+    light = [{k: v for k, v in a.items() if k not in drop or (a.get("status") == "pending" and k in keep_pending)}
+             for a in apts]
 
     def dump(doc, key_list):
         """단지 하나를 한 줄에 쓴다. 날마다 바뀐 줄만 달라져 저장소가 덜 불어난다."""
