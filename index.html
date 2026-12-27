@@ -449,6 +449,11 @@ button.wchip{cursor:pointer}button.wchip:hover{border-color:var(--ink3)}
 .nws a,.cal a{display:block;padding:8px 2px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
 .nws a:hover b,.cal a:hover b{text-decoration:underline}.nws b,.cal b{display:block;font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
 .nws small,.cal small{display:block;margin-top:2px;font-size:12px;color:var(--ink3)}.nws .tg{display:inline-block;margin-left:4px;padding:0 6px;border-radius:6px;background:var(--soft);color:var(--ink2);font-size:11px}.nws .tg.hot{background:color-mix(in srgb,var(--s1) 14%,transparent);color:var(--s1);font-weight:700}
+.nws a.imp{position:relative;padding-left:12px}.nws a.imp::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:#f59e0b}
+.nws .nst{font-style:normal;font-size:12px;margin-right:4px}.nws a.imp b{font-weight:700}
+.nws .tg.why{background:rgba(245,158,11,.16);color:#b45309;font-weight:700}:root[data-theme="dark"] .nws .tg.why{color:#fbbf24}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nws .tg.why{color:#fbbf24}}
+.nwhy{margin:0 0 4px;font-size:11.5px;line-height:1.5}.ntop{margin-top:14px}.ntop .nws a:last-child{border-bottom:0}
 .nmore{margin-top:8px;border:0;background:none;color:var(--s1);font:600 12.5px var(--fb);cursor:pointer;padding:4px 0}
 .buy h4{margin:14px 0 6px;font-size:13px}
 .rpbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 6px}.rpbar .grow{flex:1}
@@ -2455,23 +2460,33 @@ const NCAT=[["all","전체"],["policy","정책"],["sale","분양·청약"],["uns
 const NPRI=["policy","tax","loan","unsold","sale","brand","market"],ntag=x=>NCN[NPRI.find(k=>x.c.indexOf(k)>=0)||x.c[0]];
 function nwLoad(){getJ("data/news.json").then(d=>{NW=d;},()=>{NW=false;}).then(()=>{if(state.sido)renderDrawer();else if(state.layer!=="reg")renderBrief();});}
 function ago(iso){const m=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/60000));return m<60?m+"분 전":m<1440?Math.round(m/60)+"시간 전":Math.round(m/1440)+"일 전";}
-const nwRow=(x,tag)=>'<a href="'+esc(x.u)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(x.t)+"</b><small>"+esc(x.s||"")+" · "+ago(x.d)+(x.n>1?'<span class="tg hot" title="제목이 거의 같은 기사 '+x.n+'건을 하나로 묶었습니다">같은 소식 '+x.n+"건</span>":"")+(tag?'<span class="tg">'+esc(tag)+"</span>":"")+"</small></a>";
+/* ⭐ 중요 뉴스: 수집할 때 붙인 점수(w) 30 이상 — 정책·규제 변경, 금리·대출 규제, 세제, 통계 발표, 청약 결과, 건설업 위험 + 여러 곳이 같이 다룬 소식.
+   같은 사안은 점수가 가장 높은 기사 하나만 앞에 세우고(k), 며칠 지난 것은 뒤로 민다(하루 5점) */
+const NSTAR=30,nwAge=x=>(Date.now()-Date.parse(x.d))/864e5,nwEff=x=>(x.w||0)-5*nwAge(x),nwImp=x=>x.w>=NSTAR;
+function nwTop(max){if(!NW)return [];let L=NW.items.filter(x=>nwImp(x)&&!x.k&&nwAge(x)<5);if(L.length<3)L=NW.items.filter(x=>nwImp(x)&&!x.k);return L.sort((a,b)=>nwEff(b)-nwEff(a)).slice(0,max||20);}
+const nwRow=(x,tag,why)=>'<a'+(nwImp(x)?' class="imp"':"")+' href="'+esc(x.u)+'" target="_blank" rel="noopener noreferrer"><b>'+(nwImp(x)?'<i class="nst" aria-label="중요">⭐</i>':"")+esc(x.t)+"</b><small>"+esc(x.s||"")+" · "+ago(x.d)+(why&&x.y?'<span class="tg why">'+esc(x.y)+"</span>":"")+(x.n>1?'<span class="tg hot" title="제목이 거의 같은 기사 '+x.n+'건을 하나로 묶었습니다">같은 소식 '+x.n+"건</span>":"")+(why&&x.r?'<span class="tg">관련 기사 '+x.r+"건 더</span>":"")+(tag?'<span class="tg">'+esc(tag)+"</span>":"")+"</small></a>";
+/* 전국 브리핑 맨 위쪽: ⭐ 꼭 볼 뉴스 3건(나머지는 '주요 뉴스' 칸) */
+function newsTopHtml(){const L=nwTop(3);if(!L.length)return "";
+  return '<section class="sec ntop"><div class="st"><h3>⭐ 꼭 볼 뉴스</h3><span class="note">정책·금리·통계처럼 시장을 움직이는 소식</span></div><div class="nws">'+L.map(x=>nwRow(x,"",true)).join("")+'</div><button class="nmore" data-newsgo>뉴스 더 보기 ›</button></section>';}
+function newsGo(){if(MOB.matches){tabGo("news");return;}if(!bOpen("news")){bToggle("news");renderBrief();}brief.scrollTop=0;const n=brief.querySelector('[data-fold="news"]');if(n)brief.scrollTop=Math.max(0,n.getBoundingClientRect().top-brief.getBoundingClientRect().top-6);}
 function newsHtml(){
   const head='<div class="sec" data-sec="news"><div class="st"><h3>📰 주요 뉴스</h3>';
   if(NW===null)return head+'</div><p class="mute">불러오는 중…</p></div>';
   if(!NW)return head+'<span class="chip">수집 전</span></div><p class="mute">다음 아침 수집부터 기사 제목이 모입니다.</p></div>';
-  const cat=state.newsCat||"all",L=NW.items.filter(x=>x.c.length&&(cat==="all"||x.c.indexOf(cat)>=0)),n=state.newsMore?20:7;
-  return head+'<span class="note">구글 뉴스 · '+ago(NW.asof)+' 수집 · 제목·링크만</span></div><div class="nchips" role="group" aria-label="뉴스 주제">'+NCAT.map(c=>'<button data-ncat="'+c[0]+'" aria-pressed="'+(cat===c[0])+'">'+c[1]+"</button>").join("")+'</div><div class="nws">'+
-    (L.length?L.slice(0,n).map(x=>nwRow(x,cat==="all"?ntag(x):"")).join(""):'<p class="mute">최근 10일 이 주제 기사가 없습니다.</p>')+"</div>"+
+  const has=NW.items.some(nwImp),cat=state.newsCat||(has?"top":"all"),top=cat==="top",L=top?nwTop(20):NW.items.filter(x=>x.c.length&&(cat==="all"||x.c.indexOf(cat)>=0)),n=state.newsMore?20:7;
+  const chips=(has?[["top","⭐ 중요"]]:[]).concat(NCAT);
+  return head+'<span class="note">구글 뉴스 · '+ago(NW.asof)+' 수집 · 제목·링크만</span></div><div class="nchips" role="group" aria-label="뉴스 주제">'+chips.map(c=>'<button data-ncat="'+c[0]+'" aria-pressed="'+(cat===c[0])+'">'+c[1]+"</button>").join("")+'</div>'+
+    (top?'<p class="note nwhy">정책·규제 변경, 금리·대출, 세제, 통계 발표, 청약 결과와 여러 곳이 같이 다룬 소식을 골랐어요. 행사·수상·분양 광고성 기사는 뒤로 뺐어요.</p>':"")+'<div class="nws">'+
+    (L.length?L.slice(0,n).map(x=>nwRow(x,cat==="all"||top?ntag(x):"",top)).join(""):'<p class="mute">'+(top?"최근에 크게 다뤄진 소식이 없어요.":"최근 10일 이 주제 기사가 없습니다.")+"</p>")+"</div>"+
     (L.length>7?'<button class="nmore" data-nmore>'+(state.newsMore?"접기":"더 보기 ("+Math.min(L.length,20)+"건)")+"</button>":"")+"</div>";
 }
 function regionNewsHtml(c){
   const head='<section class="sec" data-sec="news"><div class="st"><h3>📰 이 지역 뉴스</h3>';
   if(NW===null)return head+'</div><p class="mute">불러오는 중…</p></section>';
   if(!NW)return head+'<span class="chip">수집 전</span></div><p class="mute">다음 아침 수집부터 기사 제목이 모입니다.</p></section>';
-  const own=NW.items.filter(x=>x.g.indexOf(c)>=0),sd=c.slice(0,2),more=c.length>2?NW.items.filter(x=>x.g.indexOf(sd)>=0&&own.indexOf(x)<0):[];
+  const own=NW.items.filter(x=>x.g.indexOf(c)>=0).sort((a,b)=>(nwImp(b)&&!b.k?1:0)-(nwImp(a)&&!a.k?1:0)),sd=c.slice(0,2),more=c.length>2?NW.items.filter(x=>x.g.indexOf(sd)>=0&&own.indexOf(x)<0):[];
   const L=own.slice(0,6).concat(more.slice(0,Math.max(0,6-Math.min(own.length,6))));
-  return head+'<span class="note">구글 뉴스 · 최근 10일</span></div><div class="nws">'+(L.length?L.map(x=>nwRow(x,own.indexOf(x)<0?BY[sd].n+" 기사":"")).join(""):'<p class="mute">최근 10일 이 지역 이름이 들어간 기사가 없습니다.</p>')+"</div>"+
+  return head+'<span class="note">구글 뉴스 · 최근 10일</span></div><div class="nws">'+(L.length?L.map(x=>nwRow(x,own.indexOf(x)<0?BY[sd].n+" 기사":"",true)).join(""):'<p class="mute">최근 10일 이 지역 이름이 들어간 기사가 없습니다.</p>')+"</div>"+
     (c.length>2&&own.length===0&&L.length?'<p class="note" style="margin-top:6px">'+esc(BY[c].n)+" 이름이 들어간 기사가 없어 "+esc(BY[sd].n)+" 기사를 보여 줍니다.</p>":"")+"</section>";
 }
 /* 청약 층: 지역 서랍의 '이 지역 청약'과 지도 위 분양 단지 */
@@ -3164,7 +3179,7 @@ function briefFolds(){
   const repSum=(state.repC&&state.repC!=="00"?esc(BY[state.repC].n):"전국")+" · 가격·거래·미분양·공급·금리 한 장 · 표·문장 복사";
   let rateSum="불러오는 중";if(RT){const b=rtLast(RT.m.base),m=rtLast(RT.m.mort);rateSum="기준금리 "+RT.m.base[b].toFixed(2)+"% · 주담대 신규 "+(m>=0?RT.m.mort[m].toFixed(2)+"%("+ymS(RT.months[m])+")":"–");}else if(RT===false)rateSum="받지 못함";
   const R=TR.recent;let newSum="불러오는 중";if(R){const days=Object.keys(R.newCount||{}).filter(d=>R.newCount[d]>0).sort(),d=days[days.length-1];newSum=d?md(d)+" 수집에서 새로 잡힌 "+R.newCount[d].toLocaleString("ko-KR")+"건 · 최고가순":"최근 최고가 거래";}else if(R===false)newSum="받지 못함";
-  const newsSum=NW?NW.items.length+"건 · "+esc(cut(NW.items[0]?NW.items[0].t:"",24)):NW===false?"수집 전":"불러오는 중";
+  const nT=nwTop(1)[0],newsSum=NW?NW.items.length+"건 · "+(nT?"⭐ ":"")+esc(cut((nT||NW.items[0]||{t:""}).t,24)):NW===false?"수집 전":"불러오는 중";
   const polSum=PL?PL.cards.length+"장 · 최근 "+esc(cut(PL.cards[0].title,22)):"불러오는 중";
   const D=PL?plDeadlines(null,true):[],dlSum=D.length?"가장 가까운 기한 "+ddLab(dday(D[0].d))+" · "+esc(cut(D[0].w,20)):PL?"남은 기한 없음":"불러오는 중";
   return '<div class="fgrp"><div class="fgh">🧰 자세히 보기 <span class="note">눌러서 펼치기</span></div>'+
@@ -3282,7 +3297,7 @@ function renderBrief(){
   if(state.pick){const [k,g]=state.pick.split("-"),L=rows.filter(r=>(k==="cap")===r.cap&&r.g===+g).sort(hotter);
     picks='<div class="note" style="margin-top:12px">'+(k==="cap"?"수도권":"지방")+" · "+G[+g]+" "+L.length+'곳</div><div class="picks">'+L.map(r=>'<button data-go="'+r.c+'"><i class="dot" style="background:'+GCOL[r.g]+'"></i>'+esc(nameOf(r.c))+"</button>").join("")+"</div>";}
   const dh=dashHtml(),td=kst();
-  brief.html=(dh?'<div class="bdh"><h2>📊 오늘의 시장</h2><span class="note">'+(+td.slice(5,7))+"월 "+(+td.slice(8,10))+"일 · 숫자를 누르면 지도가 그 지표로 바뀌어요</span></div>"+dh:"")+annHtml("00")+
+  brief.html=(dh?'<div class="bdh"><h2>📊 오늘의 시장</h2><span class="note">'+(+td.slice(5,7))+"월 "+(+td.slice(8,10))+"일 · 숫자를 누르면 지도가 그 지표로 바뀌어요</span></div>"+dh:"")+annHtml("00")+newsTopHtml()+
     '<div class="eyebrow'+(dh?" mapey":"")+'">'+(dh?"🗺️ 지도 판정 · ":"오늘의 시장 · ")+esc(M.label)+" "+periodLabel()+(m==="inc"?" · "+INCKL[INCK()]:" · "+(WKON()?wkLabel():MONTHS[state.t]))+(m==="dem"&&DM?' <span class="chip real">부동산원 주간 수급지수</span>':m==="hi"&&hiReal()?' <span class="chip real">국토부 실거래</span>':m==="vol"&&volReal()?' <span class="chip real">국토부 실거래</span>':m==="unsold"&&US?' <span class="chip real">국토부 미분양 · '+MONTHS[usLast()]+"</span>":m==="cy"&&CY.data?' <span class="chip real">청약홈 · 민영 아파트</span>':m==="mv"&&mvReady()?' <span class="chip real">청약홈 · 주민등록 인구</span>':m==="inc"&&INC?' <span class="chip real">국세청 연말정산</span>':roReal(m)?' <span class="chip real">부동산원 주간 · '+roWeek(state.t)+"</span>":' <span class="chip">예시 숫자</span>')+"</div>"+
     '<h1 class="headline'+(dh?" sm":"")+'">전국 '+rows.length+"곳 중 <em>"+(capHot+locHot)+"곳 "+HW[m][0]+"</em> "+cold+"곳 "+HW[m][1]+" · "+lead+'</h1><p class="mute" style="margin-top:8px">'+hwNote(m)+" · 나머지 "+(rows.length-capHot-locHot-cold)+"곳은 "+G[2]+" · "+(roReal(m)?"부동산원 주간 조사 시군구 기준":"시군구 기준")+"</p>"+whyBriefHtml()+whatsNewHtml()+
     '<div class="sec"><div class="st"><h3>📊 판정 분포</h3><span class="note">막대를 누르면 지역 목록</span></div>'+bar("cap",capN)+bar("loc",locN)+'<div class="dnames"><span>← '+G[0]+"</span><span>"+G[2]+"</span><span>"+G[4]+" →</span></div>"+picks+"</div>"+
@@ -4770,6 +4785,7 @@ document.addEventListener("click",e=>{
   const cq=T.closest("[data-cyp]");if(cq){CY.period=cq.dataset.cyp;renderCy();return;}
   const nc=T.closest("[data-ncat]");if(nc){state.newsCat=nc.dataset.ncat;state.newsMore=false;renderBrief();return;}
   if(T.closest("[data-nmore]")){state.newsMore=!state.newsMore;renderBrief();return;}
+  if(T.closest("[data-newsgo]")){state.newsCat="top";state.newsMore=false;newsGo();return;}
   const pt=T.closest("[data-ptag]");if(pt){state.polTag=pt.dataset.ptag;state.polMore=false;renderBrief();return;}
   if(T.closest("[data-pmore]")){state.polMore=!state.polMore;renderBrief();return;}
   if(T.closest("[data-feedmore]")){state.feedMore=!state.feedMore;renderBrief();return;}
