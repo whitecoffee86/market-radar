@@ -1059,14 +1059,18 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   .lnm{grid-column:1;font-size:11px;margin-top:3px}
   .legend .seg{grid-column:2;grid-row:1/3;margin:0}
   .legend .seg button{padding:6px 9px}
-  .legend:not(.lreg){grid-template-columns:auto auto;padding:5px 6px;column-gap:6px}
+  /* 색 단추·시도/시군구·(소득 층) 거주/직장을 한 줄에 놓되, 폭이 모자라면 다음 줄로 넘긴다 — 예전엔 단추 두 벌이 같은 칸에 겹쳐서 글자가 뭉개지고 한쪽이 안 눌렸다 */
+  .legend:not(.lreg){display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;padding:5px 6px;max-width:calc(100vw - 24px)}
   .legend:not(.lreg) .lsw{display:none}
-  .legend:not(.lreg) .lnm{grid-row:1/3;gap:3px;margin:0;font-size:11px;font-weight:700}
-  .legend:not(.lreg) .lnm span{padding:5px 0;border-radius:8px;min-width:36px}
+  .legend:not(.lreg) .lnm{display:flex;flex:0 0 auto;gap:3px;margin:0;font-size:11px;font-weight:700}
+  .legend:not(.lreg) .lnm span{padding:5px;border-radius:8px;min-width:36px;white-space:nowrap}
+  .legend:not(.lreg) .seg{flex:1 1 auto}
+  .legend .seg.inck{display:none}                                        /* 태블릿·눕힌 휴대폰은 아래 띠에 같은 단추가 있다 */
   .legend:not(.lreg) .lnm span:nth-child(1){background:var(--g0);color:#fff}.legend:not(.lreg) .lnm span:nth-child(2){background:var(--g1)}.legend:not(.lreg) .lnm span:nth-child(3){background:var(--g2)}
   .legend:not(.lreg) .lnm span:nth-child(4){background:var(--g3)}.legend:not(.lreg) .lnm span:nth-child(5){background:var(--g4);color:#fff}
   .legend:not(.lreg) .seg button{padding:5px 8px}
 }
+@media (min-width:900px) and (max-width:999px){.rail .opt{display:none}}   /* 소득 층 아래 띠: 이 폭에서는 안내 글이 세 줄로 접혀 범례를 가린다 */
 /* 태블릿·펼친 폴더블·작은 노트북(900~1099px): 지도는 화면 전체, 위에 얇은 메뉴 띠, 오른쪽에 내용 창 하나 */
 @media (min-width:900px) and (max-width:1099px),(min-width:761px) and (max-width:899px) and (max-height:480px){   /* 위 메뉴 띠(눕힌 휴대폰의 쌓기 배치도 같은 띠를 쓴다) */
   .dock{left:12px;right:12px;top:12px;width:auto;padding:8px 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"logo search share help theme" "layers layers layers layers layers" "tools tools tools tools tools";align-items:center;gap:8px;border-radius:16px}
@@ -1089,6 +1093,8 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   .app.region .brief{transform:translateX(calc(100% + 28px))}
   .drawer{right:12px;top:calc(var(--dockH,100px) + 22px);bottom:12px}
   .legend{top:auto;bottom:76px;left:auto;right:calc(var(--fr) + 48px)}
+  .legend:not(.lreg){max-width:calc(100vw - var(--fr) - 60px)}
+  .rail .opt{white-space:nowrap}
   .zoom{bottom:12px}.rail{bottom:12px;gap:8px;padding:8px 10px}.tl{min-width:clamp(88px,calc(100vw - 824px),190px)}.rail .seg button{padding:5px 7px}
   .kpi .n{font-size:20px}
   .zoom button{width:38px;height:36px}
@@ -1146,6 +1152,10 @@ table.tr .cancel td{color:var(--ink3);text-decoration:line-through}
   .rk .rtrk{grid-column:2/3;grid-row:2}.rk .sub{grid-column:2/-1;grid-row:3}.rk .v{grid-row:1/3;grid-column:3;align-self:center;font-size:15px}
   .skpi b{font-size:22px}
   .legend{top:var(--stop,120px);left:8px;bottom:auto}
+  .legend:not(.lreg){max-width:calc(100vw - 60px)}
+  .legend .seg.inck{display:flex}
+  .legend.lsgg:not(.lreg) .lnm{display:none}                             /* 시군구 안에서는 지도가 좁다 — 다른 층처럼 색 단추는 빼고 거주/직장만 남긴다 */
+  @media (max-width:380px){.legend:not(.lreg) .lnm span{min-width:33px}}
   .zoom{top:var(--stop,120px);bottom:auto;right:8px}
   #zin,#zout{display:none}
   #railbtn{display:block}
@@ -2085,7 +2095,9 @@ const curFrame=()=>state.sgg?sggFrame(state.sgg):state.sido?frameOf(state.sido):
 let OV=0;                                                           // 지도 그림을 화면 밖으로 사방 OV px씩 더 그려 둔다
 function ovSet(){OV=MOB.matches?110:200;wrap.style.setProperty("--ov",OV+"px");SVGWH=null;}
 /* 지도 그림 크기는 창 크기가 바뀔 때만 다시 잰다(확대 중 매 장면마다 재면 브라우저가 화면 전체를 다시 계산해 버벅인다) */
-var SVGWH=null;const svgSize=()=>{if(!SVGWH){const r=svg.getBoundingClientRect();SVGWH={width:r.width,height:r.height};}return SVGWH;};
+/* 지도 그림의 크기(변환 전). 예전엔 getBoundingClientRect로 쟀는데, 지도가 날아가는 도중(그림에 scale 변환이 걸린 채)에 재면 줄거나 늘어난 크기가 그대로 저장돼
+   그 뒤 모든 '화면 맞춤'이 몇 % 어긋났다(제주가 아래 창 밑으로 들어가는 식). 그림은 늘 지도 칸보다 사방 OV씩 넓으므로 칸 크기로 셈한다 */
+var SVGWH=null;const svgSize=()=>{if(!SVGWH){const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h){const r=svg.getBoundingClientRect();return {width:r.width,height:r.height};}SVGWH={width:w+2*OV,height:h+2*OV};}return SVGWH;};
 if(window.ResizeObserver)new ResizeObserver(()=>{SVGWH=null;}).observe(wrap);addEventListener("resize",()=>{SVGWH=null;});
 function freeRect(r){                                                  // 지도 그림(화면보다 OV씩 넓음) 기준으로, 패널에 가리지 않는 화면 영역
   const W=wrap.clientWidth||r.width,H=wrap.clientHeight||r.height;
@@ -2098,8 +2110,18 @@ function freeRect(r){                                                  // 지도
 }
 ovSet();
 function fit(fr){
-  const r=svgSize(),f=freeRect(r),u=Math.max(fr[2]/f.w,fr[3]/f.h);
-  return [fr[0]+fr[2]/2-(f.x+f.w/2)*u,fr[1]+fr[3]/2-(f.y+f.h/2)*u,r.width*u,r.height*u];
+  const r=svgSize(),f=freeRect(r),mk=()=>{const u=Math.max(fr[2]/f.w,fr[3]/f.h);return [fr[0]+fr[2]/2-(f.x+f.w/2)*u,fr[1]+fr[3]/2-(f.y+f.h/2)*u,r.width*u,r.height*u];};
+  let v=mk();
+  if(fr===NATION&&TAB.matches){                                         // 태블릿 전국 화면: 아래쪽 범례가 제주(와 그 밑 글씨)에 걸치면 범례 위까지만 지도를 놓는다
+    const L=$("#legend"),J=SIDO.find(x=>/제주/.test(x.n)),K=J?kidsOf(J.c):[];
+    if(L&&L.offsetHeight&&K.length){
+      const u=v[2]/r.width,W=wrap.clientWidth||r.width,H=wrap.clientHeight||r.height,
+        lx=W-brief.offsetWidth-72-L.offsetWidth,ly=H-76-L.offsetHeight,   // 범례가 놓일 자리(옮겨 가는 중이어도 도착할 자리로 셈)
+        jx=(Math.max.apply(null,K.map(k=>k.b[2]))-v[0])/u-OV,jy=(Math.max.apply(null,K.map(k=>k.b[3]))-v[1])/u-OV;
+      if(lx<jx+40&&ly<jy+36){const h=ly-10+OV-f.y;if(h>160){f.h=h;v=mk();}}
+    }
+  }
+  return v;
 }
 const unit=()=>vb[2]/Math.max(1,svgSize().width);
 /* 끌기·확대·날아가기 동안: 그려 둔 지도 그림을 CSS로 옮기고 키우기만 한다(브라우저가 그림을 다시 그리지 않아 가볍다).
@@ -4121,9 +4143,20 @@ function copyTable(id,btn){
 
 /* ───────── 도크·범례·시간 레일 ───────── */
 function seg(items,cur,attr){return items.map(x=>'<button data-'+attr+'="'+x[0]+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+"</button>").join("");}
+/* 범례 크기가 달라지면 지도를 다시 맞춘다 — 휴대폰은 범례가 두 줄이 되거나 다시 한 줄이 될 때(소득 층). 끌어 둔 화면은 두고 단추 자리만 옮긴다 */
+function legFit(){
+  const L=$("#legend"),h=L.offsetHeight;if(!h)return;let ch=false;
+  if(MOB.matches){ch=legFit.h&&Math.abs(legFit.h-h)>6;legFit.h=h;}
+  else if(TAB.matches&&!state.sido){const k=L.offsetWidth+"x"+h;ch=!!legFit.k&&legFit.k!==k;legFit.k=k;}   // 태블릿 전국: 범례가 넓어져 제주를 가리게 되면(소득·심리 층) 다시 맞춘다
+  else legFit.k="";
+  if(!ch)return;
+  if(!fitHold&&snap!=="full"&&state.view!=="cy"&&!state.cx&&!radBusy()){const at=camAt();base=fit(curFrame());
+    if(at){flyTo(base,REDUCED?0:220);setTimeout(mapNav,REDUCED?0:260);return;}}      // 날아가는 동안 단추를 고치면 '◀ 전국 지도'가 잠깐 떴다 사라진다 → 도착한 뒤에
+  navKey="";mapNav();
+}
 function renderChrome(){
   $("#layers").innerHTML=seg(Object.keys(METRICS).map(k=>[k,METRICS[k].short]).concat([["reg","<i></i>규제"]]),state.layer,"layer");
-  const lg=$("#legend"),reg=state.layer==="reg";lg.classList.toggle("lreg",reg);
+  const lg=$("#legend"),reg=state.layer==="reg";lg.classList.toggle("lreg",reg);lg.classList.toggle("lsgg",!!state.sgg);
   if(reg){
     lg.innerHTML=state.regFilter?'<div class="lt">'+REGS.find(r=>r.id===state.regFilter).name+'</div><div class="lsw" style="grid-template-columns:repeat(2,1fr)"><i style="background:var(--g2)"></i><i style="background:var(--r3)"></i></div><div class="lnm" style="grid-template-columns:repeat(2,1fr)"><span>해당 없음</span><span>지정</span></div>'
       :'<div class="lt">걸려 있는 규제 수</div><div class="lsw">'+RCOL.map(c=>'<i style="background:'+c+'"></i>').join("")+'</div><div class="lnm"><span>없음</span><span>1</span><span>2</span><span>3</span><span>4+</span></div>';
@@ -4131,12 +4164,13 @@ function renderChrome(){
   }else{
     const M=METRICS[state.layer],f=M.f[state.period],ft=state.layer==="dem"?(x=>String(x)):state.layer==="hi"?(x=>x+"%"):state.layer==="inc"?(x=>x.toLocaleString("ko-KR")+"만"):state.layer==="mv"?(x=>x+"배"):M.ratio?(x=>x+":1"):(x=>{const v=x*f,a=Math.abs(v),k=a===0?0:a<.1?2:a<10?1:0;return (v>0?"+":"")+v.toFixed(k).replace(/\.0+$/,"")+"%";});
     lg.innerHTML='<div class="lt">'+esc(M.label)+" "+(state.layer==="dem"?" · 100 = 균형":state.layer==="hi"?" · "+periodLabel():state.layer==="inc"?" · "+(incYear()||"연간")+" · "+INCKL[INCK()]:state.layer==="mv"?" · 앞으로 "+periodLabel():periodLabel()+(M.ratio?" · 민영 아파트":" 변화율"))+'</div><div class="lsw">'+GCOL.map(c=>'<i style="background:'+c+'"></i>').join("")+'</div><div class="lnm">'+M.grades.map(n=>"<span>"+n+"</span>").join("")+'</div><div class="lth">'+(M.inv?M.th.slice().reverse():M.th).map(ft).map(t=>"<span>"+t+"</span>").join("")+"</div>"+
-      (state.sido?"":'<div class="seg" role="group" aria-label="지도 단위">'+seg([["sido","시도"],["sgg","시군구"]],state.gran,"gran")+"</div>")+(state.layer==="inc"?'<div class="seg" role="group" aria-label="소득 기준">'+seg([["home","🏠 거주"],["work","🏢 직장"]],INCK(),"inck")+"</div>":"")+'<span class="note">'+(state.layer==="dem"?(DM?"부동산원 주간 아파트 매매수급지수 · "+esc(DM.weeks[DM.weeks.length-1].slice(2).replace(/-/g,"."))+" 주 · 시군구 값이 없어 서울은 5권역, 나머지는 시도 값":DM===false?"매수심리 자료를 받지 못했어요":"불러오는 중"):state.layer==="hi"?(hiReal()?"국토부 실거래 · 그때까지의 최고가를 넘은 거래 ÷ 전체 거래(앞선 거래 2건 넘는 단지·면적만)":"신고가 비중은 다음 수집부터 채워져요"):state.layer==="inc"?(INC?"국세청 근로소득 연말정산 · 총급여 ÷ 신고 인원 · 전국 "+fmtV(incSer("00","home")?incSer("00","home")[0].slice(-1)[0]:null,"inc")+" · 구가 있는 시(수원·고양 등)는 시 전체 값":INC===false?"소득 자료를 받지 못했습니다":"불러오는 중"):state.layer==="mv"?(mvReady()?"청약홈 입주예정월·공급 세대 ÷ (주민등록 인구 × 0.5%) · 기준 달부터 앞으로 "+MVWL[state.period]+" · 조합원분 빠짐 · 회색은 인구 자료 없음":SUP===false?"공급 자료를 받지 못했습니다":SUP?"주민등록 인구 자료를 받으면 색이 칠해집니다":"불러오는 중"):state.layer==="cy"?(CY.data?"청약홈 · 1순위 접수 ÷ 일반공급 · 접수 시작 달 기준 · "+CY.data.updated.slice(5,10).replace("-",".")+" 갱신 · 회색은 그 기간 분양 없음":"청약홈 자료를 불러오는 중"):state.layer==="vol"&&volReal()?"국토부 실거래 · 계약월 기준 · 신고가 끝난 "+MONTHS[volLast()]+"까지"+(state.period==="w1"?" · 주 단위가 없어 1개월로 봄":""):state.layer==="unsold"&&US?"국토부 미분양주택현황(부동산원 제공) · 월말 기준 · 최신 "+MONTHS[usLast()]+(state.period==="w1"?" · 주 단위가 없어 1개월로 봄":"")+" · 구 숫자가 없는 시는 시 전체 · 100호 미만은 100호 기준으로 계산":roReal(state.layer)?"한국부동산원 주간 아파트 가격지수 · "+roWeek(state.t)+" 주 · 옅은 색은 조사 지역이 아니라 시도 값":"숫자는 화면 확인용 예시")+"</span>";
+      (state.sido?"":'<div class="seg" role="group" aria-label="지도 단위">'+seg([["sido","시도"],["sgg","시군구"]],state.gran,"gran")+"</div>")+(state.layer==="inc"?'<div class="seg inck" role="group" aria-label="소득 기준">'+seg([["home","🏠 거주"],["work","🏢 직장"]],INCK(),"inck")+"</div>":"")+'<span class="note">'+(state.layer==="dem"?(DM?"부동산원 주간 아파트 매매수급지수 · "+esc(DM.weeks[DM.weeks.length-1].slice(2).replace(/-/g,"."))+" 주 · 시군구 값이 없어 서울은 5권역, 나머지는 시도 값":DM===false?"매수심리 자료를 받지 못했어요":"불러오는 중"):state.layer==="hi"?(hiReal()?"국토부 실거래 · 그때까지의 최고가를 넘은 거래 ÷ 전체 거래(앞선 거래 2건 넘는 단지·면적만)":"신고가 비중은 다음 수집부터 채워져요"):state.layer==="inc"?(INC?"국세청 근로소득 연말정산 · 총급여 ÷ 신고 인원 · 전국 "+fmtV(incSer("00","home")?incSer("00","home")[0].slice(-1)[0]:null,"inc")+" · 구가 있는 시(수원·고양 등)는 시 전체 값":INC===false?"소득 자료를 받지 못했습니다":"불러오는 중"):state.layer==="mv"?(mvReady()?"청약홈 입주예정월·공급 세대 ÷ (주민등록 인구 × 0.5%) · 기준 달부터 앞으로 "+MVWL[state.period]+" · 조합원분 빠짐 · 회색은 인구 자료 없음":SUP===false?"공급 자료를 받지 못했습니다":SUP?"주민등록 인구 자료를 받으면 색이 칠해집니다":"불러오는 중"):state.layer==="cy"?(CY.data?"청약홈 · 1순위 접수 ÷ 일반공급 · 접수 시작 달 기준 · "+CY.data.updated.slice(5,10).replace("-",".")+" 갱신 · 회색은 그 기간 분양 없음":"청약홈 자료를 불러오는 중"):state.layer==="vol"&&volReal()?"국토부 실거래 · 계약월 기준 · 신고가 끝난 "+MONTHS[volLast()]+"까지"+(state.period==="w1"?" · 주 단위가 없어 1개월로 봄":""):state.layer==="unsold"&&US?"국토부 미분양주택현황(부동산원 제공) · 월말 기준 · 최신 "+MONTHS[usLast()]+(state.period==="w1"?" · 주 단위가 없어 1개월로 봄":"")+" · 구 숫자가 없는 시는 시 전체 · 100호 미만은 100호 기준으로 계산":roReal(state.layer)?"한국부동산원 주간 아파트 가격지수 · "+roWeek(state.t)+" 주 · 옅은 색은 조사 지역이 아니라 시도 값":"숫자는 화면 확인용 예시")+"</span>";
     if(state.sgg&&(state.layer==="sale"||state.layer==="vol")&&DGEO[state.sgg]&&DST){const k=state.layer==="vol"?"v":state.period==="y1"?"s12":"s3",T=DTH[k];
       lg.insertAdjacentHTML("beforeend",'<span class="note ldong">🏘️ 동 색은 국토부 실거래로 따로 셈: '+(k==="v"?"거래 건수":"같은 단지·면적 가격")+" "+(k==="s12"?"1년 전 대비":k==="v"?(state.period==="y1"?"그 전 1년 대비":"1년 전 같은 3개월 대비"):"직전 3개월 대비")+" · 기준선 "+T.map(x=>(x>0?"+":"")+x+"%").join(" / ")+"</span>");}
   }
+  legFit();
   $("#rail").innerHTML=reg?'<span class="chip ok">실제 지정 현황</span><span class="mute">'+REG_ASOF+" 확인 · 지역을 누르면 걸린 규제가 열립니다</span>"
-    :state.layer==="inc"?'<span class="chip ok">💼 '+esc(incYear()||"연간")+'</span><div class="seg" role="group" aria-label="소득 기준">'+seg([["home","🏠 사는 곳"],["work","🏢 직장 위치"]],INCK(),"inck")+'</div><span class="mute">1년에 한 번(12월) 새로 나와요</span>'
+    :state.layer==="inc"?'<span class="chip ok">💼 '+esc(incYear()||"연간")+'</span><div class="seg" role="group" aria-label="소득 기준">'+seg([["home","🏠 사는 곳"],["work","🏢 직장 위치"]],INCK(),"inck")+'</div><span class="mute opt">1년에 한 번(12월) 새로 나와요</span>'
     :'<button class="play" id="play" aria-label="'+(state.playing?"멈춤":"흐름 재생")+'">'+(state.playing?"❚❚":"▶")+'</button><div class="tl">'+(WKON()?'<label for="t"><span>기준 주</span><b>'+wkLabel()+'</b></label><input id="t" type="range" min="0" max="'+(WKN-1)+'" step="1" value="'+(state.wi==null?WKN-1:state.wi)+'" aria-label="기준 주">':'<label for="t"><span>기준 달</span><b>'+MONTHS[state.t]+'</b></label><input id="t" type="range" min="0" max="'+tMax()+'" step="1" value="'+state.t+'" aria-label="기준 달">')+'</div><div class="seg" role="group" aria-label="변화율 기간">'+seg(PWL[metric()]?PERIODS.map(x=>[x[0],PWL[metric()][x[0]]]):PERIODS,state.period,"period")+"</div>";
 }
 
