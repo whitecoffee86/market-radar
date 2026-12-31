@@ -29,6 +29,7 @@ URL = os.environ.get("RONE_API_URL", "https://www.reb.or.kr/r-one/openapi/SttsAp
 DATA = os.environ.get("RONE_DATA_DIR", "data")
 GEO = os.environ.get("GEO_JSON", "geo.json")
 SINCE = os.environ.get("RONE_SINCE", "").strip() or "202301"
+WAITS = [int(x) for x in (os.environ.get("RONE_WAITS") or "0,2,6,15").split(",")]     # 답이 없을 때 다시 묻기 전 기다리는 초
 FULL = os.environ.get("RONE_FULL", "") == "1"
 TABLES = {"sale": "T244183132827305", "rent": "T247713133046872"}
 SIDO = {"서울": "11", "부산": "21", "대구": "22", "인천": "23", "광주": "24", "대전": "25", "울산": "26", "세종": "29",
@@ -54,7 +55,7 @@ def fetch(table, start=None, end=None, kind="Data", cycle="WK", **extra):
             q["END_WRTTIME"] = end
         u = URL.replace("SttsApiTblData", "SttsApi" + ("Tbl" if kind == "Data" else "TblItm") + ("Data" if kind == "Data" else "")) + "?" + urllib.parse.urlencode(q)
         d, err = None, ""
-        for w in (0, 2, 6, 15):
+        for w in WAITS:
             time.sleep(w)
             try:
                 d = json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=40).read().decode("utf-8", "replace"))
@@ -62,7 +63,10 @@ def fetch(table, start=None, end=None, kind="Data", cycle="WK", **extra):
             except Exception as e:  # 키가 담긴 주소는 찍지 않는다
                 err = type(e).__name__
         if d is None:
-            sys.exit("::error::부동산원 API 응답 없음 (" + err + ")")
+            if os.environ.get("GITHUB_OUTPUT"):     # 서버가 멈춘 것이라고 남긴다 → 나중에 rone_again.py 가 다시 받고 알릴지 정한다
+                with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                    f.write("noresp=1\n")
+            sys.exit("::warning::부동산원 API 응답 없음 (" + err + ")")
         body = d.get("SttsApiTblData" if kind == "Data" else "SttsApiTblItm")
         if not body:
             r = d.get("RESULT") or {}

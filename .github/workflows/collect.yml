@@ -73,6 +73,7 @@ jobs:
           python collect/test_silv.py
           python collect/test_offi.py
           python collect/test_rone.py
+          python collect/test_rone_again.py
           python collect/test_demand.py
           python collect/test_unsold.py
           python collect/test_rates.py
@@ -117,6 +118,7 @@ jobs:
           RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
         run: python collect/rone.py
       - name: 부동산원 주간 아파트 매매·전세 수급지수(매수심리)
+        id: demand
         if: ${{ !inputs.probe }}
         continue-on-error: true
         timeout-minutes: 12
@@ -186,15 +188,33 @@ jobs:
         if: ${{ !inputs.probe }}
         continue-on-error: true
         run: python collect/test_ladder.py && python collect/ladder.py
+      - name: 부동산원 다시 받기 (응답이 없었을 때만)
+        # 3분 뒤, 그래도 안 되면 6분 뒤 다시 받는다. 이틀 연속 못 받았을 때만 alert 를 남겨 아래에서 실패로 알린다.
+        id: again
+        if: ${{ !inputs.probe && (steps.rone.outputs.noresp == '1' || steps.unsold.outputs.noresp == '1' || steps.demand.outputs.noresp == '1') }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: >-
+          python collect/rone_again.py
+          ${{ steps.rone.outputs.noresp == '1' && 'rone' || '' }}
+          ${{ steps.unsold.outputs.noresp == '1' && 'unsold' || '' }}
+          ${{ steps.demand.outputs.noresp == '1' && 'demand' || '' }}
       - name: 바뀐 데이터 저장 (빠른 수집)
         id: save
         if: ${{ always() && !inputs.probe }}
         run: |
           python collect/save_data.py "data: $(TZ=Asia/Seoul date '+%F %H:%M') 빠른 수집"
       - name: 실패한 단계 알림 (저장은 위에서 끝남)
-        if: ${{ always() && !inputs.probe && (steps.cy.outcome == 'failure' || steps.rone.outcome == 'failure' || steps.unsold.outcome == 'failure' || steps.rates.outcome == 'failure') }}
+        # 부동산원 무응답은 바로 알리지 않고 '다시 받기'가 남긴 alert 를 따른다. 그 밖의 실패(인증키·코드)는 바로 알린다.
+        if: >-
+          ${{ always() && !inputs.probe && (steps.cy.outcome == 'failure' || steps.rates.outcome == 'failure'
+          || (steps.rone.outcome == 'failure' && steps.rone.outputs.noresp != '1')
+          || (steps.unsold.outcome == 'failure' && steps.unsold.outputs.noresp != '1')
+          || steps.again.outcome == 'failure' || steps.again.outputs.alert != '') }}
         run: |
-          echo "::error::청약 ${{ steps.cy.outcome }} · 주간 시세 ${{ steps.rone.outcome }} · 미분양 ${{ steps.unsold.outcome }} · 금리 ${{ steps.rates.outcome }}"
+          echo "::error::청약 ${{ steps.cy.outcome }} · 주간 시세 ${{ steps.rone.outcome }} · 미분양 ${{ steps.unsold.outcome }} · 금리 ${{ steps.rates.outcome }} ${{ steps.again.outputs.alert }}"
           exit 1
 
   deploy_quick:
