@@ -176,6 +176,7 @@ html[data-sam][data-theme="light"] .lbl .v{fill:var(--ink);font-weight:600}
 .pldm{font-size:11px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--s3) 16%,transparent);color:var(--s3);font-weight:700;white-space:nowrap}
 details.pldx{margin-top:10px}details.pldx>summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--ink2)}
 .bdh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}.bdh h2{font-family:var(--fd);font-size:20px;font-weight:800;letter-spacing:-.02em;margin:0}
+.dnow{margin-left:7px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}.dnow:hover,.dnow:focus-visible{border-color:var(--ink2)}
 .headline.sm{font-size:20px;margin-top:6px}
 .dash{margin-top:10px;display:flex;flex-direction:column;gap:14px}
 .dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1353,6 +1354,9 @@ function ppyGeo(code){                                         // 신고가 끝�
   return PPC[code]=n?Math.round(s/n/10)*10:0;
 }
 const tMax=()=>volReal()&&state.layer==="vol"?volLast():US&&state.layer==="unsold"?usLast():11;
+/* 층 바꾸기: 지도 날짜가 '가장 최근'에 있었으면 새 층에서도 가장 최근으로 둔다.
+   예전엔 미분양(두 달 늦게 나옴)에 들렀다 매매로 돌아오면 슬라이더가 두 달 전에 머물러, 손대지 않았는데 옛 달 지도를 보게 됐다 */
+function setLayer(l){const end=typeof WKON==="function"&&WKON()?(state.wi==null||state.wi>=WKN-1):state.t>=tMax();state.layer=l;if(end)state.t=tMax();}
 /* 미분양: data/unsold.json (국토부 미분양주택현황, 부동산원 R-ONE 제공). 월말 호수. 구 숫자가 없는 시는 시 전체 */
 function usLoad(){getJ("data/unsold.json").then(d=>{US=d;},()=>{US=false;}).then(()=>{tick();});}
 const usSer=c=>US.v[c]?{a:US.v[c],city:null}:US.cof[c]&&US.city[US.cof[c]]?{a:US.city[US.cof[c]],city:US.cof[c].split("@")[0]}:null;
@@ -3180,7 +3184,7 @@ function pcGo(id){
   const k=PL&&PL.cards.find(x=>x.id===id);if(!k)return;
   state.polOpen=id;
   const after=()=>{
-    if(state.layer==="reg"&&k.tag!=="규제"){state.layer="sale";state.regFilter=null;render(false);}
+    if(state.layer==="reg"&&k.tag!=="규제"){setLayer("sale");state.regFilter=null;render(false);}
     if(state.layer!=="reg"){state.polTag="전체";if(PL.cards.indexOf(k)>=4)state.polMore=true;}else if(PL.cards.filter(x=>x.tag==="규제").indexOf(k)>=3)state.polMore=true;
     renderBrief();const el=document.getElementById("pc-"+id);if(!el)return;
     if(MOB.matches){setSnap("full",true);setTimeout(()=>{brief.scrollTop=Math.max(0,el.offsetTop-10);},60);}else el.scrollIntoView({block:"start",behavior:REDUCED?"auto":"smooth"});
@@ -3226,17 +3230,22 @@ function sparkD(a,col){a=a.filter(v=>v!=null);if(a.length<2)return "";const w=12
 function dTile(o){const i=o.sub.indexOf(" · "),sub=i<0?esc(o.sub):esc(o.sub.slice(0,i))+"<i>"+esc(o.sub.slice(i))+"</i>";   // 휴대폰에서는 기준일만 남긴다
   return '<button class="dt'+(o.layer&&state.layer===o.layer?" on":"")+'"'+(o.layer?' data-layer="'+o.layer+'"':"")+' title="'+esc(o.title||"")+'"><span class="dk">'+o.ic+" "+o.lab+'</span><b class="dv '+(o.vc||"")+'">'+o.v+"</b>"+(o.dl?'<span class="dd '+(o.dc||"")+'">'+o.dl+"</span>":"")+(o.sp||"")+"<small>"+sub+"</small></button>";}
 function dashParts(){
-  const T=[],wk=d=>d.slice(5).replace("-",".");
-  const roT=(m,c,ic,lab,layer)=>{const a=RO&&RO[m]&&RO[m][c];if(!a)return;let w=a.length-1;while(w>1&&a[w]==null)w--;const ch=i=>a[i]!=null&&a[i-1]!=null?(a[i]/a[i-1]-1)*100:null,x=ch(w),y=ch(w-1);
-    const z=Math.abs(x)<.005;T.push(dTile({ic,lab,layer,v:sgnP(x),vc:z?"":x>0?"up":"dn",dl:"지난주 "+sgnP(y)+(z?" · 보합":""),dc:"",sp:sparkD(a.slice(Math.max(0,w-25),w+1),z?"var(--ink3)":x>0?UPC:DNC),sub:wk(RO.weeks[w])+" 주 · 반년 흐름",title:"누르면 지도가 이 지표로 바뀌어요"}));};
+  const T=[],wk=d=>d.slice(5).replace("-","."),t=state.t;
+  /* 숫자 타일은 지도 날짜를 따라간다: 슬라이더가 맨 오른쪽(그 층의 가장 최근)이면 지표마다 가장 최근 숫자, 앞으로 옮기면 그 달(1주 보기에서는 그 주)까지 나와 있던 숫자.
+     기간 단추(1개월·3개월…)는 따르지 않는다 — 타일은 늘 발표 단위(가격·심리는 주간, 미분양·금리는 월간) 그대로 */
+  const wkm=WKON(),back=wkm?(state.wi!=null&&state.wi<WKN-1):t<tMax(),prev=back?"그 전주 ":"지난주 ";
+  const lastI=a=>{let i=a.length-1;while(i>0&&a[i]==null)i--;return i;},upTo=(a,i)=>{if(i==null||i<0)return -1;i=Math.min(i,a.length-1);while(i>0&&a[i]==null)i--;return i;};
+  const roT=(m,c,ic,lab,layer)=>{const a=RO&&RO[m]&&RO[m][c];if(!a)return;const w=back?upTo(a,wkm?wkIdx():RO.wt?RO.wt[t+1]:-1):lastI(a);if(w<1)return;const ch=i=>a[i]!=null&&a[i-1]!=null?(a[i]/a[i-1]-1)*100:null,x=ch(w),y=ch(w-1);
+    const z=Math.abs(x)<.005;T.push(dTile({ic,lab,layer,v:sgnP(x),vc:z?"":x>0?"up":"dn",dl:prev+sgnP(y)+(z?" · 보합":""),dc:"",sp:sparkD(a.slice(Math.max(0,w-25),w+1),z?"var(--ink3)":x>0?UPC:DNC),sub:wk(RO.weeks[w])+" 주 · 반년 흐름",title:"누르면 지도가 이 지표로 바뀌어요"}));};
   roT("sale","00","📈","전국 아파트값","sale");roT("sale","11","🏙️","서울 아파트값","sale");roT("rent","00","🔑","전국 전셋값","rent");
-  if(DM&&DM.sale&&DM.sale["서울"]){const a=DM.sale["서울"];let w=a.length-1;while(w>0&&a[w]==null)w--;if(w>0){const x=a[w]/10,y=a[w-1]!=null?a[w-1]/10:null;
-    T.push(dTile({ic:"🧭",lab:"서울 매수심리",layer:"dem",v:x.toFixed(1),dl:(x>=100?"매수 우위":"매도 우위")+(y!=null?" · 지난주 "+y.toFixed(1):""),dc:x>=100?"up":"dn",sp:sparkD(a.slice(Math.max(0,w-25),w+1).map(v=>v==null?null:v/10),x>=100?UPC:DNC),sub:"100 = 균형 · 반년 흐름"}));}}
-  if(US&&US.v&&US.v["00"]){const a=US.v["00"];let i=a.length-1;while(i>0&&a[i]==null)i--;if(i>0&&a[i-1]!=null){const x=a[i],y=a[i-1];
+  if(DM&&DM.sale&&DM.sale["서울"]){const a=DM.sale["서울"];let w=lastI(a);if(back){let j=wkm&&DM.weeks?DM.weeks.indexOf(RO.weeks[wkIdx()]):-1;if(j<0)j=dmWeek(t);w=upTo(a,j);}
+    if(w>0&&a[w]!=null){const x=a[w]/10,y=a[w-1]!=null?a[w-1]/10:null;
+    T.push(dTile({ic:"🧭",lab:"서울 매수심리",layer:"dem",v:x.toFixed(1),dl:(x>=100?"매수 우위":"매도 우위")+(y!=null?" · "+prev+y.toFixed(1):""),dc:x>=100?"up":"dn",sp:sparkD(a.slice(Math.max(0,w-25),w+1).map(v=>v==null?null:v/10),x>=100?UPC:DNC),sub:(back&&DM.weeks&&DM.weeks[w]?wk(DM.weeks[w])+" 주 · ":"")+"100 = 균형 · 반년 흐름"}));}}
+  if(US&&US.v&&US.v["00"]){const a=US.v["00"];let i=lastI(a);if(back){const j=usIdx(t);if(j>=0)i=upTo(a,j);}if(i>0&&a[i]!=null&&a[i-1]!=null){const x=a[i],y=a[i-1];
     T.push(dTile({ic:"🏗️",lab:"전국 미분양",layer:"unsold",v:n0(x)+"<small>호</small>",vc:x>y?"up":"dn",dl:"전달보다 "+sgnP((x/y-1)*100,1)+(x>y?" 늘어남":" 줄어듦"),dc:"",sp:sparkD(a.slice(Math.max(0,i-23),i+1),x>y?UPC:DNC),sub:(+US.months[i].slice(4))+"월 · 24개월 · 국토부"}));}}
-  if(RT&&RT.m){const mo=RT.m.mort,mi=rtLast(mo),b=RT.m.base,bi=rtLast(b);if(mi>0)
+  if(RT&&RT.m){const mo=RT.m.mort,b=RT.m.base;let mi=rtLast(mo),bi=rtLast(b);if(back){const j=RT.months.indexOf(MK(t));if(j>=0){mi=upTo(mo,j);bi=upTo(b,j);}}if(mi>0&&mo[mi]!=null&&bi>=0&&b[bi]!=null)
     T.push(dTile({ic:"💰",lab:"주담대 신규 금리",v:mo[mi].toFixed(2)+"<small>%</small>",dl:"기준금리 "+b[bi].toFixed(2)+"%",dc:"",sp:sparkD(mo.slice(Math.max(0,mi-23),mi+1),"var(--s1)"),sub:ymS(RT.months[mi])+" · 24개월 · 한국은행"}));}
-  const P={tiles:T.length?'<div class="dgrid">'+T.join("")+"</div>":"",moves:"",cy:""};
+  const P={tiles:T.length?'<div class="dgrid">'+T.join("")+"</div>":"",moves:"",cy:"",back,when:wkm?wkLabel():MONTHS[t]};
   if(RO&&RO.sale&&RO.sale["00"]){const A=RO.sale,a0=A["00"];let w=a0.length-1;while(w>1&&a0[w]==null)w--;const L=[];
     for(const c in A){if(c.length<5||!BY[c])continue;const a=A[c];if(a[w]==null||a[w-1]==null)continue;L.push({c,v:(a[w]/a[w-1]-1)*100});}
     if(L.length>=10){const up=L.slice().sort((p,q)=>q.v-p.v).slice(0,5),dn=L.slice().sort((p,q)=>p.v-q.v).slice(0,5),mx=Math.max(...up.concat(dn).map(x=>Math.abs(x.v)),.01);
@@ -3333,7 +3342,7 @@ function renderBrief(){
   }
   /* 묶음 순서: 숫자 한눈에 → 이번 주 시세 움직임 → 분양·청약 → 뉴스·정책 → 지도 읽기 → 보고·참고. 묶음 안에서는 펼쳐 둔 칸이 먼저, 눌러서 펼치는 칸이 뒤 */
   const D=dashParts(),W=wnParts(),F=briefFolds(),td=kst();
-  brief.html=(D.tiles?'<div class="bdh"><h2>📊 오늘의 시장</h2><span class="note">'+(+td.slice(5,7))+"월 "+(+td.slice(8,10))+'일 · 숫자를 누르면 지도가 그 지표로 바뀌어요</span></div><div class="dash">'+D.tiles+"</div>":"")+
+  brief.html=(D.tiles?'<div class="bdh"><h2>📊 '+(D.back?esc(D.when)+" 시장":"오늘의 시장")+'</h2><span class="note">'+(D.back?'지도 날짜에 맞춘 숫자예요<button type="button" class="dnow" data-tnow>↺ 오늘로</button>':(+td.slice(5,7))+"월 "+(+td.slice(8,10))+"일 · 숫자를 누르면 지도가 그 지표로 바뀌어요")+'</span></div><div class="dash">'+D.tiles+"</div>":"")+
     bgrp("price","💹","가격 · 거래",D.moves+W.turn+W.hi+F.new)+
     bgrp("sale","🏢","분양 · 청약",annHtml("00")+D.cy+W.re+F.cal)+
     bgrp("news","📰","뉴스 · 정책",newsTopHtml()+W.gov+F.news+F.pol+F.dl)+
@@ -4752,7 +4761,7 @@ function route(){
   if(!navSkip&&navH!==location.hash){NAVS.push({h:navH,vb:vb.slice()});if(NAVS.length>40)NAVS.shift();}navSkip=false;navH=location.hash;
   const mm=location.hash.match(/^#r-(\d{2,5})(?:-a(.+))?$/)||[],c=mm[1];let cxid=null;try{cxid=mm[2]?decodeURIComponent(mm[2]):null;}catch(e){cxid=null;}
   if(c&&BY[c]){state.sido=c.slice(0,2);state.sgg=c.length>2?c:null;state.cx=(c.length>2&&cxid)||null;}else{state.sido=null;state.sgg=null;state.cx=null;}
-  if(String(state.cx||"").startsWith("cy")&&state.layer!=="cy")state.layer="cy";
+  if(String(state.cx||"").startsWith("cy")&&state.layer!=="cy")setLayer("cy");
   const follow=!!route.follow;route.follow=false;                      // 지도를 끌어 옆 시군구로 넘어간 경우: 화면은 그대로 두고 지역만 바꾼다
   const key=state.sgg||state.sido||"";const fly=lastKey!==key;lastKey=key;
   if(MOB.matches){
@@ -4836,6 +4845,7 @@ document.addEventListener("click",e=>{
   const cq=T.closest("[data-cyp]");if(cq){CY.period=cq.dataset.cyp;renderCy();return;}
   const nc=T.closest("[data-ncat]");if(nc){state.newsCat=nc.dataset.ncat;state.newsMore=false;renderBrief();return;}
   if(T.closest("[data-nmore]")){state.newsMore=!state.newsMore;renderBrief();return;}
+  if(T.closest("[data-tnow]")){state.t=tMax();state.wi=WKN-1;if(state.playing)setPlay(false);else tick();return;}      // 숫자 타일 제목의 '↺ 오늘로': 지도 날짜를 가장 최근으로
   const pt=T.closest("[data-ptag]");if(pt){state.polTag=pt.dataset.ptag;state.polMore=false;renderBrief();return;}
   if(T.closest("[data-pmore]")){state.polMore=!state.polMore;renderBrief();return;}
   if(T.closest("[data-feedmore]")){state.feedMore=!state.feedMore;renderBrief();return;}
@@ -4870,7 +4880,7 @@ document.addEventListener("click",e=>{
     go(v);$("#qlist").hidden=true;$("#q").value="";return;}
   const pk=T.closest("[data-pick]");if(pk){state.pick=state.pick===pk.dataset.pick?null:pk.dataset.pick;renderBrief();return;}
   const cp=T.closest("[data-copy]");if(cp){copyTable(cp.dataset.copy,cp);return;}
-  const ly=T.closest("[data-layer]");if(ly){const was=fine();state.layer=ly.dataset.layer;state.pick=null;state.regFilter=null;if(state.layer==="reg"&&state.playing)setPlay(false);was!==fine()||state.sido?render(false):tick();if(was!==fine()&&!state.sido)drawMap();return;}
+  const ly=T.closest("[data-layer]");if(ly){const was=fine();setLayer(ly.dataset.layer);state.pick=null;state.regFilter=null;if(state.layer==="reg"&&state.playing)setPlay(false);was!==fine()||state.sido?render(false):tick();if(was!==fine()&&!state.sido)drawMap();return;}
   const pr=T.closest("[data-period]");if(pr){const wasWk=WKON();state.period=pr.dataset.period;if(wasWk&&state.period!=="w1")state.t=tMax();state.pick=null;if(state.playing){state.playing=false;clearInterval(timer);}if(state.period==="w1"){state.wi=WKN-1;if(WKON())wkSyncT();}tick();return;}
   const gr=T.closest("[data-gran]");if(gr){state.gran=gr.dataset.gran;renderChrome();drawMap();return;}
   const ik=T.closest("[data-inck]");if(ik){state.incKind=ik.dataset.inck;tick();return;}
