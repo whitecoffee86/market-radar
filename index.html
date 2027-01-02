@@ -3231,18 +3231,23 @@ function dTile(o){const i=o.sub.indexOf(" · "),sub=i<0?esc(o.sub):esc(o.sub.sli
   return '<button class="dt'+(o.layer&&state.layer===o.layer?" on":"")+'"'+(o.layer?' data-layer="'+o.layer+'"':"")+' title="'+esc(o.title||"")+'"><span class="dk">'+o.ic+" "+o.lab+'</span><b class="dv '+(o.vc||"")+'">'+o.v+"</b>"+(o.dl?'<span class="dd '+(o.dc||"")+'">'+o.dl+"</span>":"")+(o.sp||"")+"<small>"+sub+"</small></button>";}
 function dashParts(){
   const T=[],wk=d=>d.slice(5).replace("-","."),t=state.t;
-  /* 숫자 타일은 지도 날짜를 따라간다: 슬라이더가 맨 오른쪽(그 층의 가장 최근)이면 지표마다 가장 최근 숫자, 앞으로 옮기면 그 달(1주 보기에서는 그 주)까지 나와 있던 숫자.
-     기간 단추(1개월·3개월…)는 따르지 않는다 — 타일은 늘 발표 단위(가격·심리는 주간, 미분양·금리는 월간) 그대로 */
+  /* 숫자 타일은 지도의 날짜와 기간을 따라간다.
+     날짜: 슬라이더가 맨 오른쪽(그 층의 가장 최근)이면 지표마다 가장 최근 숫자, 앞으로 옮기면 그 달(1주 보기에서는 그 주)까지 나와 있던 숫자.
+     기간: 기간 단추(1주·1개월·3개월·1년)대로 — 가격은 그 기간의 변동률(지도 숫자와 같은 셈), 심리는 그만큼 전 지수와 견주고, 미분양은 그만큼 전과 견준다. 금리는 수준이라 그대로.
+     층에 따라 단추 글씨가 달라도(청약 '6개월' 등) 타일은 단추의 제 뜻(1주·1개월·3개월·1년)으로 읽어, 층을 바꿔도 타일 숫자가 달라지지 않는다 */
   const wkm=WKON(),back=wkm?(state.wi!=null&&state.wi<WKN-1):t<tMax(),prev=back?"그 전주 ":"지난주 ";
+  const pd=state.period,PL=(PERIODS.find(x=>x[0]===pd)||PERIODS[0])[1],wb=WB[pd]||1,ago=pd==="m1"?"한 달 전":pd==="m3"?"석 달 전":"1년 전",spn=pd==="y1"?52:25,spl=pd==="y1"?"1년 흐름":"반년 흐름";
   const lastI=a=>{let i=a.length-1;while(i>0&&a[i]==null)i--;return i;},upTo=(a,i)=>{if(i==null||i<0)return -1;i=Math.min(i,a.length-1);while(i>0&&a[i]==null)i--;return i;};
-  const roT=(m,c,ic,lab,layer)=>{const a=RO&&RO[m]&&RO[m][c];if(!a)return;const w=back?upTo(a,wkm?wkIdx():RO.wt?RO.wt[t+1]:-1):lastI(a);if(w<1)return;const ch=i=>a[i]!=null&&a[i-1]!=null?(a[i]/a[i-1]-1)*100:null,x=ch(w),y=ch(w-1);
-    const z=Math.abs(x)<.005;T.push(dTile({ic,lab,layer,v:sgnP(x),vc:z?"":x>0?"up":"dn",dl:prev+sgnP(y)+(z?" · 보합":""),dc:"",sp:sparkD(a.slice(Math.max(0,w-25),w+1),z?"var(--ink3)":x>0?UPC:DNC),sub:wk(RO.weeks[w])+" 주 · 반년 흐름",title:"누르면 지도가 이 지표로 바뀌어요"}));};
+  const roT=(m,c,ic,lab,layer)=>{const a=RO&&RO[m]&&RO[m][c];if(!a)return;const w=back?upTo(a,wkm?wkIdx():RO.wt?RO.wt[t+1]:-1):lastI(a);if(w<1)return;const ch=i=>i-wb>=0&&a[i]!=null&&a[i-wb]!=null?(a[i]/a[i-wb]-1)*100:null,x=ch(w),y=ch(w-wb);
+    const z=x!=null&&Math.abs(x)<.005,flat=x==null||z;
+    T.push(dTile({ic,lab,layer,v:sgnP(x),vc:flat?"":x>0?"up":"dn",dl:x==null?PL+" 전 숫자가 없어요":pd==="w1"?prev+sgnP(y)+(z?" · 보합":""):PL+" 새"+(y!=null?" · 직전 "+sgnP(y):"")+(z?" · 보합":""),dc:"",
+      sp:sparkD(a.slice(Math.max(0,w-spn),w+1),flat?"var(--ink3)":x>0?UPC:DNC),sub:wk(RO.weeks[w])+" 주 · "+spl,title:"누르면 지도가 이 지표로 바뀌어요"}));};
   roT("sale","00","📈","전국 아파트값","sale");roT("sale","11","🏙️","서울 아파트값","sale");roT("rent","00","🔑","전국 전셋값","rent");
   if(DM&&DM.sale&&DM.sale["서울"]){const a=DM.sale["서울"];let w=lastI(a);if(back){let j=wkm&&DM.weeks?DM.weeks.indexOf(RO.weeks[wkIdx()]):-1;if(j<0)j=dmWeek(t);w=upTo(a,j);}
-    if(w>0&&a[w]!=null){const x=a[w]/10,y=a[w-1]!=null?a[w-1]/10:null;
-    T.push(dTile({ic:"🧭",lab:"서울 매수심리",layer:"dem",v:x.toFixed(1),dl:(x>=100?"매수 우위":"매도 우위")+(y!=null?" · "+prev+y.toFixed(1):""),dc:x>=100?"up":"dn",sp:sparkD(a.slice(Math.max(0,w-25),w+1).map(v=>v==null?null:v/10),x>=100?UPC:DNC),sub:(back&&DM.weeks&&DM.weeks[w]?wk(DM.weeks[w])+" 주 · ":"")+"100 = 균형 · 반년 흐름"}));}}
-  if(US&&US.v&&US.v["00"]){const a=US.v["00"];let i=lastI(a);if(back){const j=usIdx(t);if(j>=0)i=upTo(a,j);}if(i>0&&a[i]!=null&&a[i-1]!=null){const x=a[i],y=a[i-1];
-    T.push(dTile({ic:"🏗️",lab:"전국 미분양",layer:"unsold",v:n0(x)+"<small>호</small>",vc:x>y?"up":"dn",dl:"전달보다 "+sgnP((x/y-1)*100,1)+(x>y?" 늘어남":" 줄어듦"),dc:"",sp:sparkD(a.slice(Math.max(0,i-23),i+1),x>y?UPC:DNC),sub:(+US.months[i].slice(4))+"월 · 24개월 · 국토부"}));}}
+    if(w>0&&a[w]!=null){const x=a[w]/10,y=w-wb>=0&&a[w-wb]!=null?a[w-wb]/10:null;
+    T.push(dTile({ic:"🧭",lab:"서울 매수심리",layer:"dem",v:x.toFixed(1),dl:(x>=100?"매수 우위":"매도 우위")+(y!=null?" · "+(pd==="w1"?prev:ago+" ")+y.toFixed(1):""),dc:x>=100?"up":"dn",sp:sparkD(a.slice(Math.max(0,w-spn),w+1).map(v=>v==null?null:v/10),x>=100?UPC:DNC),sub:(back&&DM.weeks&&DM.weeks[w]?wk(DM.weeks[w])+" 주 · ":"")+"100 = 균형 · "+spl}));}}
+  if(US&&US.v&&US.v["00"]){const a=US.v["00"];let i=lastI(a);if(back){const j=usIdx(t);if(j>=0)i=upTo(a,j);}if(i>0&&a[i]!=null&&a[i-1]!=null){let un=pd==="m3"?3:pd==="y1"?12:1;if(i-un<0||a[i-un]==null)un=1;const x=a[i],y=a[i-un];      // 그만큼 전 달이 없으면 전달과 견준다
+    T.push(dTile({ic:"🏗️",lab:"전국 미분양",layer:"unsold",v:n0(x)+"<small>호</small>",vc:x>y?"up":"dn",dl:(un===1?"전달보다 ":un===3?"석 달 새 ":"1년 새 ")+sgnP((x/y-1)*100,1)+(x>y?" 늘어남":" 줄어듦"),dc:"",sp:sparkD(a.slice(Math.max(0,i-23),i+1),x>y?UPC:DNC),sub:(+US.months[i].slice(4))+"월 · 24개월 · 국토부"}));}}
   if(RT&&RT.m){const mo=RT.m.mort,b=RT.m.base;let mi=rtLast(mo),bi=rtLast(b);if(back){const j=RT.months.indexOf(MK(t));if(j>=0){mi=upTo(mo,j);bi=upTo(b,j);}}if(mi>0&&mo[mi]!=null&&bi>=0&&b[bi]!=null)
     T.push(dTile({ic:"💰",lab:"주담대 신규 금리",v:mo[mi].toFixed(2)+"<small>%</small>",dl:"기준금리 "+b[bi].toFixed(2)+"%",dc:"",sp:sparkD(mo.slice(Math.max(0,mi-23),mi+1),"var(--s1)"),sub:ymS(RT.months[mi])+" · 24개월 · 한국은행"}));}
   const P={tiles:T.length?'<div class="dgrid">'+T.join("")+"</div>":"",moves:"",cy:"",back,when:wkm?wkLabel():MONTHS[t]};
